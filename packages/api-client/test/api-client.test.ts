@@ -518,3 +518,41 @@ test('mortality and live count requests preserve the flock ID and zero balance',
     id: permissionId,
   });
 });
+
+test('hen-day requests distinguish an omitted laying-hen count from zero', async () => {
+  const date = '2026-11-27';
+  const basePath = `/api/v1/flocks/${userId}/hen-day?shedId=${roleId}&date=${date}`;
+  const seen: unknown[] = [];
+  const client = createApiClient({
+    fetch: async (url) => {
+      seen.push(url);
+      return Response.json({
+        data: {
+          flockId: userId,
+          shedId: roleId,
+          date,
+          eggsLaid: 70,
+          collectionCount: 1,
+          liveLayingHens: String(url).endsWith('=0') ? 0 : null,
+          ratePercent: null,
+        },
+      });
+    },
+  });
+  assert.equal(
+    (await client.getHenDayReport(userId, { shedId: roleId, date }))
+      .liveLayingHens,
+    null,
+  );
+  assert.equal(
+    (
+      await client.getHenDayReport(userId, {
+        shedId: roleId,
+        date,
+        liveLayingHens: 0,
+      })
+    ).liveLayingHens,
+    0,
+  );
+  assert.deepEqual(seen, [basePath, basePath + '&liveLayingHens=0']);
+});

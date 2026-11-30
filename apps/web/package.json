@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@poultry/api-client": "workspace:*",
+    "@poultry/domain": "workspace:*",
     "@poultry/types": "workspace:*",
     "@poultry/validation": "workspace:*",
     "@supabase/ssr": "0.12.7",

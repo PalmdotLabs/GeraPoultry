@@ -1,0 +1,182 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { AdminForbiddenState } from '@/components/admin/admin-states';
+import {
+  LinkChickPurchaseForm,
+  MedicinePurchaseForm,
+  MedicineSetupForm,
+} from '@/components/admin/other-purchase-forms';
+import { PageHeader } from '@/components/admin/page-header';
+import { currentFarmDate } from '@/lib/server/report-date';
+import { getCookieSession } from '@/lib/server/session-context';
+
+export const metadata: Metadata = {
+  title: 'Medicine and chick purchases | Fieldbook',
+};
+
+export default async function OtherPurchasesPage() {
+  const access = await getCookieSession();
+  if (access.status === 'unauthenticated')
+    redirect('/login?next=%2Fother-purchases');
+  const header = (
+    <PageHeader
+      title="Medicine and chick purchases"
+      description="Record medicine and vaccine receipts and link chick purchases to flock arrivals."
+    />
+  );
+  if (access.status === 'forbidden')
+    return (
+      <>
+        {header}
+        <AdminForbiddenState />
+      </>
+    );
+  const { supabase, session } = access;
+  const canRead = session.permissions.includes('purchases.read');
+  const canCreate = session.permissions.includes('purchases.create');
+  const canLink = canCreate && session.permissions.includes('flocks.read');
+  const canRegister =
+    canCreate &&
+    session.permissions.includes('flocks.create') &&
+    session.permissions.includes('farm.setup.read');
+  const isAdmin = session.roles.some(({ code }) => code === 'admin');
+  if (!canRead && !canCreate)
+    return (
+      <>
+        {header}
+        <AdminForbiddenState />
+      </>
+    );
+
+  const today = currentFarmDate();
+  const [
+    medicines,
+    vaccines,
+    suppliers,
+    flocks,
+    medicineHistory,
+    chickHistory,
+  ] = await Promise.all([
+    canCreate
+      ? supabase.from('medicines').select('id,name').order('name')
+      : null,
+    canCreate
+      ? supabase.from('vaccines').select('id,name').order('name')
+      : null,
+    canCreate
+      ? supabase.from('suppliers').select('id,name').order('name')
+      : null,
+    canLink ? supabase.rpc('get_unpurchased_flock_arrivals') : null,
+    canRead
+      ? supabase
+          .from('medicine_purchase_history')
+          .select('*')
+          .order('purchased_on', { ascending: false })
+          .order('id')
+          .limit(50)
+      : null,
+    canRead ? supabase.rpc('get_chick_purchase_history') : null,
+  ]);
+  if (
+    [
+      medicines,
+      vaccines,
+      suppliers,
+      flocks,
+      medicineHistory,
+      chickHistory,
+    ].some((result) => result?.error)
+  )
+    return (
+      <>
+        {header}
+        <p role="alert">
+          Could not load purchase records. Reload to try again.
+        </p>
+      </>
+    );
+
+  return (
+    <>
+      {header}
+      <div className="admin-detail-stack">
+        {canCreate && (
+          <section className="admin-panel admin-form-panel">
+            <h2>Purchase medicine or vaccines</h2>
+            <MedicinePurchaseForm
+              medicines={medicines?.data ?? []}
+              vaccines={vaccines?.data ?? []}
+              suppliers={suppliers?.data ?? []}
+              today={today}
+            />
+          </section>
+        )}
+        {medicineHistory?.data && (
+          <section className="admin-panel admin-form-panel">
+            <h2>Recent medicine and vaccine purchases</h2>
+            {!medicineHistory.data.length ? (
+              <p>No medicine or vaccine purchases recorded.</p>
+            ) : (
+              <ul>
+                {medicineHistory.data.map((row) => (
+                  <li key={row.id}>
+                    {row.purchased_on} · {row.item_name} · {row.item_type} ·{' '}
+                    {row.supplier_name}
+                    {row.quantity !== null && ` · Quantity ${row.quantity}`} · ₹
+                    {row.purchase_cost}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+        {(canLink || canRegister) && (
+          <section className="admin-panel admin-form-panel">
+            <h2>Chick purchase</h2>
+            {canLink && (
+              <LinkChickPurchaseForm
+                flocks={
+                  flocks?.data?.map((row) => ({
+                    id: row.id,
+                    name: `${row.batch_code} · ${row.birds_housed} birds`,
+                  })) ?? []
+                }
+                suppliers={suppliers?.data ?? []}
+                today={today}
+              />
+            )}
+            {canRegister && (
+              <Link className="button button-secondary" href="/flocks/new">
+                Register a new flock arrival
+              </Link>
+            )}
+          </section>
+        )}
+        {chickHistory?.data && (
+          <section className="admin-panel admin-form-panel">
+            <h2>Recent chick purchases</h2>
+            {!chickHistory.data.length ? (
+              <p>No chick purchases recorded.</p>
+            ) : (
+              <ul>
+                {chickHistory.data.map((row) => (
+                  <li key={row.id}>
+                    {row.purchased_on} · {row.batch_code} · {row.birds_housed}{' '}
+                    birds · {row.supplier_name} · ₹{row.purchase_cost}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+        {isAdmin && (
+          <section className="admin-panel admin-form-panel">
+            <h2>Medicine setup</h2>
+            <MedicineSetupForm />
+          </section>
+        )}
+      </div>
+    </>
+  );
+}

@@ -246,11 +246,23 @@ const operationalDateSchema = z.iso
   .refine((date) => !date.startsWith('0000-'));
 const pgIntegerMax = 2_147_483_647;
 const birdCountSchema = z.number().int().min(1).max(pgIntegerMax);
+const nonnegativePgIntegerSchema = z.number().int().min(0).max(pgIntegerMax);
 const flockPlacementSchema = z.strictObject({
   shedId: uuidSchema.transform((id) => id.toLowerCase()),
   birdCount: birdCountSchema,
 });
 
+const exactNonnegativeDecimalSchema = z
+  .string()
+  .trim()
+  .max(40)
+  .regex(/^[0-9]+(?:\.[0-9]+)?$/);
+
+const chickPurchaseFields = {
+  supplierId: uuidSchema,
+  purchasedOn: operationalDateSchema,
+  purchaseCost: exactNonnegativeDecimalSchema,
+};
 const flockArrivalFields = {
   batchCode: z.string().trim().min(1).max(120),
   breedId: uuidSchema,
@@ -262,7 +274,11 @@ const flockArrivalFields = {
 };
 
 export const createFlockRequestSchema = z
-  .strictObject({ ...flockArrivalFields, submissionId: uuidSchema })
+  .strictObject({
+    ...flockArrivalFields,
+    submissionId: uuidSchema,
+    purchase: z.strictObject(chickPurchaseFields).optional(),
+  })
   .superRefine(({ placements, birdsHoused }, ctx) => {
     const shedIds = new Set(placements.map(({ shedId }) => shedId));
     if (shedIds.size !== placements.length) {
@@ -289,7 +305,19 @@ export const createFlockResponseSchema = apiResponseSchema(
 );
 
 export const flockListSchema = z.strictObject({
-  flocks: z.array(z.strictObject({ id: uuidSchema, ...flockArrivalFields })),
+  flocks: z.array(
+    z.strictObject({
+      id: uuidSchema,
+      ...flockArrivalFields,
+      placements: z
+        .array(
+          flockPlacementSchema.extend({
+            birdCount: nonnegativePgIntegerSchema,
+          }),
+        )
+        .min(1),
+    }),
+  ),
   page: z.number().int().min(1),
   perPage: z.number().int().min(1).max(100),
   total: z.number().int().nonnegative(),
@@ -312,15 +340,13 @@ export const recordFlockMortalityResponseSchema = apiResponseSchema(
   z.strictObject({ id: uuidSchema }),
 );
 
-const nonnegativePgIntegerSchema = z.number().int().min(0).max(pgIntegerMax);
-
 export const flockLiveCountsSchema = z.strictObject({
   flockId: uuidSchema,
   placements: z
     .array(
       z.strictObject({
         shedId: uuidSchema,
-        initialBirdCount: birdCountSchema,
+        initialBirdCount: nonnegativePgIntegerSchema,
         liveBirdCount: nonnegativePgIntegerSchema,
       }),
     )
@@ -410,3 +436,362 @@ export type RecordEggCollectionRequest = z.infer<
   typeof recordEggCollectionRequestSchema
 >;
 export type EggCollectionList = z.infer<typeof eggCollectionListSchema>;
+
+export const henDayQuerySchema = z.strictObject({
+  shedId: uuidSchema,
+  date: operationalDateSchema,
+  liveLayingHens: nonnegativePgIntegerSchema.optional(),
+});
+
+export const henDayReportSchema = z.strictObject({
+  flockId: uuidSchema,
+  shedId: uuidSchema,
+  date: operationalDateSchema,
+  eggsLaid: z.number().int().nonnegative().nullable(),
+  collectionCount: z.number().int().nonnegative(),
+  liveLayingHens: nonnegativePgIntegerSchema.nullable(),
+  ratePercent: z.number().nonnegative().nullable(),
+});
+
+export const henDayResponseSchema = apiResponseSchema(henDayReportSchema);
+export type HenDayQuery = z.infer<typeof henDayQuerySchema>;
+export type HenDayReport = z.infer<typeof henDayReportSchema>;
+
+const flockMovementFields = {
+  sourceShedId: uuidSchema.transform((id) => id.toLowerCase()),
+  destinationShedId: uuidSchema.transform((id) => id.toLowerCase()),
+  movementDate: operationalDateSchema,
+  birdCount: birdCountSchema,
+};
+export const recordFlockMovementRequestSchema = z
+  .strictObject({ ...flockMovementFields, submissionId: uuidSchema })
+  .refine((input) => input.sourceShedId !== input.destinationShedId, {
+    path: ['destinationShedId'],
+    message: 'Choose a different destination shed.',
+  });
+export const recordFlockMovementResponseSchema = apiResponseSchema(
+  z.strictObject({ id: uuidSchema }),
+);
+export const flockMovementListSchema = z.strictObject({
+  movements: z.array(
+    z.strictObject({ id: uuidSchema, ...flockMovementFields }),
+  ),
+});
+export const listFlockMovementsResponseSchema = apiResponseSchema(
+  flockMovementListSchema,
+);
+export type RecordFlockMovementRequest = z.infer<
+  typeof recordFlockMovementRequestSchema
+>;
+export type FlockMovementList = z.infer<typeof flockMovementListSchema>;
+
+const operationalLabelSchema = z.string().trim().min(1).max(120);
+export const flockHealthRequestSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('stage'),
+    flockId: uuidSchema,
+    stage: operationalLabelSchema,
+    submissionId: uuidSchema,
+  }),
+  z.strictObject({
+    action: z.literal('vaccine'),
+    name: operationalLabelSchema,
+  }),
+  z.strictObject({
+    action: z.literal('schedule'),
+    vaccineId: uuidSchema,
+    doseLabel: operationalLabelSchema,
+    ageDays: nonnegativePgIntegerSchema,
+  }),
+  z.strictObject({
+    action: z.literal('reminder'),
+    scheduleId: uuidSchema,
+    reminderDays: nonnegativePgIntegerSchema.optional(),
+    recipientIds: z.array(uuidSchema),
+  }),
+  z.strictObject({
+    action: z.literal('vaccination'),
+    flockId: uuidSchema.optional(),
+    shedId: uuidSchema.optional(),
+    vaccineId: uuidSchema,
+    scheduleId: uuidSchema.optional(),
+    date: operationalDateSchema,
+    remarks: z.string().trim().max(500).optional(),
+    submissionId: uuidSchema,
+  }),
+]);
+export type FlockHealthRequest = z.infer<typeof flockHealthRequestSchema>;
+export const flockHealthResponseSchema = apiResponseSchema(
+  z.strictObject({ id: uuidSchema }),
+);
+
+const positiveExactDecimalSchema = exactNonnegativeDecimalSchema.refine(
+  (value) => /[1-9]/.test(value),
+);
+export const ingredientPurchaseRequestSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('supplier'),
+    name: operationalLabelSchema,
+  }),
+  z.strictObject({
+    action: z.literal('ingredient'),
+    name: operationalLabelSchema,
+    thresholdKg: exactNonnegativeDecimalSchema.optional(),
+  }),
+  z.strictObject({
+    action: z.literal('purchase'),
+    ingredientId: uuidSchema,
+    supplierId: uuidSchema,
+    purchasedOn: operationalDateSchema,
+    quantityKg: exactNonnegativeDecimalSchema.refine((value) =>
+      /[1-9]/.test(value),
+    ),
+    purchaseCost: exactNonnegativeDecimalSchema,
+    submissionId: uuidSchema,
+  }),
+]);
+export type IngredientPurchaseRequest = z.infer<
+  typeof ingredientPurchaseRequestSchema
+>;
+export const ingredientPurchaseResponseSchema = apiResponseSchema(
+  z.strictObject({ id: uuidSchema }),
+);
+
+export const eggStockRequestSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('storage'),
+    gradeId: uuidSchema,
+    movedOn: operationalDateSchema,
+    direction: z.enum(['store', 'recover']),
+    eggCount: z.number().int().min(1).max(pgIntegerMax),
+    dirtyOnly: z.boolean(),
+    submissionId: uuidSchema,
+  }),
+  z.strictObject({ action: z.literal('settings'), includeDirty: z.boolean() }),
+  z.strictObject({
+    action: z.literal('purchase'),
+    gradeId: uuidSchema,
+    sourceName: operationalLabelSchema,
+    purchasedOn: operationalDateSchema,
+    eggCount: z.number().int().min(1).max(pgIntegerMax),
+    purchaseCost: exactNonnegativeDecimalSchema,
+    submissionId: uuidSchema,
+  }),
+]);
+export type EggStockRequest = z.infer<typeof eggStockRequestSchema>;
+export const eggStockResponseSchema = apiResponseSchema(
+  z.union([
+    z.strictObject({ id: uuidSchema }),
+    z.strictObject({ includeDirty: z.boolean() }),
+  ]),
+);
+
+export const expenseRequestSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('category'),
+    name: operationalLabelSchema,
+  }),
+  z.strictObject({
+    action: z.literal('expense'),
+    categoryId: uuidSchema,
+    amount: exactNonnegativeDecimalSchema.refine((value) =>
+      /[1-9]/.test(value),
+    ),
+    expenseDate: operationalDateSchema,
+    paymentMethod: operationalLabelSchema,
+    remarks: z.string().trim().max(500).optional(),
+    submissionId: uuidSchema,
+  }),
+]);
+export type ExpenseRequest = z.infer<typeof expenseRequestSchema>;
+export const expenseResponseSchema = apiResponseSchema(
+  z.strictObject({ id: uuidSchema }),
+);
+export const reportDateSchema = operationalDateSchema;
+
+export const feedFormulaRequestSchema = z.strictObject({
+  name: operationalLabelSchema,
+  basisKg: positiveExactDecimalSchema,
+  composition: z
+    .array(
+      z.strictObject({
+        ingredientId: uuidSchema,
+        quantityKg: positiveExactDecimalSchema,
+      }),
+    )
+    .min(1),
+  submissionId: uuidSchema,
+});
+export const feedFormulaCompositionSchema = z.array(
+  z.strictObject({
+    ingredientId: uuidSchema,
+    ingredientName: operationalLabelSchema,
+    quantityKg: positiveExactDecimalSchema,
+  }),
+);
+export type FeedFormulaRequest = z.infer<typeof feedFormulaRequestSchema>;
+export const feedFormulaResponseSchema = apiResponseSchema(
+  z.strictObject({ id: uuidSchema }),
+);
+
+export const feedProductionRequestSchema = z.strictObject({
+  formulaVersionId: uuidSchema,
+  producedOn: operationalDateSchema,
+  producedKg: positiveExactDecimalSchema,
+  submissionId: uuidSchema,
+});
+export type FeedProductionRequest = z.infer<typeof feedProductionRequestSchema>;
+export const feedProductionResponseSchema = apiResponseSchema(
+  z.strictObject({ id: uuidSchema }),
+);
+export const feedBatchIngredientSchema = z.array(
+  z.strictObject({
+    ingredientId: uuidSchema,
+    ingredientName: operationalLabelSchema,
+    quantityKg: z.string(),
+    unitCost: z.string(),
+    cost: z.string(),
+  }),
+);
+
+export const eggSalesRequestSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('customer'),
+    name: operationalLabelSchema,
+  }),
+  z.strictObject({
+    action: z.literal('sale'),
+    customerId: uuidSchema,
+    gradeId: uuidSchema,
+    soldOn: operationalDateSchema,
+    dueOn: operationalDateSchema,
+    terms: operationalLabelSchema,
+    eggCount: z.number().int().min(1).max(pgIntegerMax),
+    unitPrice: positiveExactDecimalSchema,
+    trayType: z.enum(['plastic', 'paper']),
+    trayCount: z.number().int().min(0).max(pgIntegerMax),
+    submissionId: uuidSchema,
+  }),
+  z.strictObject({
+    action: z.literal('payment'),
+    saleId: uuidSchema,
+    paidOn: operationalDateSchema,
+    amount: positiveExactDecimalSchema.refine((amount) =>
+      /^[0-9]+(?:\.[0-9]{1,2})?$/.test(amount),
+    ),
+    submissionId: uuidSchema,
+  }),
+  z.strictObject({
+    action: z.literal('plasticTray'),
+    customerId: uuidSchema,
+    recordedOn: operationalDateSchema,
+    kind: z.enum(['good', 'damaged', 'adjustment']),
+    quantity: z.number().int().min(1).max(pgIntegerMax),
+    submissionId: uuidSchema,
+  }),
+  z.strictObject({
+    action: z.literal('paperPurchase'),
+    supplierId: uuidSchema,
+    purchasedOn: operationalDateSchema,
+    quantity: z.number().int().min(1).max(pgIntegerMax),
+    purchaseCost: exactNonnegativeDecimalSchema,
+    submissionId: uuidSchema,
+  }),
+]);
+export type EggSalesRequest = z.infer<typeof eggSalesRequestSchema>;
+export const eggSalesResponseSchema = apiResponseSchema(
+  z.strictObject({ id: uuidSchema }),
+);
+
+export const feedDistributionRequestSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('movement'),
+    formulaId: uuidSchema,
+    shedId: uuidSchema,
+    movedOn: operationalDateSchema,
+    direction: z.enum(['transfer', 'return']),
+    quantityKg: positiveExactDecimalSchema,
+    submissionId: uuidSchema,
+  }),
+  z.strictObject({
+    action: z.literal('sale'),
+    customerId: uuidSchema,
+    formulaId: uuidSchema,
+    soldOn: operationalDateSchema,
+    dueOn: operationalDateSchema,
+    terms: operationalLabelSchema,
+    quantityKg: positiveExactDecimalSchema,
+    unitPrice: positiveExactDecimalSchema,
+    submissionId: uuidSchema,
+  }),
+]);
+export type FeedDistributionRequest = z.infer<
+  typeof feedDistributionRequestSchema
+>;
+export const feedDistributionResponseSchema = apiResponseSchema(
+  z.strictObject({ id: uuidSchema }),
+);
+
+export const otherPurchasesRequestSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('medicine'),
+    name: operationalLabelSchema,
+  }),
+  z.strictObject({
+    action: z.literal('medicinePurchase'),
+    itemType: z.enum(['medicine', 'vaccine']),
+    itemId: uuidSchema,
+    ...chickPurchaseFields,
+    quantity: positiveExactDecimalSchema.optional(),
+    submissionId: uuidSchema,
+  }),
+  z.strictObject({
+    action: z.literal('chickPurchase'),
+    flockId: uuidSchema,
+    ...chickPurchaseFields,
+    submissionId: uuidSchema,
+  }),
+]);
+export type OtherPurchasesRequest = z.infer<typeof otherPurchasesRequestSchema>;
+export const otherPurchasesResponseSchema = apiResponseSchema(
+  z.strictObject({ id: uuidSchema }),
+);
+
+export const spendingRecordTypeSchema = z.enum([
+  'ingredient',
+  'medicine',
+  'vaccine',
+  'chick',
+  'egg',
+  'paper',
+  'expense',
+]);
+export const spendingReportEntrySchema = z.strictObject({
+  record_id: uuidSchema,
+  record_type: spendingRecordTypeSchema,
+  category_key: z.string(),
+  category_name: z.string(),
+  entry_date: operationalDateSchema,
+  description: z.string(),
+  supplier: z.string().nullable(),
+  quantity: z.string().nullable(),
+  amount: exactNonnegativeDecimalSchema,
+  payment_method: z.string().nullable(),
+  remarks: z.string().nullable(),
+});
+const numericText = z.string().regex(/^[0-9]+(?:\.[0-9]+)?$/);
+const countText = z.string().regex(/^[0-9]+$/);
+export const spendingReportSchema = z.strictObject({
+  entries: z.array(spendingReportEntrySchema),
+  categories: z.array(
+    z.strictObject({
+      category_key: z.string(),
+      category_name: z.string(),
+      amount: numericText,
+      entry_count: countText,
+    }),
+  ),
+  total_amount: numericText,
+  entry_count: countText,
+});
+export type SpendingReportEntry = z.infer<typeof spendingReportEntrySchema>;

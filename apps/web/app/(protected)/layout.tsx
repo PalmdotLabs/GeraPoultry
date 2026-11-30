@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 import Link from 'next/link';
+import { reportPermissions } from '@/lib/report-links';
 import { redirect } from 'next/navigation';
+import { AdministrationLink } from '@/components/admin/administration-link';
 import { getCookieSession } from '@/lib/server/session-context';
 import { safeLocalDestination } from '@/lib/navigation';
 
@@ -51,6 +53,12 @@ const navigation = [
     ),
   },
   {
+    href: '/reports',
+    label: 'Reports',
+    permissions: reportPermissions,
+    icon: <path d="M4 18h16M7 15V9m5 6V5m5 10v-4" />,
+  },
+  {
     href: '/flocks',
     label: 'Flocks',
     permissions: ['flocks.read', 'flocks.create'],
@@ -61,6 +69,75 @@ const navigation = [
     label: 'Egg collection',
     permissions: ['eggs.collection.read', 'eggs.collection.create'],
     icon: <path d="M18 14a6 6 0 0 1-12 0C6 10 9 4 12 4s6 6 6 10Z" />,
+  },
+  {
+    href: '/egg-stock',
+    label: 'Egg stock',
+    permissions: [
+      'eggs.stock.read',
+      'eggs.stock.move',
+      'purchases.read',
+      'purchases.create',
+    ],
+    icon: <path d="M4 11h16v8H4zM8 11V8m4 3V7m4 4V8" />,
+  },
+  {
+    href: '/egg-sales',
+    label: 'Egg sales',
+    permissions: [
+      'eggs.sales.create',
+      'eggs.sales.read',
+      'receivables.read',
+      'payments.create',
+      'trays.read',
+      'trays.create',
+      'purchases.read',
+      'purchases.create',
+    ],
+    icon: <path d="M4 7h16l-2 10H6L4 7zm4 4h8m-6 3h4" />,
+  },
+  {
+    href: '/ingredient-purchases',
+    label: 'Ingredient purchases',
+    permissions: ['purchases.read', 'purchases.create'],
+    icon: <path d="M4 7h16v13H4zM4 7l3-3h10l3 3M9 12h6" />,
+  },
+  {
+    href: '/other-purchases',
+    label: 'Medicine and chick purchases',
+    permissions: ['purchases.read', 'purchases.create'],
+    icon: <path d="M5 3h14v17H5zM8 7h8M8 11h8M8 15h5" />,
+  },
+  {
+    href: '/feed-formulas',
+    label: 'Feed formulas',
+    permissions: ['feed.formulas.read', 'feed.formulas.manage'],
+    icon: <path d="M4 6h16v12H4zM7 10h10m-10 4h7" />,
+  },
+  {
+    href: '/feed-production',
+    label: 'Feed production',
+    permissions: ['feed.production.read', 'feed.production.create'],
+    icon: <path d="M4 18h16M6 18v-8l4 2v-4l4 3V6h4v12" />,
+  },
+  {
+    href: '/feed-distribution',
+    label: 'Feed distribution',
+    permissions: [
+      'feed.distribution.create',
+      'feed.distribution.read',
+      'feed.sales.create',
+      'feed.sales.read',
+      'payments.create',
+      'receivables.read',
+    ],
+    icon: <path d="M3 12h17m-5-5 5 5-5 5M3 6h5m-5 12h5" />,
+  },
+  {
+    href: '/expenses',
+    label: 'Expenses',
+    permissions: ['expenses.read', 'expenses.create'],
+    icon: <path d="M5 4h14v16H5zM8 8h8M8 12h8m-8 4h4" />,
   },
   {
     href: '/farm-setup',
@@ -104,13 +181,7 @@ const navigation = [
   },
 ];
 
-function AdministrationNavigation({
-  permissions,
-  path,
-}: {
-  permissions: string[];
-  path: string;
-}) {
+function AdministrationNavigation({ permissions }: { permissions: string[] }) {
   return (
     <nav className="rail-nav" aria-label="Administration">
       {navigation
@@ -122,30 +193,14 @@ function AdministrationNavigation({
             required.some((code) => permissions.includes(code))
           );
         })
-        .map((item) => {
-          const current =
-            path === item.href ||
-            (item.href !== '/dashboard' && path.startsWith(`${item.href}/`));
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={current ? 'page' : undefined}
-            >
-              <span className="nav-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                >
-                  {item.icon}
-                </svg>
-              </span>
-              {item.label}
-            </Link>
-          );
-        })}
+        .map((item) => (
+          <AdministrationLink
+            key={item.href}
+            href={item.href}
+            label={item.label}
+            icon={item.icon}
+          />
+        ))}
       <button type="button" disabled title="Settings are not configured yet">
         <span className="nav-icon" aria-hidden="true">
           <svg
@@ -189,12 +244,6 @@ export default async function ProtectedLayout({
     return <ForbiddenState inactive={false} />;
   }
 
-  const requestHeaders = await headers();
-  const destination = safeLocalDestination(
-    requestHeaders.get('x-fieldbook-request-path'),
-  );
-  const path = destination.split(/[?#]/, 1)[0];
-
   return (
     <div className="admin-shell">
       <aside className="side-rail">
@@ -209,10 +258,7 @@ export default async function ProtectedLayout({
           <span>Fieldbook</span>
         </Link>
         <p className="rail-label">FARM ADMINISTRATION</p>
-        <AdministrationNavigation
-          permissions={result.session.permissions}
-          path={path}
-        />
+        <AdministrationNavigation permissions={result.session.permissions} />
         <div className="rail-footer">
           <p>Signed in securely</p>
           <SignOutButton />

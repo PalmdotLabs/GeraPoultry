@@ -10,6 +10,11 @@ Owner answers recorded 24 November 2026 and reconciled on 26 November against [t
 | C-04 | Provide an admin setting that controls whether dirty/stained eggs count in stock. Default the setting to enabled (count them), as directed. Stock inclusion alone does not make an egg saleable; the detailed saleability rule must come from the approved workflow specification.                                                              | Decided; detail boundary noted |
 | C-05 | External feed sales support partial payments and receivables, following the egg-sales payment pattern.                                                                                                                                                                                                                                          | Decided                        |
 
+## Web stock and costing decisions · 27 November 2026
+
+- **C-06 · Feed ingredient costing.** Use a moving weighted average based on the cost and quantity remaining in stock when a batch posts. Keep the ingredient quantities, unit costs and batch cost used at posting. Display rupee amounts to two decimal places.
+- **C-07 · Egg stock by grade.** Staff work with combined available quantities by grade. Keep farm and purchased receipts identifiable for reports. Allocate outgoing quantities from the oldest eligible receipt within the grade when tracking the origin of remaining stock. Dirty/stained quantities have a separate count, with admin control over whether they also count in main stock under C-04. Their saleability is open.
+
 ## Lay percentage definition
 
 The selected metric is **hen-day egg production**. For one flock on one date:

@@ -23,11 +23,24 @@ export default async function EggCollectionsPage() {
         title="Egg collection"
         description="Review production by date, shed, shift, grade, and quality."
         actions={
-          canRecord && canReadSetup ? (
-            <Link className="button button-primary" href="/egg-collections/new">
-              Record collection
-            </Link>
-          ) : undefined
+          <>
+            {canReadSetup && permissions.includes('eggs.collection.read') && (
+              <Link
+                className="button button-secondary"
+                href="/reports/egg-production"
+              >
+                Daily production report
+              </Link>
+            )}
+            {canRecord && canReadSetup && (
+              <Link
+                className="button button-primary"
+                href="/egg-collections/new"
+              >
+                Record collection
+              </Link>
+            )}
+          </>
         }
       />
       {canRecord && !canReadSetup && (

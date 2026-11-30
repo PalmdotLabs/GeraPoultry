@@ -61,7 +61,31 @@ export default async function FlockMortalityPage({
       <PageHeader
         title={`Batch ${data.batch_code}`}
         description="Review live bird counts and record losses by shed."
-        actions={back}
+        actions={
+          <>
+            {access.session.permissions.includes('eggs.collection.read') && (
+              <Link
+                className="button button-primary"
+                href={`/flocks/${id}/hen-day`}
+              >
+                Hen-day production
+              </Link>
+            )}
+            <Link
+              className="button button-secondary"
+              href={`/flocks/${id}/movements`}
+            >
+              Shed movements
+            </Link>
+            <Link
+              className="button button-secondary"
+              href={`/flocks/${id}/health`}
+            >
+              Flock health
+            </Link>
+            {back}
+          </>
+        }
       />
       <FlockMortalityScreen
         flockId={id}

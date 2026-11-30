@@ -9,3 +9,29 @@ See [the workflow specification](../README.md#source-of-truth) §§2, 7, 9–11 
 | Reports                  | Include daily egg production by shed and grade with quality breakdowns, flock counts and mortality/depletion, ingredient and finished-feed stock, feed production/transfers/returns/sales/costing, egg stock by grade/state/source, sales/payment/overdue balances, plastic tray balances, purchases/expenses, low-stock thresholds and lay percentage. | Trace each available report to its records using agreed test data. Reconcile grouped totals and filters. Resolve live hen denominator semantics before accepting the lay-rate report. |
 
 Confirm payment allocation across sales, overpayment and reversal handling, precision and rounding, and notification delivery rules before implementing the related edge cases.
+
+## First web finance and report increments
+
+**Expenses** lets system admins add categories and authorized users record an amount, date, payment method and optional remarks. For the chosen date, readers can compare category totals with individual entries. Amounts are preserved as exact decimals. Disposable PostgreSQL checked create-only access, unchanged retries, one audit event, and exact date-filtered totals. Hosted Chrome confirmed ₹0.10 and ₹0.20 reconciled to ₹0.30.
+
+**Egg collection → Daily production report** summarizes collections for a date by shed and grade, with all three quality counts and total production. It uses the Asia/Kolkata current date as the default and requires collection-read and farm-setup access. Disposable PostgreSQL checked dates, user access and quality totals across shifts independently of the stock setting. Hosted Chrome verified a 48-egg total against the three quality counts.
+
+## Web customer payments and receivables
+
+In **Egg sales** or **Feed distribution**, authorized users record a payment against one posted sale. Payments may be partial and are recorded to two decimal places. A payment date can be the sale date or later. The server rejects a payment above the outstanding balance. The receivables section shows outstanding amounts by customer, open sales with due dates and paid amounts, and recent payments. Open balances are overdue from the day after the recorded due date in the farm calendar.
+
+Payment allocation across sales, refunds, reversals and reminder delivery remain open.
+
+Hosted Chrome verified that ₹50.00 and ₹25.75 in payments on a ₹183.75 sale left ₹108.00 outstanding. It also verified overdue display and excessive payment rejection. Competing payments in disposable PostgreSQL could not exceed the balance.
+
+For feed, hosted Chrome verified that ₹150.00 on a ₹500.00 sale left ₹350.00 outstanding in both Feed distribution and the customer receivables view.
+
+## Web reporting hub and spending report
+
+**Reports** links to the existing daily production, flock, feed, egg stock, sales, receivables and tray views according to the signed-in user’s read permissions.
+
+**Purchases and expenses** defaults to the current month through today in the farm calendar. Staff can select an inclusive date range and a purchase or expense category. The server returns exact category totals and an overall total for all matching entries, along with one page of source records. The page links each row to its original record details and retains the filters on return.
+
+The report includes feed ingredients, medicines, vaccines, chicks, eggs, paper trays and configured expense categories. Purchase and expense permission boundaries also apply to totals and direct source links. The total reflects recorded purchase and expense amounts. Customer receipts remain in receivables.
+
+Hosted Chrome verified the hub, inclusive dates, category filters, exact totals, source entries, filter restoration and a narrow viewport. Hosted and disposable PostgreSQL verified seven source categories, 51 records across two pages, and purchase-only, expense-only and create-only permission cases.

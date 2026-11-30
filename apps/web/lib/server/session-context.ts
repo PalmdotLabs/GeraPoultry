@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { cache } from 'react';
 import type { Database } from '@poultry/types';
 import { sessionContextSchema, type Session } from '@poultry/validation';
 import { getSupabaseConfig } from '@/lib/supabase/config';
@@ -56,10 +57,11 @@ async function resolveSession(
   };
 }
 
-export async function getCookieSession(): Promise<SessionResolution> {
+// Share the verified user and current permissions across a single server render.
+export const getCookieSession = cache(async (): Promise<SessionResolution> => {
   const supabase = await createSupabaseServerClient();
   return resolveSession(supabase);
-}
+});
 
 export async function getRequestSession(
   request: Request,

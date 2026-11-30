@@ -1,0 +1,137 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import {
+  spendingRecordTypeSchema,
+  spendingReportEntrySchema,
+} from '@poultry/validation';
+import { PageHeader } from '@/components/admin/page-header';
+import { getCookieSession } from '@/lib/server/session-context';
+import {
+  resolveSpendingFilters,
+  spendingCategoryName,
+  spendingQuery,
+  spendingSources,
+  type SpendingSearch,
+} from '@/lib/server/spending-report';
+
+export const metadata: Metadata = {
+  title: 'Spending source record | Fieldbook',
+};
+const report = '/reports/spending';
+
+export default async function SpendingRecordPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ kind: string; id: string }>;
+  searchParams: Promise<SpendingSearch>;
+}) {
+  const { kind, id } = await params;
+  const type = spendingRecordTypeSchema.safeParse(kind);
+  if (
+    !type.success ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+  )
+    notFound();
+
+  const { filters } = resolveSpendingFilters(await searchParams);
+  const back = filters ? `${report}?${spendingQuery(filters)}` : report;
+  const access = await getCookieSession();
+  if (access.status === 'unauthenticated') {
+    const next = `${report}/${type.data}/${id}${filters ? `?${spendingQuery(filters)}` : ''}`;
+    redirect(`/login?next=${encodeURIComponent(next)}`);
+  }
+  const permission =
+    type.data === 'expense' ? 'expenses.read' : 'purchases.read';
+  if (
+    access.status !== 'authenticated' ||
+    !access.session.permissions.includes(permission)
+  )
+    notFound();
+
+  const { data, error } = await access.supabase
+    .from('spending_report_entries')
+    .select('*')
+    .eq('record_type', type.data)
+    .eq('record_id', id)
+    .maybeSingle();
+  const actions = (
+    <Link className="button button-secondary" href={back}>
+      Back to spending report
+    </Link>
+  );
+  if (error)
+    return (
+      <>
+        <PageHeader
+          title="Spending source record"
+          description="Review the original purchase or expense entry."
+          actions={actions}
+        />
+        <p role="alert">Could not load the record. Reload and try again.</p>
+      </>
+    );
+  if (!data) notFound();
+  const record = spendingReportEntrySchema.parse(data);
+
+  return (
+    <>
+      <PageHeader
+        title={record.description}
+        description="Spending source record"
+        actions={actions}
+      />
+      <section className="admin-panel admin-form-panel">
+        <h2>Recorded details</h2>
+        <dl>
+          <div>
+            <dt>Category</dt>
+            <dd>
+              {spendingCategoryName(record.category_key, record.category_name)}
+            </dd>
+          </div>
+          <div>
+            <dt>Date</dt>
+            <dd>{record.entry_date}</dd>
+          </div>
+          <div>
+            <dt>Amount</dt>
+            <dd>₹{record.amount}</dd>
+          </div>
+          {record.supplier && (
+            <div>
+              <dt>Supplier or source</dt>
+              <dd>{record.supplier}</dd>
+            </div>
+          )}
+          {record.quantity && (
+            <div>
+              <dt>Quantity</dt>
+              <dd>{record.quantity}</dd>
+            </div>
+          )}
+          {record.payment_method && (
+            <div>
+              <dt>Payment method</dt>
+              <dd>{record.payment_method}</dd>
+            </div>
+          )}
+          {record.remarks && (
+            <div>
+              <dt>Remarks</dt>
+              <dd>{record.remarks}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Record ID</dt>
+            <dd>{record.record_id}</dd>
+          </div>
+        </dl>
+        <Link className="text-link" href={spendingSources[record.record_type]}>
+          Open workflow
+        </Link>
+      </section>
+    </>
+  );
+}

@@ -1,6 +1,6 @@
 # Purchases, feed mill and costing
 
-See [the workflow specification](../README.md#source-of-truth) §§2–3, 6–7 and C-02/C-05 in the [decision register](../decisions/workflow-decision-register.md).
+See [the workflow specification](../README.md#source-of-truth) §§2–3, 6–7 and C-02/C-05/C-06 in the [decision register](../decisions/workflow-decision-register.md).
 
 | Workflow                          | Source-backed behavior                                                                                                                                                                                                                                                                              | Acceptance                                                                                                                          |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -11,6 +11,40 @@ See [the workflow specification](../README.md#source-of-truth) §§2–3, 6–7 
 | Shed feed transfers and returns   | Record date, mill source, shed, feed type and quantity. Decrease mill stock and record the shed allocation. The sender completes the transfer. Transferred feed is treated as consumed by default unless unused feed is returned. A return records the movement and restores the appropriate stock. | Validate quantity and balance both sides. Verify sender completion, no mandatory return reason and one stock credit per return.     |
 | External feed sales               | Record customer, feed type, quantity and date. Deduct dispatched feed and support partial payments and receivables under C-05.                                                                                                                                                                      | Reject insufficient stock. Reconcile dispatched quantity, payments and outstanding amount.                                          |
 
-Confirm the ingredient cost selection method, recipe precision and rounding, correction behavior, and how to represent shed allocation alongside consumption by default before implementing the related stock transitions.
+Confirm correction behavior before changing posted movements or sales.
 
 [Existing Notion task for purchases, feed mill and costing](https://app.notion.com/p/4074da26a3cf8134ac47f8d1b50ef45c).
+
+## Web receipt and formula increment
+
+In Fieldbook, **Ingredient purchases** supports admin supplier and ingredient setup, an optional kg threshold per ingredient, authorized purchase entry, and read-only stock and purchase history. The stock view subtracts posted ingredient consumption from received quantities. It marks quantities strictly below the configured threshold. The purchase keeps actual kg and total purchase cost as exact decimals.
+
+**Feed formulas** supports authorized users saving successive versions of a named formula. Every ingredient weight must be positive, use a configured ingredient once, and sum exactly to the entered basis. The version preserves its ingredient identifiers, names and quantities. This versioning makes historical recipes available for production.
+
+Disposable PostgreSQL verified required supplier/cost, create/read boundaries, exact decimals, retry and audit behavior, receipt-to-stock reconciliation, and formula validation and immutable version history. Hosted Chrome reconciled a 25.50 kg receipt and showed both 100 kg and 110 kg formula versions. Tagged QA records were removed and audit history was retained.
+
+## Web production and weighted-average costing
+
+In **Feed production**, users select a saved formula version, date and output weight. The server scales the recipe to the requested weight. Posting consumes the scaled ingredient quantities, adds available finished feed under the formula, and saves an audit entry in the same transaction. A shortage rolls back the full transaction. A matching submission retry returns the original batch.
+
+The moving average uses remaining ingredient value divided by remaining kg at posting. The entered production date is kept for reporting. Batches retain the posted quantities and high-precision costs, with a two-decimal display for rupee amounts. Recipe scaling balances cumulative quantities back to the entered weight. A receipt recorded later affects future batches and leaves posted costs in place.
+
+Feed production and distribution share the same finished-feed balance. Approved corrections remain open.
+
+Hosted Chrome verified 40 kg of finished feed at ₹32/kg and ₹1,280 total from the 100 kg and 50 kg receipt example. It showed 110 kg of remaining maize, rejected an overdraw, and retained the original rate after a later receipt. Hosted rollback-only SQL verified recipe scaling, retry, permissions, and audit. In disposable PostgreSQL, two overlapping 70 kg batches against 100 kg of ingredients posted one batch and left 30 kg. Tagged hosted QA records were removed with their audit history retained.
+
+## Web feed distribution and sales
+
+In **Feed distribution**, staff post transfers from the mill by formula, shed, date, and weight. The sender completes the transfer immediately. An unused-feed return credits the mill and reduces the shed’s net transferred quantity. Posting checks the shed and formula together and caps a return at cumulative transfers less prior returns. The shed summary shows what was transferred, returned, and net transferred. It follows the default assumption that the shed consumes transferred feed unless unused feed comes back.
+
+External sales post the customer, formula, weight, unit price, sale date, terms and due date. The sale amount rounds to two decimals. Each sale deducts from the same mill balance used for transfers and reuses the sale-linked payment ledger. Staff can record a partial payment in Feed distribution and review overall customer receivables from the same page.
+
+Hosted Chrome verified production of 100 kg, a 30 kg transfer, a 5 kg unused return and a 20 kg external sale, leaving 55 kg at the mill. The ₹500 sale had ₹350 outstanding after a ₹150 payment. Hosted rollback-only SQL verified stock limits, unchanged retries, permissions and audit. Disposable concurrency checks preserved the mill and shed balances during competing postings.
+
+## Web medicine, vaccine and chick purchases
+
+In **Medicine and chick purchases**, record a medicine or vaccine purchase against the configured item and supplier, with date, exact recorded cost and an optional positive quantity. Administrators can add medicines. Vaccine purchases reuse the configured vaccine name. Vaccination administration remains a separate flock record.
+
+For chicks, record supplier, purchase date and cost against an existing arrival, or include these details while registering a flock. The workflow keeps one purchase link per arrival. Bird counts and shed placements come from the flock record. When entered together, the arrival, placements and purchase post in one transaction. A failed purchase rolls back that registration, and an unchanged retry returns the existing flock and purchase.
+
+Hosted Chrome verified medicine and vaccine costs and both chick purchase paths. Replaying the new 20-bird arrival kept one flock, one placement and one purchase. Hosted rollback-only SQL verified read/create boundaries and that an invalid purchase rolls back the combined entry. A disposable concurrency check also returned one flock, one placement and one purchase on overlapping submissions.

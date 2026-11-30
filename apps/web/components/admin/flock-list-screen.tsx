@@ -121,13 +121,15 @@ export function FlockListScreen({ canReadSetup }: { canReadSetup: boolean }) {
                     <td>{flock.birdsHoused.toLocaleString('en-IN')}</td>
                     <td>
                       <ul className="admin-event-list">
-                        {flock.placements.map(({ shedId, birdCount }) => (
-                          <li key={shedId}>
-                            {shedNames.get(shedId) ?? <code>{shedId}</code>}
-                            {' · '}
-                            {birdCount.toLocaleString('en-IN')}
-                          </li>
-                        ))}
+                        {flock.placements
+                          .filter(({ birdCount }) => birdCount > 0)
+                          .map(({ shedId, birdCount }) => (
+                            <li key={shedId}>
+                              {shedNames.get(shedId) ?? <code>{shedId}</code>}
+                              {' · '}
+                              {birdCount.toLocaleString('en-IN')}
+                            </li>
+                          ))}
                       </ul>
                     </td>
                     <td>

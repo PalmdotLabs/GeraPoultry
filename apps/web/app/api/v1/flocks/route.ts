@@ -67,13 +67,19 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const requestId = crypto.randomUUID();
   try {
-    const { supabase } = await requireAdministrativeAccess(
+    const { supabase, session } = await requireAdministrativeAccess(
       request,
       'flocks.create',
       { requestId, mutation: true },
     );
     const input = await parseJsonBody(request, createFlockRequestSchema);
-    const { data: id, error } = await supabase.rpc('register_flock', {
+    if (input.purchase && !session.permissions.includes('purchases.create'))
+      throw new AdministrativeHttpError(
+        403,
+        'FORBIDDEN',
+        'Purchase recording permission is required.',
+      );
+    const arrival = {
       p_batch_code: input.batchCode,
       p_breed_id: input.breedId,
       p_arrival_date: input.arrivalDate,
@@ -83,7 +89,15 @@ export async function POST(request: Request) {
       p_placements: input.placements,
       p_submission_id: input.submissionId,
       p_request_id: requestId,
-    });
+    };
+    const { data: id, error } = input.purchase
+      ? await supabase.rpc('register_flock_with_purchase', {
+          ...arrival,
+          p_supplier_id: input.purchase.supplierId,
+          p_purchased_on: input.purchase.purchasedOn,
+          p_purchase_cost: input.purchase.purchaseCost,
+        })
+      : await supabase.rpc('register_flock', arrival);
     if (error) throw mapRpcError(error);
     if (!id) throw new Error('Flock registration did not return an ID.');
     return NextResponse.json(

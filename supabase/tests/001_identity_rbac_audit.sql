@@ -34,8 +34,8 @@ select is(
 select results_eq(
   'select code from public.permissions order by code',
   $$select * from (values
-    ('admin.access'), ('audit.read'), ('eggs.collection.create'), ('eggs.collection.read'), ('farm.setup.read'), ('flocks.create'), ('flocks.mortality.create'), ('flocks.read'), ('roles.manage'),
-    ('roles.read'), ('users.manage'), ('users.read')
+    ('admin.access'), ('audit.read'), ('eggs.collection.create'), ('eggs.collection.read'), ('eggs.sales.create'), ('eggs.sales.read'), ('eggs.stock.move'), ('eggs.stock.read'), ('expenses.create'), ('expenses.read'), ('farm.setup.read'), ('feed.distribution.create'), ('feed.distribution.read'), ('feed.formulas.manage'), ('feed.formulas.read'), ('feed.production.create'), ('feed.production.read'), ('feed.sales.create'), ('feed.sales.read'), ('flocks.create'), ('flocks.mortality.create'), ('flocks.movement.create'), ('flocks.read'), ('flocks.stage.create'), ('flocks.vaccination.create'), ('payments.create'), ('purchases.create'), ('purchases.read'), ('receivables.read'), ('roles.manage'),
+    ('roles.read'), ('trays.create'), ('trays.read'), ('users.manage'), ('users.read')
   ) expected(code)$$,
   'exact initial permission catalog is present'
 );
@@ -247,8 +247,8 @@ select is(
       {"code": "zzz_contract_test", "name": "Last test role"}
     ],
     "permissions": [
-      "admin.access", "audit.read", "eggs.collection.create", "eggs.collection.read", "farm.setup.read", "flocks.create", "flocks.mortality.create", "flocks.read", "roles.manage",
-      "roles.read", "users.manage", "users.read"
+      "admin.access", "audit.read", "eggs.collection.create", "eggs.collection.read", "eggs.sales.create", "eggs.sales.read", "eggs.stock.move", "eggs.stock.read", "expenses.create", "expenses.read", "farm.setup.read", "feed.distribution.create", "feed.distribution.read", "feed.formulas.manage", "feed.formulas.read", "feed.production.create", "feed.production.read", "feed.sales.create", "feed.sales.read", "flocks.create", "flocks.mortality.create", "flocks.movement.create", "flocks.read", "flocks.stage.create", "flocks.vaccination.create", "payments.create", "purchases.create", "purchases.read", "receivables.read", "roles.manage",
+      "roles.read", "trays.create", "trays.read", "users.manage", "users.read"
     ]
   }'::jsonb,
   'session JSON is exact, deduplicated, and sorted by code'

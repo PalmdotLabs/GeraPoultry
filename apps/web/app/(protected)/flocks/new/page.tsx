@@ -1,20 +1,28 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
 import { FlockArrivalForm } from '@/components/admin/flock-arrival-form';
 import { PageHeader } from '@/components/admin/page-header';
-import { getAdminAccess } from '@/components/admin/server-access';
+import { getCookieSession } from '@/lib/server/session-context';
 
 export const metadata: Metadata = { title: 'Register flock | Fieldbook' };
 
 export default async function RegisterFlockPage() {
-  const access = await getAdminAccess('flocks.create', '/flocks/new');
+  const access = await getCookieSession();
+  if (access.status === 'unauthenticated')
+    redirect('/login?next=%2Fflocks%2Fnew');
+  const canRegister =
+    access.status === 'authenticated' &&
+    access.session.permissions.includes('flocks.create');
   const canReadSetup =
-    access.status === 'allowed' &&
-    access.session.permissions.includes('farm.setup.read');
+    canRegister && access.session.permissions.includes('farm.setup.read');
   const canManageSetup =
-    access.status === 'allowed' &&
-    access.session.roles.some(({ code }) => code === 'admin');
+    canRegister && access.session.roles.some(({ code }) => code === 'admin');
+  const suppliers =
+    canReadSetup && access.session.permissions.includes('purchases.create')
+      ? await access.supabase.from('suppliers').select('id,name').order('name')
+      : undefined;
 
   return (
     <>
@@ -28,12 +36,13 @@ export default async function RegisterFlockPage() {
         }
       />
       {canReadSetup ? (
-        <FlockArrivalForm canManageSetup={canManageSetup} />
+        <FlockArrivalForm
+          canManageSetup={canManageSetup}
+          purchaseSuppliers={suppliers?.data}
+        />
       ) : (
         <AdminForbiddenState
-          permission={
-            access.status === 'forbidden' ? 'flocks.create' : 'farm.setup.read'
-          }
+          permission={canRegister ? 'farm.setup.read' : 'flocks.create'}
         />
       )}
     </>

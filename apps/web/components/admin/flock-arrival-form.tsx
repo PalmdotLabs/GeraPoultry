@@ -9,6 +9,8 @@ import {
   type FarmSetupRecord,
 } from '@poultry/validation';
 import { adminApi } from './admin-api';
+import { PurchaseDetailsFields, purchaseDetails } from './other-purchase-forms';
+import type { Choice } from './operation-fields';
 import {
   AdminErrorState,
   AdminForbiddenState,
@@ -35,8 +37,10 @@ type PlacementDraft = typeof emptyPlacement;
 
 export function FlockArrivalForm({
   canManageSetup,
+  purchaseSuppliers,
 }: {
   canManageSetup: boolean;
+  purchaseSuppliers?: Choice[] | null;
 }) {
   const { data, error, loading, reload, terminalStatus } = useAdminData(
     loadFarmSetup,
@@ -74,16 +78,25 @@ export function FlockArrivalForm({
       </section>
     );
   }
-  return <ArrivalFields breeds={breeds} sheds={sheds} />;
+  return (
+    <ArrivalFields
+      breeds={breeds}
+      sheds={sheds}
+      purchaseSuppliers={purchaseSuppliers}
+    />
+  );
 }
 
 function ArrivalFields({
   breeds,
   sheds,
+  purchaseSuppliers,
 }: {
   breeds: FarmSetupRecord[];
   sheds: FarmSetupRecord[];
+  purchaseSuppliers?: Choice[] | null;
 }) {
+  const [includePurchase, setIncludePurchase] = useState(false);
   const [birdsHoused, setBirdsHoused] = useState('');
   const [placements, setPlacements] = useState<PlacementDraft[]>([
     emptyPlacement,
@@ -133,6 +146,7 @@ function ArrivalFields({
         birdCount: asNumber(birdCount),
       })),
       submissionId: attempt.current?.id ?? crypto.randomUUID(),
+      purchase: includePurchase ? purchaseDetails(form) : undefined,
     });
     if (!withAttemptId.success) {
       const issues = withAttemptId.error.issues;
@@ -144,7 +158,9 @@ function ArrivalFields({
             : 'Choose a shed and enter a positive whole bird count for each placement.',
         );
       }
-      if (issues.some(({ path }) => path[0] !== 'placements')) {
+      if (issues.some(({ path }) => path[0] === 'purchase')) {
+        setError('Choose a supplier and enter a purchase date and cost.');
+      } else if (issues.some(({ path }) => path[0] !== 'placements')) {
         setError('Check the batch ID, arrival date, and bird details.');
       }
       return;
@@ -206,6 +222,7 @@ function ArrivalFields({
             onClick={() => {
               attempt.current = null;
               setBirdsHoused('');
+              setIncludePurchase(false);
               setPlacements([emptyPlacement]);
               setSaved(null);
             }}
@@ -397,6 +414,37 @@ function ArrivalFields({
             </button>
           )}
         </fieldset>
+
+        {purchaseSuppliers !== undefined && (
+          <fieldset className="flock-form-section" disabled={pending}>
+            <legend>Chick purchase</legend>
+            {purchaseSuppliers === null ? (
+              <p role="status">
+                Suppliers could not be loaded. Reload to add purchase details.
+              </p>
+            ) : purchaseSuppliers.length === 0 ? (
+              <p>Add a supplier before recording purchase details.</p>
+            ) : (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={includePurchase}
+                    onChange={(event) =>
+                      setIncludePurchase(event.target.checked)
+                    }
+                  />{' '}
+                  Record a chick purchase with this arrival
+                </label>
+                {includePurchase && (
+                  <div className="flock-fields">
+                    <PurchaseDetailsFields suppliers={purchaseSuppliers} />
+                  </div>
+                )}
+              </>
+            )}
+          </fieldset>
+        )}
 
         <div className="admin-form-actions">
           <button

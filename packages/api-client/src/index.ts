@@ -4,17 +4,29 @@ import {
   createFlockResponseSchema,
   createRoleResponseSchema,
   deleteRoleResponseSchema,
+  eggStockResponseSchema,
+  eggSalesResponseSchema,
+  expenseResponseSchema,
+  feedFormulaResponseSchema,
+  feedDistributionResponseSchema,
+  feedProductionResponseSchema,
+  flockHealthResponseSchema,
   flockLiveCountsResponseSchema,
   getUserResponseSchema,
+  henDayResponseSchema,
   inviteUserResponseSchema,
+  ingredientPurchaseResponseSchema,
   listAuditEventsResponseSchema,
   listEggCollectionsResponseSchema,
   listFarmSetupResponseSchema,
   listFlocksResponseSchema,
+  listFlockMovementsResponseSchema,
   listRolesResponseSchema,
   listUsersResponseSchema,
   recordEggCollectionResponseSchema,
   recordFlockMortalityResponseSchema,
+  recordFlockMovementResponseSchema,
+  otherPurchasesResponseSchema,
   sessionResponseSchema,
   setUserActiveResponseSchema,
   setUserRolesResponseSchema,
@@ -27,13 +39,26 @@ import {
   type CreateRoleRequest,
   type DeleteRoleResult,
   type EggCollectionList,
+  type EggStockRequest,
+  type EggSalesRequest,
+  type ExpenseRequest,
+  type FeedFormulaRequest,
+  type FeedDistributionRequest,
+  type FeedProductionRequest,
   type FarmSetupKind,
   type FarmSetupRecord,
   type FlockList,
+  type FlockHealthRequest,
   type FlockLiveCounts,
+  type FlockMovementList,
+  type HenDayQuery,
+  type HenDayReport,
   type InviteUserRequest,
+  type IngredientPurchaseRequest,
+  type OtherPurchasesRequest,
   type RecordEggCollectionRequest,
   type RecordFlockMortalityRequest,
+  type RecordFlockMovementRequest,
   type Role,
   type RoleList,
   type Session,
@@ -94,8 +119,58 @@ export interface ListOptions extends RequestOptions {
 
 export interface ApiClient {
   getSession(options?: GetSessionOptions): Promise<Session>;
+  recordFeedDistribution(
+    input: FeedDistributionRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  recordFeedProduction(
+    input: FeedProductionRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  recordFeedFormula(
+    input: FeedFormulaRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  recordExpense(
+    input: ExpenseRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
   listFlocks(options?: ListOptions): Promise<FlockList>;
+  recordOtherPurchase(
+    input: OtherPurchasesRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  recordIngredientPurchase(
+    input: IngredientPurchaseRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  recordFlockHealth(
+    input: FlockHealthRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  listFlockMovements(
+    flockId: string,
+    options?: RequestOptions,
+  ): Promise<FlockMovementList>;
+  recordFlockMovement(
+    flockId: string,
+    input: RecordFlockMovementRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  getHenDayReport(
+    flockId: string,
+    query: HenDayQuery,
+    options?: RequestOptions,
+  ): Promise<HenDayReport>;
   listEggCollections(options?: ListOptions): Promise<EggCollectionList>;
+  recordEggSaleActivity(
+    input: EggSalesRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  recordEggStock(
+    input: EggStockRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string } | { includeDirty: boolean }>;
   recordEggCollection(
     input: RecordEggCollectionRequest,
     options?: RequestOptions,
@@ -274,6 +349,167 @@ export const createApiClient = ({
         signal,
         (payload, status) => {
           const result = recordEggCollectionResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    recordFeedDistribution: (input, { signal } = {}) =>
+      request(
+        '/api/v1/feed-distribution',
+        'POST',
+        signal,
+        (payload, status) => {
+          const result = feedDistributionResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    recordFeedProduction: (input, { signal } = {}) =>
+      request(
+        '/api/v1/feed-production',
+        'POST',
+        signal,
+        (payload, status) => {
+          const result = feedProductionResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    recordFeedFormula: (input, { signal } = {}) =>
+      request(
+        '/api/v1/feed-formulas',
+        'POST',
+        signal,
+        (payload, status) => {
+          const result = feedFormulaResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    recordExpense: (input, { signal } = {}) =>
+      request(
+        '/api/v1/expenses',
+        'POST',
+        signal,
+        (payload, status) => {
+          const result = expenseResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    recordEggSaleActivity: (input, { signal } = {}) =>
+      request(
+        '/api/v1/egg-sales',
+        'POST',
+        signal,
+        (payload, status) => {
+          const result = eggSalesResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    recordEggStock: (input, { signal } = {}) =>
+      request(
+        '/api/v1/egg-stock',
+        'POST',
+        signal,
+        (payload, status) => {
+          const result = eggStockResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    recordOtherPurchase: (input, { signal } = {}) =>
+      request(
+        '/api/v1/other-purchases',
+        'POST',
+        signal,
+        (payload, status) => {
+          const result = otherPurchasesResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    recordIngredientPurchase: (input, { signal } = {}) =>
+      request(
+        '/api/v1/ingredient-purchases',
+        'POST',
+        signal,
+        (payload, status) => {
+          const result = ingredientPurchaseResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    recordFlockHealth: (input, { signal } = {}) =>
+      request(
+        '/api/v1/flock-health',
+        'POST',
+        signal,
+        (payload, status) => {
+          const result = flockHealthResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    getHenDayReport: (flockId, query, { signal } = {}) => {
+      const search = new URLSearchParams({
+        shedId: query.shedId,
+        date: query.date,
+      });
+      if (query.liveLayingHens !== undefined)
+        search.set('liveLayingHens', String(query.liveLayingHens));
+      return request(
+        `/api/v1/flocks/${encodeURIComponent(flockId)}/hen-day?${search}`,
+        'GET',
+        signal,
+        (payload, status) => {
+          const result = henDayResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+      );
+    },
+
+    listFlockMovements: (flockId, { signal } = {}) =>
+      request(
+        `/api/v1/flocks/${encodeURIComponent(flockId)}/movements`,
+        'GET',
+        signal,
+        (payload, status) => {
+          const result = listFlockMovementsResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+      ),
+
+    recordFlockMovement: (flockId, input, { signal } = {}) =>
+      request(
+        `/api/v1/flocks/${encodeURIComponent(flockId)}/movements`,
+        'POST',
+        signal,
+        (payload, status) => {
+          const result = recordFlockMovementResponseSchema.safeParse(payload);
           if (!result.success) throw invalidResponse(status);
           return result.data.data;
         },

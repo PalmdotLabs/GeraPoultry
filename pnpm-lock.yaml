@@ -87,6 +87,9 @@ importers:
       '@poultry/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@poultry/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@poultry/types':
         specifier: workspace:*
         version: link:../../packages/types

@@ -36,11 +36,29 @@ export default async function FlocksPage() {
         title="Flocks"
         description="Flock arrivals and initial shed placements."
         actions={
-          canCreate && canReadSetup ? (
-            <Link className="button button-primary" href="/flocks/new">
-              Register flock
-            </Link>
-          ) : undefined
+          <>
+            {canRead && canReadSetup && (
+              <Link
+                className="button button-secondary"
+                href="/flocks/shed-vaccinations"
+              >
+                Shed vaccinations
+              </Link>
+            )}
+            {access.session.roles.some(({ code }) => code === 'admin') && (
+              <Link
+                className="button button-secondary"
+                href="/flocks/vaccination-settings"
+              >
+                Vaccination settings
+              </Link>
+            )}
+            {canCreate && canReadSetup && (
+              <Link className="button button-primary" href="/flocks/new">
+                Register flock
+              </Link>
+            )}
+          </>
         }
       />
       {canCreate && !canReadSetup && (

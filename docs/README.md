@@ -11,7 +11,7 @@ This folder keeps the current project brief, accepted architecture and known wor
 - [System architecture](architecture/system-overview.md): application/backend boundaries and implementation items still to settle.
 - [Architecture decisions](architecture/decisions/README.md): accepted decisions and their history.
 - [Workflow inventory](flows/README.md): in-scope areas and the current level of workflow detail.
-- [Workflow decision register](decisions/workflow-decision-register.md): the five client answers and the provisional lay-rate formula.
+- [Workflow decision register](decisions/workflow-decision-register.md): the client answers, operating decisions and provisional lay-rate formula.
 - [Technical kickoff checklist](kickoff-checklist.md): implementation setup and prerequisites.
 - [UI design direction](ui-design/README.md): the selected Fieldbook visual language and screen guidance.
 

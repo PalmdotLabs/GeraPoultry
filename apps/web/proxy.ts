@@ -14,6 +14,15 @@ export const proxy: NextProxy = async (request) => {
   );
 
   let response = NextResponse.next({ request: { headers: requestHeaders } });
+  if (
+    request.nextUrl.pathname.startsWith('/api/') &&
+    request.headers.has('authorization')
+  ) {
+    // API handlers verify their bearer token independently of browser cookies.
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
+  }
+
   const { url, publishableKey } = getSupabaseConfig();
   const supabase = createServerClient<Database>(url, publishableKey, {
     cookieOptions: supabaseAuthCookieOptions,
@@ -37,7 +46,9 @@ export const proxy: NextProxy = async (request) => {
     },
   });
 
-  await supabase.auth.getUser();
+  // Refresh browser cookies as needed. Protected routes still verify the user
+  // with Auth and read current permissions before granting access.
+  await supabase.auth.getClaims();
   response.headers.set('Cache-Control', 'private, no-store');
   return response;
 };

@@ -337,6 +337,11 @@ button:disabled {
 .rail-nav {
   display: grid;
   gap: 6px;
+  overflow-y: auto;
+}
+
+.rail-nav a:focus-visible {
+  outline-offset: -3px;
 }
 
 .rail-nav a,
@@ -374,6 +379,12 @@ button:disabled {
 .nav-icon svg {
   width: 20px;
   height: 20px;
+}
+
+.nav-icon .loading-indicator {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
 }
 
 .nav-note {
@@ -1259,10 +1270,12 @@ button:disabled {
   .rail-nav {
     display: flex;
     margin-top: 18px;
+    overflow-x: auto;
   }
 
+  .rail-nav a,
   .rail-nav button {
-    margin-left: auto;
+    flex: none;
   }
 
   .rail-footer {
@@ -1311,15 +1324,6 @@ button:disabled {
 
   .rail-footer {
     right: 16px;
-  }
-
-  .rail-nav {
-    overflow-x: auto;
-  }
-
-  .rail-nav a,
-  .rail-nav button {
-    flex: none;
   }
 
   .nav-note {
