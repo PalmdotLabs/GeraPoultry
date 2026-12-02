@@ -51,6 +51,11 @@ Finish the flock web workflows first. Then prioritize the approved demos for fee
 - Both range migrations are applied on hosted development. Disposable and hosted rollback-only PostgreSQL checks passed for source reconciliation, inclusive dates, permission boundaries and totals across page offsets. Signed-in Chrome loaded both reports against hosted development and verified the empty state for the selected periods.
 - The existing provisional hen-day screen accepts a date-specific laying-hen count as an input. Historical weighted reporting still requires a reliable dated denominator and the outstanding timing and attribution decisions.
 
+## Android implementation checkpoint · 2 December 2026
+
+- Started the Android portion of B-08 with egg collection from Today. The form uses the existing employee permissions, farm lookups, and collection API. It shows a running total and the confirmed record reference. In-form retries reuse the original submission ID after an unconfirmed result.
+- B-04 device acceptance and B-08 end-to-end Android acceptance are open. ADB had no connected device and the emulator listed no configured virtual device. See the [employee app runbook](../apps/mobile/README.md#egg-collection-on-android) for the current draft behavior and device checks.
+
 ## First work to finish
 
 | ID   | Deliverable                                 | Dependencies                                                 | Acceptance criteria                                                                                                                                                                                                                                                                                                   |

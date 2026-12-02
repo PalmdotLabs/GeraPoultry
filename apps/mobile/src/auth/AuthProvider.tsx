@@ -14,7 +14,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { AppState } from 'react-native';
-import type { Session } from '@poultry/api-client';
+import type { ApiClient, Session } from '@poultry/api-client';
 import { createAuthServices, type AuthServices } from './auth-services';
 import {
   allowsAutomaticSessionValidation,
@@ -52,6 +52,7 @@ interface StoredSessionResult {
 
 interface AuthContextValue {
   state: AuthState;
+  apiClient: ApiClient | null;
   signIn: (email: string, password: string) => Promise<string | null>;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -208,7 +209,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
         commitState({
           ...previousAccount,
           refreshing: true,
-          refreshError: null,
         });
       } else {
         commitState({ status: 'validating' });
@@ -422,14 +422,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
     [commitState, operations, services, validate],
   );
 
+  const refresh = useCallback(() => validate('manual'), [validate]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       state,
+      apiClient: services?.apiClient ?? null,
       signIn,
       signOut,
-      refresh: () => validate('manual'),
+      refresh,
     }),
-    [signIn, signOut, state, validate],
+    [refresh, services, signIn, signOut, state],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

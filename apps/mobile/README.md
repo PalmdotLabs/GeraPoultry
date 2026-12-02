@@ -1,6 +1,6 @@
 # Fieldbook employee mobile app
 
-Expo + React Native Android employee app using hosted Supabase email/password Auth. The Next.js `/api/v1/session` response is authoritative for active profile state, display name, email, roles, and permissions. Mobile never requires `admin.access`, calls administration APIs, or connects directly to the database with a service-role credential.
+Expo + React Native Android employee app using hosted Supabase email/password Auth. The Next.js `/api/v1/session` response is authoritative for active profile state, display name, email, roles, and permissions. Mobile uses employee permissions and bearer-authenticated operational APIs. The server validates and posts operational records.
 
 ## Local configuration
 
@@ -20,11 +20,27 @@ Sign-in and restore both require a successful live session API response. Returni
 
 Sign-out uses `supabase.auth.signOut({ scope: 'local' })`. It targets this device only and does not claim to revoke other sessions. While this call runs under the owning cleanup operation, only reads made during the scoped Auth operation may load the saved session; ordinary reads and all writes remain blocked. The read authority dies on return without removing the durable cleanup marker. Even if writing that intent fails, the app still attempts the Auth-local cleanup paths; storage-clearing failure never becomes secure successful sign-out. Explicit user sign-out and rejected-profile cleanup are allowed only while the originating generation still owns the operation; pending Supabase `SIGNED_OUT` events do not expose login early or let an obsolete cleanup erase a newer account. If protected cleanup fails, the persisted cleanup-required intent leaves the app in `cleanupFailed`, blocks automatic foreground/token validation and fresh sign-in, and persists across provider/app restarts. Only a fully completed protected cleanup permits explicit logout-marker finalization and fresh authentication. It does not falsely report secure successful sign-out or revive the old identity automatically.
 
+## Egg collection on Android
+
+Open **Today → Record egg collection** with `eggs.collection.create` and `farm.setup.read`. Employees with `flocks.read` can optionally select a flock placed in the selected shed. Recording a collection requires no collection history grant. Employees with `eggs.collection.read` can open **Records** or follow the receipt link to review saved collections by date, shift, shed, grade, quality and reference. Shed and grade names require `farm.setup.read`. The list shows short references when names are unavailable.
+
+Record one shed, shift and grade per submission. The initial date uses the farm calendar in Asia/Kolkata. Enter trays and loose eggs for good, cracked or broken, and dirty or stained eggs. The running total uses 30 eggs per tray. A confirmed receipt displays the posted reference and total.
+
+Draft fields and interrupted submissions are held while the form is open. **Retry submission** sends the same payload and submission ID after an unconfirmed save. Android Back prompts before discarding an edited draft or leaving an unconfirmed submission. For an unconfirmed result after leaving the form or closing the app, reconcile the collection in the web dashboard before recording it again.
+
+## Flock counts, mortality and shed movements on Android
+
+Open **Today → View flock counts** with `flocks.read`. Select a batch to see its current flock total and the original and live counts per shed. Shed names appear with `farm.setup.read` when the lookup is available.
+
+Employees with `flocks.mortality.create` can select **Record loss** in a shed and enter the date, bird count and optional remarks. The date defaults to the farm calendar in Asia/Kolkata. A confirmed result displays the server reference and reloads the counts. The server checks the available balance and posts the deduction. If the save is unconfirmed, **Retry submission** reuses the original details and submission ID while the form is open.
+
+Employees with `flocks.movement.create` and `farm.setup.read` can select **Move birds** on the source shed. Choose a different configured shed, then enter the date and quantity. After confirmation the app displays the movement reference and reloads both balances. **Retry submission** sends the same movement details and submission ID if the first result is unconfirmed.
+
 ## Native runtime verification boundary
 
 Hosted transport and storage behavior is verified: all seven workspace typechecks, web production build, and mobile authentication/storage tests pass. A real hosted employee with an active profile was authenticated through Supabase and the Next.js session API, returning zero roles and zero permissions. The fixture was deleted afterward with audit history preserved, and its local test-credentials file was removed.
 
-No working Android or iOS UI is currently claimed. Android emulator preflight required approximately 7.4 GB of userdata space and the usable host disk was smaller. The owner explicitly deferred Android simulator verification and suggested trying the existing iPhone 17 Simulator. That existing simulator was available, but native CocoaPods setup failed with `ENOSPC` during dependency copying/downloading. Build staging, the fresh Android AVD/data partition, and temporary installer data from this session were removed; no existing simulator application or client records were modified. No EAS/cloud build, production signing, or native screenshot was produced.
+Device acceptance is pending. In the earlier emulator attempt, Android emulator preflight required approximately 7.4 GB of userdata space and the usable host disk was smaller. The owner explicitly deferred Android simulator verification and suggested trying the existing iPhone 17 Simulator. That existing simulator was available, but native CocoaPods setup failed with `ENOSPC` during dependency copying/downloading. Build staging, the fresh Android AVD/data partition, and temporary installer data from this session were removed; no existing simulator application or client records were modified. No EAS/cloud build, production signing, or native screenshot was produced.
 
 When next performing Android runtime acceptance, allow enough disk for a fresh system image and debug artifacts. The original preflight required approximately 7.4 GB before userdata creation, and the available 4.8 GB was insufficient. A new image will need to be installed when that space is available. Configure only public Auth values with `npx --yes pnpm@11.25.0 mobile:env`, run Next locally on port 3000, and use the local build command in the package manifest if desired; no cloud service is required.
 
@@ -32,4 +48,8 @@ For an existing iOS simulator, set `EXPO_PUBLIC_API_URL=http://localhost:3000` f
 
 Expected device checks when runtime is possible: failed/successful sign-in, accurate identity and roles, secure restoration and token refresh, foreground role changes, inactive/missing profiles, no-role employees, explicit refresh, local sign-out, and complete cleanup after corrupt SecureStore chunks or expired/revoked credentials.
 
-Operational farm records, business workflows, drafts, full offline support, production API hosting, production signing, and admin-management UI are outside this slice.
+For egg collection device acceptance, check lookup permissions, missing setup, shed-only and flock-linked entry, TalkBack, keyboard and Back behavior, interrupted submission replay, and reconciliation of the posted reference in the web dashboard.
+
+For flock counts and mortality device acceptance, check read-only access, switching between batches, a confirmed deduction, a loss above the current balance, and an interrupted submission that replays without a second deduction.
+
+For shed movement device acceptance, move birds to a shed that already holds part of the flock and to one that receives this flock for the first time. Check that the flock total stays the same, both shed balances update, and an identical retry posts once.

@@ -3,6 +3,7 @@ import { colors } from '../theme';
 
 interface AppButtonProps {
   label: string;
+  accessibilityLabel?: string;
   onPress: () => void;
   pending?: boolean;
   disabled?: boolean;
@@ -11,6 +12,7 @@ interface AppButtonProps {
 
 export function AppButton({
   label,
+  accessibilityLabel = label,
   onPress,
   pending = false,
   disabled = false,
@@ -20,7 +22,7 @@ export function AppButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ busy: pending, disabled: unavailable }}
       disabled={unavailable}
       onPress={onPress}

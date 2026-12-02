@@ -1,16 +1,19 @@
-import { SafeAreaView, StatusBar, StyleSheet } from 'react-native';
+import { StatusBar, StyleSheet } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/auth/AuthProvider';
 import { AuthGate } from './src/screens/AuthGate';
 import { colors } from './src/theme';
 
 export default function App() {
   return (
-    <SafeAreaView style={styles.screen}>
-      <StatusBar barStyle="dark-content" />
-      <AuthProvider>
-        <AuthGate />
-      </AuthProvider>
-    </SafeAreaView>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.screen}>
+        <StatusBar barStyle="dark-content" />
+        <AuthProvider>
+          <AuthGate />
+        </AuthProvider>
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 

@@ -39,6 +39,8 @@ In Fieldbook, open the batch's **Live counts** link from **Flocks**. The screen 
 
 Disposable PostgreSQL verification covered the existing-placement backfill, new placements, permissions, invalid submissions, replay at zero birds, audit history and overlapping losses. The mortality migration has also been applied in hosted development.
 
+On Android, employees with `flocks.read` can open **Today → View flock counts**. The screen displays live counts by batch and shed. Employees with `flocks.mortality.create` can record a loss from the selected shed and see the refreshed count after confirmation. Android device acceptance is pending. See the [employee app runbook](../../apps/mobile/README.md#flock-counts-mortality-and-shed-movements-on-android).
+
 ## Hosted development verification
 
 On 26 November 2026, both farm migrations were applied to hosted development. All seven migration versions and the generated public TypeScript schema matched the repository. A loopback web server used the live development Auth and Data API for both cookie and bearer sessions.
@@ -66,6 +68,8 @@ The owner deferred these topics because they were outside the original walkthrou
 - Confirm any collection uniqueness rules by date, shift, shed, batch and grade. Submission replay protection is required independently.
 
 ## Follow-on flock work
+
+On Android, choose **Move birds** from a source shed on the flock counts screen with `flocks.movement.create` and `farm.setup.read`. The destination picker includes configured sheds that have yet to receive the flock. Confirmed movements reload the flock and shed balances. Device acceptance is pending.
 
 - **Shed movements and splits (§4.2).** In Fieldbook, open **Flocks → Live counts → Shed movements**. The form records the source, destination, date and count. The server posts one audit event and moves the live count in a single transaction. A newly reached shed has zero original placements and the received live count. The arrivals list continues to show original placements. `flocks.read` permits recent history, and `flocks.movement.create` permits recording.
 - **Movement verification.** Disposable PostgreSQL covered conservation, insufficient source, one audit event on replay, and the original arrival retry after a split. Competing 25- and 20-bird moves against 40 birds committed only the first move and conserved the flock total. Chrome with an isolated fixture covered a 65/35 split, the updated live counts, history, permission boundaries and a narrow viewport. The movement migration is applied in hosted development and the rollback-only database test passed there. Hosted Chrome verified the 65/35 split and showed the updated live counts.

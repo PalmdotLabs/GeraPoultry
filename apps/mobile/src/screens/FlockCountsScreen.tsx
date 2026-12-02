@@ -1,0 +1,697 @@
+import { randomUUID } from 'expo-crypto';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { ApiClientError, type ApiClient } from '@poultry/api-client';
+import {
+  recordFlockMortalityRequestSchema,
+  recordFlockMovementRequestSchema,
+  type FlockList,
+  type FlockLiveCounts,
+  type RecordFlockMortalityRequest,
+  type RecordFlockMovementRequest,
+} from '@poultry/validation';
+import { AppButton } from '../components/AppButton';
+import { FormField } from '../components/FormField';
+import { Message } from '../components/Message';
+import { farmDate } from '../farm/date';
+import { colors } from '../theme';
+
+type Flock = FlockList['flocks'][number];
+type EntryKind = 'mortality' | 'movement';
+type EntryRequest = RecordFlockMortalityRequest | RecordFlockMovementRequest;
+type Draft = {
+  kind: EntryKind;
+  shedId: string;
+  date: string;
+  count: string;
+  remarks: string;
+  destinationShedId: string;
+};
+const entryActions = {
+  mortality: {
+    title: 'Record mortality',
+    action: 'Record loss',
+    receipt: 'Mortality recorded.',
+  },
+  movement: {
+    title: 'Move birds',
+    action: 'Move birds',
+    receipt: 'Birds moved.',
+  },
+} as const;
+type ReadResult =
+  | { kind: 'flocks'; data: FlockList }
+  | { kind: 'counts'; data: FlockLiveCounts }
+  | { kind: 'error'; message: string; needsAccountCheck: boolean };
+const pageSize = 15;
+const formatCount = new Intl.NumberFormat('en-IN');
+const fieldLabels = {
+  date: 'Enter a valid date in YYYY-MM-DD format.',
+  birdCount: 'Enter a positive whole number of birds.',
+  remarks: 'Use up to 500 characters.',
+  destinationShedId: 'Choose a destination shed different from the source.',
+};
+
+interface Props {
+  apiClient: ApiClient;
+  canReadSetup: boolean;
+  canRecord: boolean;
+  canMove: boolean;
+  refreshing: boolean;
+  refreshError: string | null;
+  onClose: () => void;
+  onVerify: () => Promise<void>;
+}
+
+export function FlockCountsScreen({
+  apiClient,
+  canReadSetup,
+  canRecord,
+  canMove,
+  refreshing,
+  refreshError,
+  onClose,
+  onVerify,
+}: Props) {
+  const [page, setPage] = useState(1);
+  const [flock, setFlock] = useState<Flock | null>(null);
+  const [result, setResult] = useState<ReadResult | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [shedLookup, setShedLookup] = useState<
+    Map<string, string> | 'error' | null
+  >(null);
+  const [shedLoadAttempt, setShedLoadAttempt] = useState(0);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [pickingDestination, setPickingDestination] = useState(false);
+  const [issues, setIssues] = useState<Partial<typeof fieldLabels>>({});
+  const [pending, setPending] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState<EntryRequest | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<{
+    id: string;
+    kind: EntryKind;
+  } | null>(null);
+  const posting = useRef(false);
+  const flockId = flock?.id;
+  const blocked = !!refreshError;
+
+  useEffect(() => {
+    if (blocked) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const request = flockId
+      ? apiClient
+          .getFlockLiveCounts(flockId, { signal })
+          .then((data) => ({ kind: 'counts', data }) as const)
+      : apiClient
+          .listFlocks({ page, perPage: pageSize, signal })
+          .then((data) => ({ kind: 'flocks', data }) as const);
+
+    void request.then(
+      (next) => {
+        if (signal.aborted) return;
+        if (next.kind === 'flocks') {
+          const lastPage = Math.max(
+            1,
+            Math.ceil(next.data.total / next.data.perPage),
+          );
+          if (page > lastPage) {
+            setPage(lastPage);
+            return;
+          }
+        }
+        setResult(next);
+      },
+      (error: unknown) => {
+        if (signal.aborted) return;
+        const status = error instanceof ApiClientError ? error.status : null;
+        setResult({
+          kind: 'error',
+          message:
+            status === 403
+              ? 'Your account cannot view flock counts.'
+              : flockId
+                ? 'Could not load live bird counts.'
+                : 'Could not load flocks.',
+          needsAccountCheck: status === 401 || status === 403,
+        });
+      },
+    );
+    return () => controller.abort();
+  }, [apiClient, blocked, flockId, loadAttempt, page]);
+
+  useEffect(() => {
+    if (!canReadSetup || blocked || !flockId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void apiClient.listFarmSetup('sheds', { signal }).then(
+      (sheds) => {
+        if (signal.aborted) return;
+        setShedLookup(new Map(sheds.map(({ id, name }) => [id, name])));
+      },
+      () => {
+        if (signal.aborted) return;
+        setShedLookup('error');
+      },
+    );
+    return () => controller.abort();
+  }, [apiClient, blocked, canReadSetup, flockId, shedLoadAttempt]);
+
+  const placements = result?.kind === 'counts' ? result.data.placements : [];
+  const count = placements.find(({ shedId }) => shedId === draft?.shedId);
+
+  const moving = draft?.kind === 'movement';
+  const canSubmit = moving ? canMove && canReadSetup : canRecord;
+  const action = draft && entryActions[draft.kind];
+  const shedNames =
+    canReadSetup && shedLookup instanceof Map ? shedLookup : null;
+  const destinations = shedNames
+    ? [...shedNames].filter(([id]) => id !== draft?.shedId)
+    : [];
+  const readyToPick = pickingDestination && canSubmit && !blocked;
+
+  function shedLabel(id: string) {
+    return shedNames?.get(id) ?? `Shed ref ${id.slice(0, 8)}`;
+  }
+
+  function reload() {
+    setResult(null);
+    setLoadAttempt((attempt) => attempt + 1);
+  }
+
+  function startDraft(kind: EntryKind, shedId: string) {
+    setReceipt(null);
+    setDraft({
+      kind,
+      shedId,
+      date: farmDate(),
+      count: '',
+      remarks: '',
+      destinationShedId: '',
+    });
+  }
+
+  function closeDraft() {
+    setDraft(null);
+    setPickingDestination(false);
+    setUnconfirmed(null);
+    setSaveError(null);
+    setIssues({});
+  }
+
+  function back() {
+    if (posting.current) return;
+    if (pickingDestination) {
+      setPickingDestination(false);
+      return;
+    }
+    if (draft) {
+      if (
+        unconfirmed ||
+        draft.count ||
+        draft.remarks ||
+        draft.destinationShedId ||
+        draft.date !== farmDate()
+      ) {
+        Alert.alert(
+          unconfirmed
+            ? 'Leave an unconfirmed submission?'
+            : 'Discard this draft?',
+          unconfirmed
+            ? 'The entry may already be saved. Check with your administrator before entering it again.'
+            : 'The details you entered will be lost.',
+          [
+            { text: 'Keep working', style: 'cancel' },
+            {
+              text: unconfirmed ? 'Leave' : 'Discard draft',
+              style: 'destructive',
+              onPress: () => {
+                closeDraft();
+                reload();
+              },
+            },
+          ],
+        );
+      } else {
+        closeDraft();
+      }
+      return;
+    }
+    if (flock) {
+      setReceipt(null);
+      setResult(null);
+      setFlock(null);
+      return;
+    }
+    onClose();
+  }
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        back();
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  });
+
+  function edit(
+    fields: Partial<
+      Pick<Draft, 'date' | 'count' | 'remarks' | 'destinationShedId'>
+    >,
+  ) {
+    setDraft((previous) => previous && { ...previous, ...fields });
+    setIssues({});
+    setSaveError(null);
+  }
+
+  async function record() {
+    if (
+      posting.current ||
+      !draft ||
+      !flockId ||
+      !canSubmit ||
+      blocked ||
+      refreshing
+    )
+      return;
+    let request = unconfirmed;
+    if (!request) {
+      if (!count) return;
+      const quantity = draft.count.trim();
+      const amounts = {
+        birdCount: /^\d+$/.test(quantity) ? Number(quantity) : NaN,
+        submissionId: randomUUID(),
+      };
+      const parsed = moving
+        ? recordFlockMovementRequestSchema.safeParse({
+            ...amounts,
+            sourceShedId: draft.shedId,
+            destinationShedId: draft.destinationShedId,
+            movementDate: draft.date,
+          })
+        : recordFlockMortalityRequestSchema.safeParse({
+            ...amounts,
+            shedId: draft.shedId,
+            recordedDate: draft.date,
+            remarks: draft.remarks,
+          });
+      if (!parsed.success) {
+        const errors: Partial<typeof fieldLabels> = {};
+        for (const { path } of parsed.error.issues) {
+          const field = path[0];
+          if (field === 'recordedDate' || field === 'movementDate') {
+            errors.date = fieldLabels.date;
+          } else if (
+            field === 'birdCount' ||
+            field === 'remarks' ||
+            field === 'destinationShedId'
+          ) {
+            errors[field] = fieldLabels[field];
+          }
+        }
+        setIssues(errors);
+        setSaveError('Check the highlighted fields.');
+        return;
+      }
+      if (moving && !shedNames?.has(draft.destinationShedId)) {
+        setIssues({
+          destinationShedId: 'Choose an available destination shed.',
+        });
+        return;
+      }
+      request = parsed.data;
+    }
+
+    posting.current = true;
+    setPending(true);
+    setSaveError(null);
+    try {
+      const saved =
+        'sourceShedId' in request
+          ? await apiClient.recordFlockMovement(flockId, request)
+          : await apiClient.recordFlockMortality(flockId, request);
+      closeDraft();
+      setReceipt({ id: saved.id, kind: draft.kind });
+      reload();
+    } catch (error) {
+      if (
+        !(error instanceof ApiClientError) ||
+        error.status === null ||
+        error.status === 408 ||
+        error.status >= 500 ||
+        error.code === 'INVALID_RESPONSE'
+      ) {
+        setUnconfirmed(request);
+        setSaveError(
+          'Could not confirm the save. Retry the same submission when connected.',
+        );
+      } else if (error.status === 401 || error.status === 403) {
+        setSaveError(
+          'Your account could not save this entry. Verify your access and try again.',
+        );
+        void onVerify();
+      } else {
+        setSaveError(
+          error.status === 409
+            ? 'The entry conflicts with the current record. Review the updated count before trying again.'
+            : 'The server rejected this entry. Check the details or contact your administrator.',
+        );
+        if (error.status === 409) reload();
+      }
+    } finally {
+      posting.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <ScrollView
+      key={
+        readyToPick ? 'choose-destination' : (draft?.shedId ?? flockId ?? page)
+      }
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      <AppButton
+        label={
+          readyToPick
+            ? 'Back to movement'
+            : draft
+              ? 'Back to flock counts'
+              : flock
+                ? 'Back to flocks'
+                : 'Back to Today'
+        }
+        disabled={pending}
+        onPress={back}
+        variant="secondary"
+      />
+      <Text accessibilityRole="header" style={styles.title}>
+        {readyToPick
+          ? 'Destination shed'
+          : (action?.title ?? flock?.batchCode ?? 'Flocks')}
+      </Text>
+      {refreshError ? (
+        <>
+          <Message tone="error">{refreshError}</Message>
+          <AppButton
+            label="Verify account"
+            pending={refreshing}
+            onPress={() => void onVerify()}
+          />
+        </>
+      ) : readyToPick ? (
+        destinations.length ? (
+          destinations.map(([id, name]) => (
+            <AppButton
+              key={id}
+              label={name}
+              disabled={refreshing}
+              variant={
+                draft?.destinationShedId === id ? 'primary' : 'secondary'
+              }
+              onPress={() => {
+                edit({ destinationShedId: id });
+                setPickingDestination(false);
+              }}
+            />
+          ))
+        ) : (
+          <Message>No destination sheds are available.</Message>
+        )
+      ) : draft ? (
+        <>
+          <Text style={styles.label}>
+            {flock?.batchCode} · {moving ? 'From ' : ''}
+            {shedLabel(draft.shedId)}
+          </Text>
+          {count && (
+            <Text style={styles.body}>
+              {formatCount.format(count.liveBirdCount)} live birds
+            </Text>
+          )}
+          {!canSubmit ? (
+            <Message tone="error">Your account cannot save this entry.</Message>
+          ) : unconfirmed ? (
+            <Text style={styles.body}>
+              {draft.date} · {formatCount.format(unconfirmed.birdCount)} birds
+              {moving ? ` to ${shedLabel(draft.destinationShedId)}` : ' lost'}
+            </Text>
+          ) : (
+            <>
+              {moving && (
+                <View style={styles.field}>
+                  <Text style={styles.label}>Destination shed</Text>
+                  <AppButton
+                    label={
+                      shedNames?.get(draft.destinationShedId) ??
+                      'Choose destination shed'
+                    }
+                    accessibilityLabel={`Destination shed, ${shedNames?.get(draft.destinationShedId) ?? 'choose'}`}
+                    onPress={() => setPickingDestination(true)}
+                    disabled={pending || refreshing || !destinations.length}
+                    variant="secondary"
+                  />
+                  {issues.destinationShedId && (
+                    <Message tone="error">{issues.destinationShedId}</Message>
+                  )}
+                  {shedLookup === 'error' && (
+                    <>
+                      <Message tone="error">
+                        Could not load destination sheds.
+                      </Message>
+                      <AppButton
+                        label="Retry loading sheds"
+                        onPress={() => {
+                          setShedLookup(null);
+                          setShedLoadAttempt((attempt) => attempt + 1);
+                        }}
+                        variant="secondary"
+                      />
+                    </>
+                  )}
+                  {shedLookup === null && (
+                    <Text style={styles.body}>Loading destination sheds…</Text>
+                  )}
+                  {shedNames && destinations.length === 0 && (
+                    <Message>
+                      Ask an administrator to add another shed in Fieldbook
+                      settings.
+                    </Message>
+                  )}
+                </View>
+              )}
+              <FormField
+                label="Date (YYYY-MM-DD)"
+                maxLength={10}
+                autoCorrect={false}
+                editable={!pending && !refreshing}
+                value={draft.date}
+                error={issues.date}
+                onChangeText={(date) => edit({ date })}
+              />
+              <FormField
+                label={moving ? 'Birds to move' : 'Birds lost'}
+                keyboardType="number-pad"
+                maxLength={10}
+                editable={!pending && !refreshing}
+                value={draft.count}
+                error={issues.birdCount}
+                onChangeText={(value) => edit({ count: value })}
+              />
+              {!moving && (
+                <FormField
+                  label="Remarks (optional)"
+                  multiline
+                  maxLength={500}
+                  editable={!pending && !refreshing}
+                  value={draft.remarks}
+                  error={issues.remarks}
+                  onChangeText={(remarks) => edit({ remarks })}
+                />
+              )}
+              {!count &&
+                (result?.kind === 'error' ? (
+                  <AppButton
+                    label="Retry loading counts"
+                    onPress={reload}
+                    variant="secondary"
+                  />
+                ) : result === null ? (
+                  <ActivityIndicator color={colors.greenDark} />
+                ) : (
+                  <Message tone="error">
+                    This shed is unavailable. Return to the flock to select a
+                    shed.
+                  </Message>
+                ))}
+            </>
+          )}
+          {saveError && <Message tone="error">{saveError}</Message>}
+          {canSubmit && action && (
+            <AppButton
+              label={unconfirmed ? 'Retry submission' : action.action}
+              pending={pending}
+              disabled={
+                refreshing ||
+                (!unconfirmed && (!count || (moving && !destinations.length)))
+              }
+              onPress={() => void record()}
+            />
+          )}
+        </>
+      ) : (
+        <>
+          {receipt && (
+            <>
+              <Message tone="success">
+                {entryActions[receipt.kind].receipt}
+              </Message>
+              <Text selectable style={styles.body}>
+                Reference {receipt.id}
+              </Text>
+            </>
+          )}
+          {!result && (
+            <>
+              <ActivityIndicator color={colors.greenDark} />
+              <Text accessibilityLiveRegion="polite" style={styles.body}>
+                {flock ? 'Loading live bird counts…' : 'Loading flocks…'}
+              </Text>
+            </>
+          )}
+          {result?.kind === 'error' && (
+            <>
+              <Message tone="error">{result.message}</Message>
+              {result.needsAccountCheck ? (
+                <AppButton
+                  label="Verify account"
+                  onPress={() => {
+                    void onVerify().then(reload);
+                  }}
+                  pending={refreshing}
+                  variant="secondary"
+                />
+              ) : (
+                <AppButton label="Retry" onPress={reload} variant="secondary" />
+              )}
+            </>
+          )}
+          {result?.kind === 'flocks' && (
+            <>
+              {result.data.flocks.length === 0 && (
+                <Message>No flocks registered yet.</Message>
+              )}
+              {result.data.flocks.map((item) => (
+                <AppButton
+                  key={item.id}
+                  label={item.batchCode}
+                  disabled={refreshing}
+                  onPress={() => {
+                    setResult(null);
+                    setFlock(item);
+                  }}
+                  variant="secondary"
+                />
+              ))}
+              {page > 1 && (
+                <AppButton
+                  label="Previous page"
+                  onPress={() => {
+                    setResult(null);
+                    setPage(page - 1);
+                  }}
+                  variant="secondary"
+                />
+              )}
+              {page * result.data.perPage < result.data.total && (
+                <AppButton
+                  label="Next page"
+                  onPress={() => {
+                    setResult(null);
+                    setPage(page + 1);
+                  }}
+                  variant="secondary"
+                />
+              )}
+            </>
+          )}
+          {result?.kind === 'counts' && (
+            <>
+              <Text style={styles.label}>
+                {formatCount.format(
+                  placements.reduce(
+                    (sum, placement) => sum + placement.liveBirdCount,
+                    0,
+                  ),
+                )}{' '}
+                live birds across {placements.length}{' '}
+                {placements.length === 1 ? 'shed' : 'sheds'}
+              </Text>
+              {placements.map(({ shedId, initialBirdCount, liveBirdCount }) => (
+                <View key={shedId} style={styles.card}>
+                  <Text style={styles.label}>{shedLabel(shedId)}</Text>
+                  <Text style={styles.body}>
+                    {formatCount.format(liveBirdCount)} live ·{' '}
+                    {formatCount.format(initialBirdCount)} originally placed
+                  </Text>
+                  {canRecord && liveBirdCount > 0 && (
+                    <AppButton
+                      label="Record loss"
+                      accessibilityLabel={`Record loss in ${shedLabel(shedId)}`}
+                      disabled={refreshing}
+                      variant="secondary"
+                      onPress={() => startDraft('mortality', shedId)}
+                    />
+                  )}
+                  {canMove && canReadSetup && liveBirdCount > 0 && (
+                    <AppButton
+                      label="Move birds"
+                      accessibilityLabel={`Move birds from ${shedLabel(shedId)}`}
+                      disabled={refreshing}
+                      variant="secondary"
+                      onPress={() => startDraft('movement', shedId)}
+                    />
+                  )}
+                </View>
+              ))}
+              <AppButton
+                label="Refresh counts"
+                onPress={reload}
+                disabled={refreshing}
+                variant="secondary"
+              />
+            </>
+          )}
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: 16, padding: 20, paddingBottom: 32 },
+  title: { color: colors.ink, fontSize: 28, fontWeight: '700' },
+  label: { color: colors.ink, fontSize: 18, fontWeight: '600' },
+  body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
+  field: { gap: 7 },
+  card: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 10,
+    padding: 16,
+  },
+});

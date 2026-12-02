@@ -10,6 +10,7 @@ export function Message({ children, tone = 'info' }: MessageProps) {
   return (
     <View
       accessibilityRole={tone === 'error' ? 'alert' : undefined}
+      accessibilityLiveRegion={tone === 'success' ? 'polite' : undefined}
       style={[styles.container, styles[tone]]}
     >
       <Text style={[styles.text, tone === 'error' && styles.errorText]}>

@@ -33,6 +33,7 @@ export function AuthGate() {
     case 'authenticated':
       return (
         <EmployeeShell
+          key={state.account.user.id}
           account={state.account}
           refreshError={state.refreshError}
           refreshing={state.refreshing}

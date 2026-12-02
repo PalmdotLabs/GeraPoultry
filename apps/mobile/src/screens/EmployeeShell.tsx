@@ -6,8 +6,12 @@ import { AppButton } from '../components/AppButton';
 import { Message } from '../components/Message';
 import { RoleList } from '../components/RoleList';
 import { colors } from '../theme';
+import { EggCollectionRecords } from './EggCollectionRecords';
+import { EggCollectionScreen } from './EggCollectionScreen';
+import { FlockCountsScreen } from './FlockCountsScreen';
 
-type Tab = 'today' | 'account';
+const tabLabels = { today: 'Today', records: 'Records', account: 'Account' };
+type Tab = keyof typeof tabLabels;
 
 interface EmployeeShellProps {
   account: Session;
@@ -23,114 +27,192 @@ export function EmployeeShell({
   refreshError,
 }: EmployeeShellProps) {
   const [tab, setTab] = useState<Tab>('today');
-  const { refresh, signOut } = useAuth();
+  const [task, setTask] = useState<'eggCollection' | 'flockCounts' | null>(
+    null,
+  );
+  const { apiClient, refresh, signOut } = useAuth();
+  const canReadFlocks = account.permissions.includes('flocks.read');
+  const canReadSetup = account.permissions.includes('farm.setup.read');
+  const canReadCollections = account.permissions.includes(
+    'eggs.collection.read',
+  );
+  const canCollect =
+    canReadSetup && account.permissions.includes('eggs.collection.create');
+  const activeTab = tab === 'records' && !canReadCollections ? 'today' : tab;
+  const destinations: Tab[] = canReadCollections
+    ? ['today', 'records', 'account']
+    : ['today', 'account'];
   const verificationText = `Live account verification succeeded ${new Date(verifiedAt).toLocaleString()}.`;
+
+  if (task === 'eggCollection' && canCollect && apiClient) {
+    return (
+      <EggCollectionScreen
+        apiClient={apiClient}
+        canReadFlocks={canReadFlocks}
+        onClose={() => setTask(null)}
+        onViewRecords={
+          canReadCollections
+            ? () => {
+                setTask(null);
+                setTab('records');
+              }
+            : undefined
+        }
+        onVerify={refresh}
+        refreshError={refreshError}
+        refreshing={refreshing}
+      />
+    );
+  }
+
+  if (task === 'flockCounts' && canReadFlocks && apiClient) {
+    return (
+      <FlockCountsScreen
+        apiClient={apiClient}
+        canReadSetup={canReadSetup}
+        canRecord={account.permissions.includes('flocks.mortality.create')}
+        canMove={account.permissions.includes('flocks.movement.create')}
+        refreshing={refreshing}
+        refreshError={refreshError}
+        onClose={() => setTask(null)}
+        onVerify={refresh}
+      />
+    );
+  }
 
   return (
     <View style={styles.shell}>
-      <ScrollView contentContainerStyle={styles.content}>
-        {tab === 'today' ? (
-          <>
-            <View style={styles.header}>
-              <Text style={styles.eyebrow}>FIELDBOOK EMPLOYEE</Text>
-              <Text accessibilityRole="header" style={styles.title}>
-                Today
-              </Text>
-              <Text style={styles.greeting}>
-                Welcome, {account.user.displayName}.
-              </Text>
-            </View>
-            {refreshError ? (
-              <Message tone="error">{refreshError}</Message>
-            ) : null}
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Your employee access</Text>
-              <Text style={styles.body}>
-                {refreshError
-                  ? 'These details were verified earlier. Retry live verification to confirm current roles and permissions.'
-                  : verificationText}
-              </Text>
-              <RoleList roles={account.roles} />
-            </View>
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>
-                No operational workflows configured
-              </Text>
-              <Text style={styles.body}>
-                Operational workflows have not been configured here yet. There
-                are no farm records or employee shortcuts to display.
-              </Text>
-              <Text style={styles.body}>
-                This app does not provide full offline operation. Account access
-                must be checked against the live server.
-              </Text>
-            </View>
-          </>
+      {activeTab === 'records' && canReadCollections && apiClient ? (
+        refreshError || refreshing ? (
+          <ScrollView contentContainerStyle={styles.content}>
+            <Text accessibilityRole="header" style={styles.title}>
+              Egg collections
+            </Text>
+            {refreshError && <Message tone="error">{refreshError}</Message>}
+            <AppButton
+              label="Verify account"
+              onPress={() => void refresh()}
+              pending={refreshing}
+            />
+          </ScrollView>
         ) : (
-          <>
-            <View style={styles.header}>
-              <Text style={styles.eyebrow}>EMPLOYEE PROFILE</Text>
-              <Text accessibilityRole="header" style={styles.title}>
-                Account
-              </Text>
-              <Text style={styles.greeting}>
-                Live server identity and role assignments.
-              </Text>
-            </View>
-            {refreshError ? (
-              <Message tone="error">{refreshError}</Message>
-            ) : null}
-            <View style={styles.card}>
-              <View style={styles.detail}>
-                <Text style={styles.detailLabel}>Name</Text>
-                <Text style={styles.detailValue}>
-                  {account.user.displayName}
+          <EggCollectionRecords
+            apiClient={apiClient}
+            canReadSetup={canReadSetup}
+            onVerify={refresh}
+          />
+        )
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
+          {activeTab === 'today' ? (
+            <>
+              <View style={styles.header}>
+                <Text style={styles.eyebrow}>FIELDBOOK EMPLOYEE</Text>
+                <Text accessibilityRole="header" style={styles.title}>
+                  Today
+                </Text>
+                <Text style={styles.greeting}>
+                  Welcome, {account.user.displayName}.
                 </Text>
               </View>
-              <View style={styles.detail}>
-                <Text style={styles.detailLabel}>Email address</Text>
-                <Text style={styles.detailValue}>
-                  {account.user.email ??
-                    'No email address is available on this profile.'}
+              {refreshError ? (
+                <Message tone="error">{refreshError}</Message>
+              ) : null}
+              {canCollect && (
+                <AppButton
+                  disabled={refreshing || !!refreshError}
+                  label="Record egg collection"
+                  onPress={() => setTask('eggCollection')}
+                />
+              )}
+              {canReadFlocks && (
+                <AppButton
+                  disabled={refreshing || !!refreshError}
+                  label="View flock counts"
+                  onPress={() => setTask('flockCounts')}
+                  variant={canCollect ? 'secondary' : 'primary'}
+                />
+              )}
+              {!canCollect && !canReadFlocks && (
+                <Text style={styles.body}>
+                  No daily tasks are available for your account.
+                </Text>
+              )}
+              {refreshError ? (
+                <AppButton
+                  label="Retry account verification"
+                  onPress={() => void refresh()}
+                  pending={refreshing}
+                  variant="secondary"
+                />
+              ) : null}
+            </>
+          ) : (
+            <>
+              <View style={styles.header}>
+                <Text style={styles.eyebrow}>EMPLOYEE PROFILE</Text>
+                <Text accessibilityRole="header" style={styles.title}>
+                  Account
+                </Text>
+                <Text style={styles.greeting}>
+                  Live server identity and role assignments.
                 </Text>
               </View>
-              <View style={styles.detail}>
-                <Text style={styles.detailLabel}>Roles</Text>
-                <RoleList roles={account.roles} />
+              {refreshError ? (
+                <Message tone="error">{refreshError}</Message>
+              ) : null}
+              <View style={styles.card}>
+                <View style={styles.detail}>
+                  <Text style={styles.detailLabel}>Name</Text>
+                  <Text style={styles.detailValue}>
+                    {account.user.displayName}
+                  </Text>
+                </View>
+                <View style={styles.detail}>
+                  <Text style={styles.detailLabel}>Email address</Text>
+                  <Text style={styles.detailValue}>
+                    {account.user.email ??
+                      'No email address is available on this profile.'}
+                  </Text>
+                </View>
+                <View style={styles.detail}>
+                  <Text style={styles.detailLabel}>Roles</Text>
+                  <RoleList roles={account.roles} />
+                </View>
               </View>
-            </View>
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Session status</Text>
-              <Text style={styles.body}>
-                {refreshError
-                  ? 'Live verification needs attention. The account information shown is the last verified response, not an offline-authenticated session.'
-                  : `${verificationText} This active account does not require administrator access.`}
-              </Text>
-              <AppButton
-                disabled={refreshing}
-                label="Refresh account"
-                onPress={() => void refresh()}
-                pending={refreshing}
-                variant="secondary"
-              />
-              <AppButton
-                disabled={refreshing}
-                label="Sign out on this device"
-                onPress={() => void signOut()}
-                variant="danger"
-              />
-              <Text style={styles.note}>
-                Sign-out clears this device only and does not revoke other
-                sessions.
-              </Text>
-            </View>
-          </>
-        )}
-      </ScrollView>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Session status</Text>
+                <Text style={styles.body}>
+                  {refreshError
+                    ? 'Live verification needs attention. The account information shown is the last verified response, not an offline-authenticated session.'
+                    : `${verificationText} This active account does not require administrator access.`}
+                </Text>
+                <AppButton
+                  disabled={refreshing}
+                  label="Refresh account"
+                  onPress={() => void refresh()}
+                  pending={refreshing}
+                  variant="secondary"
+                />
+                <AppButton
+                  disabled={refreshing}
+                  label="Sign out on this device"
+                  onPress={() => void signOut()}
+                  variant="danger"
+                />
+                <Text style={styles.note}>
+                  Sign-out clears this device only and does not revoke other
+                  sessions.
+                </Text>
+              </View>
+            </>
+          )}
+        </ScrollView>
+      )}
       <View accessibilityRole="tablist" style={styles.navigation}>
-        {(['today', 'account'] as const).map((destination) => {
-          const selected = tab === destination;
-          const label = destination === 'today' ? 'Today' : 'Account';
+        {destinations.map((destination) => {
+          const selected = activeTab === destination;
+          const label = tabLabels[destination];
           return (
             <Pressable
               accessibilityRole="tab"
