@@ -1,3 +1,6 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -67,7 +70,10 @@ export default async function ExpensesPage({
     return (
       <>
         {header}
-        <p role="alert">Could not load expense records. Reload to try again.</p>
+        <FarmListRetry
+          title="Could not load expense records"
+          message="Try loading these records again."
+        />
       </>
     );
   }
@@ -76,23 +82,31 @@ export default async function ExpensesPage({
       {header}
       <div className="grid min-w-0 gap-4">
         {canCreate && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Record an expense</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Record an expense
+            </h2>
             <ExpenseForm categories={categories?.data ?? []} />
           </AdminPanel>
         )}
         {canRead && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Expenses by date</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Expenses by date
+            </h2>
             <ReportDateForm date={date.success ? date.data : undefined} />
-            {!date.success && <p role="alert">Choose a valid report date.</p>}
+            {!date.success && (
+              <FormFeedback tone="error">
+                Choose a valid report date.
+              </FormFeedback>
+            )}
             {totals?.data &&
               (totals.data.length === 0 ? (
-                <p>No expenses recorded on this date.</p>
+                <EmptyRecords>No expenses recorded on this date.</EmptyRecords>
               ) : (
                 <>
                   <h3 className="text-sm font-semibold">Category totals</h3>
-                  <ul>
+                  <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                     {totals.data.map((row) => (
                       <li key={row.category_id}>
                         {row.category_name} · ₹{row.total_amount}
@@ -103,8 +117,10 @@ export default async function ExpensesPage({
               ))}
             {Boolean(history?.data?.length) && (
               <>
-                <h3 className="text-sm font-semibold">Expense records (up to 50)</h3>
-                <ul>
+                <h3 className="text-sm font-semibold">
+                  Expense records (up to 50)
+                </h3>
+                <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                   {history?.data?.map((row) => (
                     <li key={row.id}>
                       {row.category} · ₹{row.amount} · {row.payment_method}
@@ -117,8 +133,10 @@ export default async function ExpensesPage({
           </AdminPanel>
         )}
         {canManage && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Expense categories</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Expense categories
+            </h2>
             <ExpenseCategoryForm />
           </AdminPanel>
         )}

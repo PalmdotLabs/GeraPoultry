@@ -1,3 +1,5 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { Button } from '@/components/ui/button';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
@@ -19,9 +21,9 @@ export default async function ShedVaccinationsPage() {
       title="Shed vaccinations"
       description="Record a vaccination against a shed."
       actions={
-        <Button asChild variant="outline"><Link  href="/flocks">
-          Back to flocks
-        </Link></Button>
+        <Button asChild variant="outline">
+          <Link href="/flocks">Back to flocks</Link>
+        </Button>
       }
     />
   );
@@ -54,9 +56,10 @@ export default async function ShedVaccinationsPage() {
     return (
       <>
         {header}
-        <p role="alert">
-          Could not load shed vaccinations. Reload to try again.
-        </p>
+        <FarmListRetry
+          title="Could not load shed vaccinations"
+          message="Try loading these records again."
+        />
       </>
     );
   }
@@ -67,24 +70,28 @@ export default async function ShedVaccinationsPage() {
       {header}
       <div className="grid min-w-0 gap-4">
         {session.permissions.includes('flocks.vaccination.create') && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Record a vaccination</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Record a vaccination
+            </h2>
             {vaccines.data.length && sheds.data.length ? (
               <VaccinationForm vaccines={vaccines.data} sheds={sheds.data} />
             ) : (
-              <p>
+              <EmptyRecords>
                 Set up at least one vaccine and one shed to record a
                 vaccination.
-              </p>
+              </EmptyRecords>
             )}
           </AdminPanel>
         )}
-        <AdminPanel >
-          <h2 className="text-lg font-semibold tracking-tight">Recent shed vaccinations</h2>
+        <AdminPanel>
+          <h2 className="text-lg font-semibold tracking-tight">
+            Recent shed vaccinations
+          </h2>
           {history.data.length === 0 ? (
-            <p>No shed-only vaccinations recorded.</p>
+            <EmptyRecords>No shed-only vaccinations recorded.</EmptyRecords>
           ) : (
-            <ul>
+            <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
               {history.data.map((entry) => (
                 <li key={entry.id}>
                   {vaccineNames.get(entry.vaccine_id)} ·{' '}

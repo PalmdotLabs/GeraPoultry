@@ -1,3 +1,6 @@
+import { readFlockLiveCounts } from '@/lib/server/flock-details';
+import { readAdminData } from '@/lib/server/admin-read';
+import { listFarmSetup } from '@/lib/server/farm-lists';
 import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -25,15 +28,15 @@ export default async function HenDayPage({
   if (session.status === 'unauthenticated')
     redirect(`/login?next=${encodeURIComponent(path)}`);
   const back = (
-    <Button asChild variant="outline"><Link  href={`/flocks/${id}/mortality`}>
-      Back to live counts
-    </Link></Button>
+    <Button asChild variant="outline">
+      <Link href={`/flocks/${id}/mortality`}>Back to live counts</Link>
+    </Button>
   );
 
   if (
     session.status !== 'authenticated' ||
-    !['flocks.read', 'eggs.collection.read'].every((permission) =>
-      session.session.permissions.includes(permission),
+    !['admin.access', 'flocks.read', 'eggs.collection.read'].every(
+      (permission) => session.session.permissions.includes(permission),
     )
   ) {
     return (
@@ -48,11 +51,24 @@ export default async function HenDayPage({
     );
   }
 
-  const { data, error } = await session.supabase
-    .from('flocks')
-    .select('batch_code')
-    .eq('id', id)
-    .maybeSingle();
+  const { supabase } = session;
+  const canReadSetup = session.session.permissions.includes('farm.setup.read');
+  const [{ data, error }, placements, sheds] = await Promise.all([
+    session.supabase
+      .from('flocks')
+      .select('batch_code')
+      .eq('id', id)
+      .maybeSingle(),
+    readAdminData(
+      () => readFlockLiveCounts(supabase, id),
+      'Try loading the shed placements again.',
+    ),
+    readAdminData(
+      () =>
+        canReadSetup ? listFarmSetup(supabase, 'sheds') : Promise.resolve([]),
+      'Try loading the shed names again.',
+    ),
+  ]);
   if (error) throw new Error('Could not load the flock batch.');
   if (!data) notFound();
 
@@ -64,8 +80,10 @@ export default async function HenDayPage({
         actions={back}
       />
       <HenDayScreen
+        key={id}
+        placementsResult={placements}
+        shedsResult={sheds}
         flockId={id}
-        canReadSetup={session.session.permissions.includes('farm.setup.read')}
       />
     </>
   );

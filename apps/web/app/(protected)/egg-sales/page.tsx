@@ -1,3 +1,5 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { SectionLinks } from '@/components/admin/section-links';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
@@ -81,18 +83,38 @@ function EggSalesContent({ access }: { access: AuthenticatedSession }) {
   const today = currentFarmDate();
   return (
     <div className="grid min-w-0 gap-4">
+      <SectionLinks
+        sections={[
+          canSell && { id: 'record-sale', title: 'Record sale' },
+          readSales && { id: 'recent-sales', title: 'Sales history' },
+          canPay && { id: 'record-payment', title: 'Record payment' },
+          readFinance && { id: 'customer-receivables', title: 'Receivables' },
+          (canReturn || readTrays) && {
+            id: 'plastic-trays',
+            title: 'Plastic trays',
+          },
+          (canPurchase || readPurchases || readTrays) && {
+            id: 'paper-trays',
+            title: 'Paper trays',
+          },
+          isAdmin && { id: 'customer-setup', title: 'Customer setup' },
+        ]}
+      />
       {canSell && (
-        <EggRecordPanel title="Record a sale">
+        <EggRecordPanel headingId="record-sale" title="Record a sale">
           {saleForm(supabase, today)}
         </EggRecordPanel>
       )}
       {readSales && (
-        <EggRecordPanel title="Recent egg sales">
+        <EggRecordPanel headingId="recent-sales" title="Recent egg sales">
           {recentSales(supabase)}
         </EggRecordPanel>
       )}
       {canPay && (
-        <EggRecordPanel title="Record a customer payment">
+        <EggRecordPanel
+          headingId="record-payment"
+          title="Record a customer payment"
+        >
           {paymentForm(supabase, today)}
         </EggRecordPanel>
       )}
@@ -105,17 +127,17 @@ function EggSalesContent({ access }: { access: AuthenticatedSession }) {
         </EggRecordPanel>
       )}
       {(canReturn || readTrays) && (
-        <EggRecordPanel title="Plastic trays">
+        <EggRecordPanel headingId="plastic-trays" title="Plastic trays">
           {plasticTrays(supabase, today, canReturn, readTrays, isAdmin)}
         </EggRecordPanel>
       )}
       {(canPurchase || readPurchases || readTrays) && (
-        <EggRecordPanel title="Paper trays">
+        <EggRecordPanel headingId="paper-trays" title="Paper trays">
           {paperTrays(supabase, today, canPurchase, readPurchases, readTrays)}
         </EggRecordPanel>
       )}
       {isAdmin && (
-        <EggRecordPanel title="Customer setup">
+        <EggRecordPanel headingId="customer-setup" title="Customer setup">
           <CustomerForm />
         </EggRecordPanel>
       )}
@@ -161,9 +183,9 @@ async function recentSales(db: FarmDatabase) {
     .limit(50);
   if (sales.error) return <EggRecordsUnavailable />;
   return !sales.data.length ? (
-    <p>No egg sales recorded.</p>
+    <EmptyRecords>No egg sales recorded.</EmptyRecords>
   ) : (
-    <ul>
+    <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
       {sales.data.map((row) => (
         <li key={row.id}>
           #{reference(row.id)} · {row.customer_name} · {row.sold_on} ·{' '}
@@ -202,9 +224,9 @@ async function receivablesPanel(db: FarmDatabase, today: string) {
   return (
     <>
       {!receivables?.data?.length ? (
-        <p>No outstanding customer balances.</p>
+        <EmptyRecords>No outstanding customer balances.</EmptyRecords>
       ) : (
-        <ul>
+        <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
           {receivables.data.map((row) => (
             <li key={row.customer_id}>
               {row.customer_name} · ₹{row.outstanding} outstanding · ₹
@@ -216,7 +238,7 @@ async function receivablesPanel(db: FarmDatabase, today: string) {
       {!!openSales?.data?.length && (
         <>
           <h3 className="text-sm font-semibold">Open sales</h3>
-          <ul>
+          <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
             {openSales.data.map((row) => (
               <li key={row.id}>
                 {row.customer_name} · #{reference(row.id)} · ₹{row.paid_amount}{' '}
@@ -230,7 +252,7 @@ async function receivablesPanel(db: FarmDatabase, today: string) {
       {!!payments?.data?.length && (
         <>
           <h3 className="text-sm font-semibold">Recent payments</h3>
-          <ul>
+          <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
             {payments.data.map((row) => (
               <li key={row.id}>
                 {row.customer_name} · #{reference(row.sale_id)} · {row.paid_on}{' '}
@@ -276,7 +298,7 @@ async function plasticTrays(
       )}
       {plastic?.data &&
         (plastic.data.length ? (
-          <ul>
+          <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
             {plastic.data.map((row) => (
               <li key={row.customer_id}>
                 {row.customer_name} · {row.issued} issued · {row.good} good
@@ -286,12 +308,12 @@ async function plasticTrays(
             ))}
           </ul>
         ) : (
-          <p>No plastic trays have been issued.</p>
+          <EmptyRecords>No plastic trays have been issued.</EmptyRecords>
         ))}
       {!!returns?.data?.length && (
         <>
           <h3 className="text-sm font-semibold">Recent tray activity</h3>
-          <ul>
+          <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
             {returns.data.map((row) => (
               <li key={row.id}>
                 {row.customer_name} · {row.recorded_on} ·{' '}
@@ -339,7 +361,7 @@ async function paperTrays(
         <>
           <h3 className="text-sm font-semibold">Recent paper tray purchases</h3>
           {paperPurchases.data.length ? (
-            <ul>
+            <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
               {paperPurchases.data.map((row) => (
                 <li key={row.id}>
                   {row.supplier_name} · {row.purchased_on} · {row.quantity}{' '}
@@ -348,15 +370,17 @@ async function paperTrays(
               ))}
             </ul>
           ) : (
-            <p>No paper tray purchases recorded.</p>
+            <EmptyRecords>No paper tray purchases recorded.</EmptyRecords>
           )}
         </>
       )}
       {dispatches?.data && (
         <>
-          <h3 className="text-sm font-semibold">Recent paper tray dispatches</h3>
+          <h3 className="text-sm font-semibold">
+            Recent paper tray dispatches
+          </h3>
           {dispatches.data.length ? (
-            <ul>
+            <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
               {dispatches.data.map((row) => (
                 <li key={row.sale_id}>
                   {row.customer_name} · {row.sold_on} · {row.quantity} paper
@@ -365,7 +389,7 @@ async function paperTrays(
               ))}
             </ul>
           ) : (
-            <p>No paper trays dispatched.</p>
+            <EmptyRecords>No paper trays dispatched.</EmptyRecords>
           )}
         </>
       )}

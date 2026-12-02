@@ -1,4 +1,7 @@
 'use client';
+import { FormField } from '@/components/admin/form-layout';
+import type { AdminRead } from '@/lib/server/admin-read';
+import type { FarmSetupRecord } from '@poultry/validation';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { Label } from '@/components/ui/label';
@@ -6,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { FormFeedback } from '@/components/admin/form-feedback';
 import { Button } from '@/components/ui/button';
 
-import { useCallback, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ApiClientError } from '@poultry/api-client';
 import { createFarmSetupRecordRequestSchema } from '@poultry/validation';
 import { adminApi } from './admin-api';
@@ -27,20 +30,18 @@ const labels = {
   },
 };
 
-function FarmSetupPanel({
+export function FarmSetupPanel({
   kind,
+  result,
   canCreate,
 }: {
   kind: keyof typeof labels;
+  result: AdminRead<FarmSetupRecord[]>;
   canCreate: boolean;
 }) {
   const label = labels[kind];
-  const load = useCallback(
-    (signal: AbortSignal) => adminApi.listFarmSetup(kind, { signal }),
-    [kind],
-  );
   const { data, loading, error, terminalStatus, handleError, reload } =
-    useAdminData(load, '/farm-setup');
+    useAdminData(result, '/farm-setup');
   const [name, setName] = useState('');
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -87,9 +88,14 @@ function FarmSetupPanel({
   const errorId = `${inputId}-error`;
 
   return (
-    <AdminPanel  aria-labelledby={`${kind}-heading`}>
+    <AdminPanel aria-labelledby={`${kind}-heading`}>
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
-        <h2 className="text-lg font-semibold tracking-tight" id={`${kind}-heading`}>{label.list}</h2>
+        <h2
+          className="text-lg font-semibold tracking-tight"
+          id={`${kind}-heading`}
+        >
+          {label.list}
+        </h2>
       </div>
 
       {terminalStatus === 'forbidden' && (
@@ -117,13 +123,16 @@ function FarmSetupPanel({
           {data && (
             <div aria-busy={loading}>
               {data.length > 0 ? (
-                <ul className="grid list-none divide-y border-y p-0 text-sm [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:justify-between [&>li]:gap-2 [&>li]:py-2.5" aria-label={label.list}>
+                <ul
+                  className="grid list-none divide-y border-y p-0 text-sm [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:justify-between [&>li]:gap-2 [&>li]:py-2.5"
+                  aria-label={label.list}
+                >
                   {data.map((record) => (
                     <li key={record.id}>{record.name}</li>
                   ))}
                 </ul>
               ) : (
-                <EmptyRecords >No {kind} added yet.</EmptyRecords>
+                <EmptyRecords>No {kind} added yet.</EmptyRecords>
               )}
             </div>
           )}
@@ -134,7 +143,7 @@ function FarmSetupPanel({
               method="post"
               onSubmit={createRecord}
             >
-              <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+              <FormField>
                 <Label htmlFor={inputId}>{label.input}</Label>
                 <Input
                   id={inputId}
@@ -154,24 +163,24 @@ function FarmSetupPanel({
                     setSavedName(null);
                   }}
                 />
-              </div>
+              </FormField>
               {formError && (
-                <FormFeedback tone="error"
+                <FormFeedback
+                  tone="error"
                   id={errorId}
-                  
+
                   role="alert"
                 >
                   {formError}
                 </FormFeedback>
               )}
               {savedName && (
-                <FormFeedback tone="success"  role="status">
+                <FormFeedback tone="success" role="status">
                   Added {savedName}.
                 </FormFeedback>
               )}
               <div className="flex flex-wrap items-center gap-3 border-t pt-4">
                 <Button
-                  
                   type="submit"
                   disabled={pending || loading || data === null}
                 >
@@ -183,23 +192,5 @@ function FarmSetupPanel({
         </>
       )}
     </AdminPanel>
-  );
-}
-
-export function FarmSetupScreen({
-  canCreate,
-  showEggGrades,
-}: {
-  canCreate: boolean;
-  showEggGrades: boolean;
-}) {
-  return (
-    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
-      <FarmSetupPanel kind="sheds" canCreate={canCreate} />
-      <FarmSetupPanel kind="breeds" canCreate={canCreate} />
-      {showEggGrades && (
-        <FarmSetupPanel kind="egg-grades" canCreate={canCreate} />
-      )}
-    </div>
   );
 }

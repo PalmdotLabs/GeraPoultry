@@ -1,3 +1,9 @@
+import {
+  readFlockLiveCounts,
+  readFlockMovements,
+} from '@/lib/server/flock-details';
+import { readAdminData } from '@/lib/server/admin-read';
+import { listFarmSetup } from '@/lib/server/farm-lists';
 import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -24,12 +30,13 @@ export default async function FlockMovementsPage({
   if (access.status === 'unauthenticated')
     redirect(`/login?next=${encodeURIComponent(path)}`);
   const back = (
-    <Button asChild variant="outline"><Link  href={`/flocks/${id}/mortality`}>
-      Back to live counts
-    </Link></Button>
+    <Button asChild variant="outline">
+      <Link href={`/flocks/${id}/mortality`}>Back to live counts</Link>
+    </Button>
   );
   if (
     access.status !== 'authenticated' ||
+    !access.session.permissions.includes('admin.access') ||
     !access.session.permissions.includes('flocks.read')
   ) {
     return (
@@ -44,11 +51,32 @@ export default async function FlockMovementsPage({
     );
   }
 
-  const { data, error } = await access.supabase
-    .from('flocks')
-    .select('batch_code')
-    .eq('id', id)
-    .maybeSingle();
+  const { supabase } = access;
+  const canReadSetup = access.session.permissions.includes('farm.setup.read');
+  const canMove = access.session.permissions.includes('flocks.movement.create');
+  const [{ data, error }, history, counts, sheds] = await Promise.all([
+    access.supabase
+      .from('flocks')
+      .select('batch_code')
+      .eq('id', id)
+      .maybeSingle(),
+    readAdminData(
+      () => readFlockMovements(supabase, id),
+      'Try loading the transfer history again.',
+    ),
+    readAdminData(
+      () =>
+        canMove && canReadSetup
+          ? readFlockLiveCounts(supabase, id)
+          : Promise.resolve(null),
+      'Try loading the live bird counts again.',
+    ),
+    readAdminData(
+      () =>
+        canReadSetup ? listFarmSetup(supabase, 'sheds') : Promise.resolve([]),
+      'Try loading the shed names again.',
+    ),
+  ]);
   if (error) throw new Error('Could not load the flock batch.');
   if (!data) notFound();
   return (
@@ -59,9 +87,13 @@ export default async function FlockMovementsPage({
         actions={back}
       />
       <FlockMovementsScreen
+        key={id}
+        historyResult={history}
+        countsResult={counts}
+        shedsResult={sheds}
         flockId={id}
-        canReadSetup={access.session.permissions.includes('farm.setup.read')}
-        canMove={access.session.permissions.includes('flocks.movement.create')}
+        canReadSetup={canReadSetup}
+        canMove={canMove}
       />
     </>
   );

@@ -1,6 +1,10 @@
 'use client';
+import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { Label } from '@/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
 import { Input } from '@/components/ui/input';
 
 import { useState, type ComponentProps } from 'react';
@@ -56,7 +60,7 @@ export function VaccinationForm({
         remarks: String(fields.get('remarks')),
       })}
     >
-      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+      <FormField>
         <Label htmlFor="health-vaccineId">Vaccine</Label>
         <NativeSelect
           id="health-vaccineId"
@@ -72,9 +76,9 @@ export function VaccinationForm({
             </NativeSelectOption>
           ))}
         </NativeSelect>{' '}
-      </div>
+      </FormField>
       {flockId && (
-        <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <FormField>
           <Label htmlFor="health-scheduleId">Scheduled dose</Label>
           <NativeSelect
             id="health-scheduleId"
@@ -82,7 +86,9 @@ export function VaccinationForm({
             key={vaccineId}
             defaultValue=""
           >
-            <NativeSelectOption value="">Unscheduled vaccination</NativeSelectOption>
+            <NativeSelectOption value="">
+              Unscheduled vaccination
+            </NativeSelectOption>
             {schedules
               .filter((schedule) => schedule.vaccine_id === vaccineId)
               .map((schedule) => (
@@ -91,10 +97,10 @@ export function VaccinationForm({
                 </NativeSelectOption>
               ))}
           </NativeSelect>{' '}
-        </div>
+        </FormField>
       )}
       {(!flockId || sheds.length > 0) && (
-        <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <FormField>
           <Label htmlFor="health-shedId">Shed {flockId && '(optional)'}</Label>
           <NativeSelect
             id="health-shedId"
@@ -111,14 +117,14 @@ export function VaccinationForm({
               </NativeSelectOption>
             ))}
           </NativeSelect>{' '}
-        </div>
+        </FormField>
       )}
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      <FormFieldLabel>
         Vaccination date <Input name="date" type="date" required />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Remarks (optional) <Input name="remarks" maxLength={500} />
-      </label>
+      </FormFieldLabel>
     </FlockHealthForm>
   );
 }
@@ -134,7 +140,7 @@ export function StageForm({ flockId }: { flockId: string }) {
         submissionId,
       })}
     >
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      <FormFieldLabel>
         New stage
         <Input
           name="stage"
@@ -147,7 +153,7 @@ export function StageForm({ flockId }: { flockId: string }) {
           <NativeSelectOption>Growers</NativeSelectOption>
           <NativeSelectOption>Layers</NativeSelectOption>
         </datalist>
-      </label>
+      </FormFieldLabel>
     </FlockHealthForm>
   );
 }

@@ -1,12 +1,22 @@
 'use client';
+import {
+  FormField,
+  FormFields,
+  FormSection,
+} from '@/components/admin/form-layout';
+import type { AdminRead } from '@/lib/server/admin-read';
+import type { FarmSetupRecord, FlockLiveCounts } from '@poultry/validation';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { Label } from '@/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
 import { Input } from '@/components/ui/input';
 import { FormFeedback } from '@/components/admin/form-feedback';
 import { Button } from '@/components/ui/button';
 
-import { useCallback, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { henDayQuerySchema, type HenDayReport } from '@poultry/validation';
 import { adminApi } from './admin-api';
 import {
@@ -18,25 +28,16 @@ import { useAdminData } from './use-admin-data';
 
 export function HenDayScreen({
   flockId,
-  canReadSetup,
+  placementsResult,
+  shedsResult,
 }: {
   flockId: string;
-  canReadSetup: boolean;
+  placementsResult: AdminRead<FlockLiveCounts>;
+  shedsResult: AdminRead<FarmSetupRecord[]>;
 }) {
   const path = `/flocks/${flockId}/hen-day`;
-  const loadPlacements = useCallback(
-    (signal: AbortSignal) => adminApi.getFlockLiveCounts(flockId, { signal }),
-    [flockId],
-  );
-  const loadSheds = useCallback(
-    (signal: AbortSignal) =>
-      canReadSetup
-        ? adminApi.listFarmSetup('sheds', { signal })
-        : Promise.resolve([]),
-    [canReadSetup],
-  );
-  const placements = useAdminData(loadPlacements, path);
-  const sheds = useAdminData(loadSheds, path);
+  const placements = useAdminData(placementsResult, path);
+  const sheds = useAdminData(shedsResult, path);
   const [report, setReport] = useState<HenDayReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -92,10 +93,7 @@ export function HenDayScreen({
 
   return (
     <div className="grid min-w-0 gap-4">
-      <AdminPanel
-        
-        aria-label="Hen-day inputs"
-      >
+      <AdminPanel aria-label="Hen-day inputs">
         {sheds.error && sheds.terminalStatus === null && (
           <AdminErrorState
             title="Could not load shed names"
@@ -112,10 +110,10 @@ export function HenDayScreen({
             setError(null);
           }}
         >
-          <fieldset className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold" disabled={pending}>
+          <FormSection disabled={pending}>
             <legend>Flock, shed and date</legend>
-            <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">
-              <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+            <FormFields>
+              <FormField>
                 <Label htmlFor="hen-day-shed">Shed</Label>
                 <NativeSelect
                   id="hen-day-shed"
@@ -132,12 +130,12 @@ export function HenDayScreen({
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
-              </div>
-              <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+              </FormField>
+              <FormField>
                 <Label htmlFor="hen-day-date">Collection date</Label>
                 <Input id="hen-day-date" name="date" type="date" required />
-              </div>
-              <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+              </FormField>
+              <FormField>
                 <Label htmlFor="hen-day-hens">
                   Live laying hens (optional)
                 </Label>
@@ -150,22 +148,25 @@ export function HenDayScreen({
                   step={1}
                   aria-describedby="hen-day-hens-help"
                 />
-                <p id="hen-day-hens-help" className="text-sm font-normal text-muted-foreground">
+                <p
+                  id="hen-day-hens-help"
+                  className="text-sm font-normal text-muted-foreground"
+                >
                   Enter the observed laying-hen count for this flock, shed and
                   date.
                 </p>
-              </div>
-            </div>
-          </fieldset>
+              </FormField>
+            </FormFields>
+          </FormSection>
           {error && (
-            <FormFeedback tone="error"  role="alert">
+            <FormFeedback tone="error" role="alert">
               {error}
             </FormFeedback>
           )}
           <div className="flex flex-wrap items-center gap-3 border-t pt-4">
             <Button
               type="submit"
-              
+
               disabled={pending}
             >
               {pending ? 'Calculating…' : 'Calculate hen-day rate'}
@@ -192,14 +193,15 @@ function HenDayResult({
 }) {
   const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
   return (
-    <AdminPanel
-      
-      aria-labelledby="hen-day-result"
-      role="status"
-    >
+    <AdminPanel aria-labelledby="hen-day-result" role="status">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight" id="hen-day-result">Hen-day result</h2>
+          <h2
+            className="text-lg font-semibold tracking-tight"
+            id="hen-day-result"
+          >
+            Hen-day result
+          </h2>
           <p>
             {shedName} · <time dateTime={report.date}>{report.date}</time>
           </p>

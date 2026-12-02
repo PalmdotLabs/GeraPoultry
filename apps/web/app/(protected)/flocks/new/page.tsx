@@ -30,7 +30,7 @@ export const metadata: Metadata = { title: 'Register flock' };
 
 export default function RegisterFlockPage() {
   return (
-    <div className="flock-workspace">
+    <div className="@container mx-auto w-full min-w-0 max-w-[1230px] [&_[data-slot=native-select-wrapper]]:w-full">
       <FlockPageHeading register />
       <Suspense fallback={<FlockLoading label="Loading breeds and sheds" />}>
         <Registration />

@@ -1,8 +1,13 @@
 'use client';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
 
 import {
   ingredientPurchaseRequestSchema,
@@ -18,7 +23,7 @@ const submit = adminApi.recordIngredientPurchase;
 export function IngredientPurchaseSetup() {
   return (
     <>
-      <AdminPanel >
+      <AdminPanel>
         <h2 className="text-lg font-semibold tracking-tight">Supplier setup</h2>
         <OperationForm<IngredientPurchaseRequest>
           label="Add supplier"
@@ -29,13 +34,15 @@ export function IngredientPurchaseSetup() {
             name: String(fields.get('name')),
           })}
         >
-          <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+          <FormFieldLabel>
             Supplier name <Input name="name" required maxLength={120} />
-          </label>
+          </FormFieldLabel>
         </OperationForm>
       </AdminPanel>
-      <AdminPanel >
-        <h2 className="text-lg font-semibold tracking-tight">Ingredient setup</h2>
+      <AdminPanel>
+        <h2 className="text-lg font-semibold tracking-tight">
+          Ingredient setup
+        </h2>
         <OperationForm<IngredientPurchaseRequest>
           label="Save ingredient"
           schema={schema}
@@ -46,10 +53,10 @@ export function IngredientPurchaseSetup() {
             thresholdKg: String(fields.get('thresholdKg')).trim() || undefined,
           })}
         >
-          <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+          <FormFieldLabel>
             Ingredient name <Input name="name" required maxLength={120} />
-          </label>
-          <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+          </FormFieldLabel>
+          <FormFieldLabel>
             Low stock threshold (kg)
             <Input
               name="thresholdKg"
@@ -57,7 +64,7 @@ export function IngredientPurchaseSetup() {
               pattern="[0-9]+(\.[0-9]+)?"
               maxLength={40}
             />
-          </label>
+          </FormFieldLabel>
           <p>
             To update a threshold, enter the existing ingredient name. A blank
             threshold turns off the indicator.
@@ -77,7 +84,9 @@ export function IngredientPurchaseForm({
 }) {
   if (ingredients.length === 0 || suppliers.length === 0)
     return (
-      <p>Set up an ingredient and supplier before recording a purchase.</p>
+      <EmptyRecords>
+        Set up an ingredient and supplier before recording a purchase.
+      </EmptyRecords>
     );
 
   return (
@@ -95,7 +104,7 @@ export function IngredientPurchaseForm({
         purchaseCost: String(fields.get('purchaseCost')),
       })}
     >
-      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+      <FormField>
         <Label htmlFor="purchase-ingredientId">Ingredient</Label>
         <NativeSelect
           id="purchase-ingredientId"
@@ -110,8 +119,8 @@ export function IngredientPurchaseForm({
             </NativeSelectOption>
           ))}
         </NativeSelect>{' '}
-      </div>
-      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+      </FormField>
+      <FormField>
         <Label htmlFor="purchase-supplierId">Supplier</Label>
         <NativeSelect
           id="purchase-supplierId"
@@ -126,11 +135,11 @@ export function IngredientPurchaseForm({
             </NativeSelectOption>
           ))}
         </NativeSelect>{' '}
-      </div>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormField>
+      <FormFieldLabel>
         Purchase date <Input name="purchasedOn" type="date" required />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Quantity (kg)
         <Input
           name="quantityKg"
@@ -139,8 +148,8 @@ export function IngredientPurchaseForm({
           required
           maxLength={40}
         />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Total purchase cost (₹)
         <Input
           name="purchaseCost"
@@ -149,7 +158,7 @@ export function IngredientPurchaseForm({
           required
           maxLength={40}
         />
-      </label>
+      </FormFieldLabel>
     </OperationForm>
   );
 }

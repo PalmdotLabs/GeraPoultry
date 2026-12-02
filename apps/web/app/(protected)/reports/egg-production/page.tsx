@@ -1,6 +1,17 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
+import { AdminTable } from '@/components/admin/admin-table';
 import { Button } from '@/components/ui/button';
 import { AdminPanel } from '@/components/admin/admin-panel';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -25,9 +36,9 @@ export default async function DailyEggProductionPage({
       title="Daily egg production"
       description="Review production by shed, grade and egg quality."
       actions={
-        <Button asChild variant="outline"><Link  href="/egg-collections">
-          Egg collection
-        </Link></Button>
+        <Button asChild variant="outline">
+          <Link href="/egg-collections">Egg collection</Link>
+        </Button>
       }
     />
   );
@@ -52,20 +63,25 @@ export default async function DailyEggProductionPage({
   return (
     <>
       {header}
-      <AdminPanel >
+      <AdminPanel>
         <ReportDateForm date={date.success ? date.data : undefined} />
-        {!date.success && <p role="alert">Choose a valid report date.</p>}
+        {!date.success && (
+          <FormFeedback tone="error">Choose a valid report date.</FormFeedback>
+        )}
         {result?.error && (
-          <p role="alert">
-            Could not load daily production. Reload to try again.
-          </p>
+          <FarmListRetry
+            title="Could not load daily production"
+            message="Try loading these records again."
+          />
         )}
         {result?.data &&
           (result.data.length === 0 ? (
-            <p>No egg collection was recorded on this date.</p>
+            <EmptyRecords>
+              No egg collection was recorded on this date.
+            </EmptyRecords>
           ) : (
             <div className="min-w-0 overflow-hidden rounded-lg border">
-              <Table className="bg-card [&_thead]:bg-muted/50 min-w-full [&_td]:max-w-72">
+              <AdminTable>
                 <TableCaption className="sr-only">
                   Egg production by shed and grade
                 </TableCaption>
@@ -79,7 +95,7 @@ export default async function DailyEggProductionPage({
                       'Dirty or stained',
                       'Total',
                     ].map((label) => (
-                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col" key={label}>
+                      <TableHead scope="col" key={label}>
                         {label}
                       </TableHead>
                     ))}
@@ -88,16 +104,16 @@ export default async function DailyEggProductionPage({
                 <TableBody>
                   {result.data.map((row) => (
                     <TableRow key={`${row.shed_id}-${row.grade_id}`}>
-                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.shed_name}</TableCell>
-                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.grade_name}</TableCell>
-                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.good_egg_count}</TableCell>
-                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.cracked_egg_count}</TableCell>
-                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.dirty_egg_count}</TableCell>
-                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.total_egg_count}</TableCell>
+                      <TableCell>{row.shed_name}</TableCell>
+                      <TableCell>{row.grade_name}</TableCell>
+                      <TableCell>{row.good_egg_count}</TableCell>
+                      <TableCell>{row.cracked_egg_count}</TableCell>
+                      <TableCell>{row.dirty_egg_count}</TableCell>
+                      <TableCell>{row.total_egg_count}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
+              </AdminTable>
             </div>
           ))}
       </AdminPanel>

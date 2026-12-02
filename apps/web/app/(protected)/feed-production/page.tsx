@@ -1,3 +1,5 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -66,7 +68,10 @@ export default async function FeedProductionPage() {
     return (
       <>
         {header}
-        <p role="alert">Could not load feed production. Reload to try again.</p>
+        <FarmListRetry
+          title="Could not load feed production"
+          message="Try loading these records again."
+        />
       </>
     );
 
@@ -80,8 +85,10 @@ export default async function FeedProductionPage() {
       {header}
       <div className="grid min-w-0 gap-4">
         {canCreate && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Post a batch</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Post a batch
+            </h2>
             <FeedProductionForm
               versions={formulaVersions}
               date={currentFarmDate()}
@@ -89,10 +96,12 @@ export default async function FeedProductionPage() {
           </AdminPanel>
         )}
         {stock?.data && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Finished feed stock</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Finished feed stock
+            </h2>
             {stock.data.length ? (
-              <ul>
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {stock.data.map((row) => (
                   <li key={row.id}>
                     {row.name} · {row.quantity_kg} kg
@@ -100,13 +109,15 @@ export default async function FeedProductionPage() {
                 ))}
               </ul>
             ) : (
-              <p>No finished feed has been posted.</p>
+              <EmptyRecords>No finished feed has been posted.</EmptyRecords>
             )}
           </AdminPanel>
         )}
         {batches?.data && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Recent batches</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Recent batches
+            </h2>
             {batches.data.length ? (
               batches.data.map((row) => {
                 const ingredients = feedBatchIngredientSchema.safeParse(
@@ -124,7 +135,7 @@ export default async function FeedProductionPage() {
                     {ingredients.success && (
                       <details>
                         <summary>Ingredient cost breakdown</summary>
-                        <ul>
+                        <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                           {ingredients.data.map((line) => (
                             <li key={line.ingredientId}>
                               {line.ingredientName} · {line.quantityKg} kg at ₹
@@ -138,7 +149,7 @@ export default async function FeedProductionPage() {
                 );
               })
             ) : (
-              <p>No feed batches have been posted.</p>
+              <EmptyRecords>No feed batches have been posted.</EmptyRecords>
             )}
           </AdminPanel>
         )}

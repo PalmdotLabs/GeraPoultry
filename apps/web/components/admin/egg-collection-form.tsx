@@ -1,12 +1,22 @@
 'use client';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import {
+  FormField,
+  FormFields,
+  FormSection,
+} from '@/components/admin/form-layout';
+import type { AdminRead } from '@/lib/server/admin-read';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { Button } from '@/components/ui/button';
 import { FormFeedback } from '@/components/admin/form-feedback';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
 
-import { useCallback, useRef, useState, type FormEvent } from 'react';
+import { Suspense, use, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ApiClientError } from '@poultry/api-client';
 import {
@@ -43,45 +53,19 @@ function countInput({ trays, looseEggs }: DraftQuantity) {
   return { trays: Number(trays), looseEggs: Number(looseEggs) };
 }
 
-function loadSetup(signal: AbortSignal) {
-  return Promise.all([
-    adminApi.listFarmSetup('sheds', { signal }),
-    adminApi.listFarmSetup('egg-grades', { signal }),
-  ]);
-}
-
-async function loadFlocks(signal: AbortSignal) {
-  const flocks: FlockList['flocks'] = [];
-  for (let page = 1; ; page++) {
-    const result = await adminApi.listFlocks({ page, perPage: 100, signal });
-    flocks.push(...result.flocks);
-    if (flocks.length >= result.total || result.flocks.length === 0)
-      return flocks;
-  }
-}
-
 export function EggCollectionForm({
-  canReadFlocks,
+  setupResult,
+  flockResult,
   canManageSetup,
 }: {
-  canReadFlocks: boolean;
+  setupResult: AdminRead<[FarmSetupRecord[], FarmSetupRecord[]]>;
+  flockResult: Promise<AdminRead<FlockList['flocks']>>;
   canManageSetup: boolean;
 }) {
-  const setup = useAdminData(loadSetup, path);
-  const loadChoices = useCallback(
-    (signal: AbortSignal) =>
-      canReadFlocks ? loadFlocks(signal) : Promise.resolve([]),
-    [canReadFlocks],
-  );
-  const flocks = useAdminData(loadChoices, path);
+  const setup = useAdminData(setupResult, path);
 
   if (setup.terminalStatus === 'forbidden')
     return <AdminForbiddenState permission="farm.setup.read" />;
-  if (
-    setup.terminalStatus === 'redirecting' ||
-    flocks.terminalStatus === 'redirecting'
-  )
-    return <AdminLoadingState title="Returning to sign in" redirecting />;
   if (setup.loading)
     return <AdminLoadingState title="Loading sheds and egg grades" />;
   if (setup.error || !setup.data) {
@@ -96,15 +80,17 @@ export function EggCollectionForm({
   const [sheds, grades] = setup.data;
   if (!sheds.length || !grades.length) {
     return (
-      <AdminPanel >
-        <h2 className="text-lg font-semibold tracking-tight">Farm setup needed</h2>
-        <p>
+      <AdminPanel>
+        <h2 className="text-lg font-semibold tracking-tight">
+          Farm setup needed
+        </h2>
+        <EmptyRecords>
           Add at least one shed and one egg grade before recording a collection.
-        </p>
+        </EmptyRecords>
         {canManageSetup ? (
-          <Button asChild><Link  href="/farm-setup">
-            Go to farm setup
-          </Link></Button>
+          <Button asChild>
+            <Link href="/farm-setup">Go to farm setup</Link>
+          </Button>
         ) : (
           <p>Ask an administrator to complete farm setup.</p>
         )}
@@ -113,34 +99,74 @@ export function EggCollectionForm({
   }
 
   return (
-    <div className="grid min-w-0 gap-4">
-      {flocks.error && flocks.terminalStatus === null && (
-        <AdminErrorState
-          title="Could not load flocks"
-          message="You can still record the collection against a shed."
-          onRetry={flocks.reload}
-        />
-      )}
-      <EggCollectionFields
-        sheds={sheds}
-        grades={grades}
-        flocks={flocks.data ?? []}
-        flockLoading={flocks.loading && canReadFlocks}
+    <EggCollectionFields
+      sheds={sheds}
+      grades={grades}
+      flockResult={flockResult}
+    />
+  );
+}
+
+function FlockChoice({
+  result,
+  shedId,
+  flockId,
+  onChange,
+}: {
+  result: Promise<AdminRead<FlockList['flocks']>>;
+  shedId: string;
+  flockId: string;
+  onChange: (id: string) => void;
+}) {
+  const flocks = useAdminData(use(result), path);
+  if (flocks.loading)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading flocks…
+      </p>
+    );
+  if (flocks.error && !flocks.terminalStatus) {
+    return (
+      <AdminErrorState
+        title="Could not load flocks"
+        message="You can still record the collection against a shed."
+        onRetry={flocks.reload}
       />
-    </div>
+    );
+  }
+  const choices =
+    flocks.data?.filter((flock) =>
+      flock.placements.some((placement) => placement.shedId === shedId),
+    ) ?? [];
+  if (!choices.length) return null;
+
+  return (
+    <FormField>
+      <Label htmlFor="egg-flock">Flock (optional)</Label>
+      <NativeSelect
+        id="egg-flock"
+        value={flockId}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <NativeSelectOption value="">Record against shed</NativeSelectOption>
+        {choices.map(({ id, batchCode }) => (
+          <NativeSelectOption key={id} value={id}>
+            {batchCode}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </FormField>
   );
 }
 
 function EggCollectionFields({
   sheds,
   grades,
-  flocks,
-  flockLoading,
+  flockResult,
 }: {
   sheds: FarmSetupRecord[];
   grades: FarmSetupRecord[];
-  flocks: FlockList['flocks'];
-  flockLoading: boolean;
+  flockResult: Promise<AdminRead<FlockList['flocks']>>;
 }) {
   const [shedId, setShedId] = useState('');
   const [flockId, setFlockId] = useState('');
@@ -150,9 +176,6 @@ function EggCollectionFields({
   const [error, setError] = useState<string | null>(null);
   const attempt = useRef<{ payload: string; id: string } | null>(null);
   const { handleError, terminalStatus } = useAdminApiErrors(path);
-  const choices = flocks.filter((flock) =>
-    flock.placements.some((placement) => placement.shedId === shedId),
-  );
   const total = qualityKeys.reduce(
     (sum, quality) => sum + countCollectedEggs(countInput(quantities[quality])),
     0,
@@ -233,9 +256,9 @@ function EggCollectionFields({
   if (terminalStatus === 'redirecting')
     return <AdminLoadingState title="Returning to sign in" redirecting />;
   return (
-    <AdminPanel >
+    <AdminPanel>
       {saved && (
-        <FormFeedback tone="success"  role="status">
+        <FormFeedback tone="success" role="status">
           Egg collection recorded.{' '}
           <Link href="/egg-collections">View collections</Link>
         </FormFeedback>
@@ -250,18 +273,18 @@ function EggCollectionFields({
         }}
       >
         {error && (
-          <FormFeedback tone="error"  role="alert">
+          <FormFeedback tone="error" role="alert">
             {error}
           </FormFeedback>
         )}
-        <fieldset className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold" disabled={pending}>
+        <FormSection disabled={pending}>
           <legend>Collection details</legend>
-          <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">
-            <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+          <FormFields>
+            <FormField>
               <Label htmlFor="egg-date">Collection date</Label>
               <Input id="egg-date" name="collectionDate" type="date" required />
-            </div>
-            <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+            </FormField>
+            <FormField>
               <Label htmlFor="egg-shift">Shift</Label>
               <Input
                 id="egg-shift"
@@ -270,8 +293,8 @@ function EggCollectionFields({
                 maxLength={80}
                 autoComplete="off"
               />
-            </div>
-            <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+            </FormField>
+            <FormField>
               <Label htmlFor="egg-shed">Shed</Label>
               <NativeSelect
                 id="egg-shed"
@@ -291,10 +314,15 @@ function EggCollectionFields({
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
-            </div>
-            <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+            </FormField>
+            <FormField>
               <Label htmlFor="egg-grade">Egg grade</Label>
-              <NativeSelect id="egg-grade" name="gradeId" required defaultValue="">
+              <NativeSelect
+                id="egg-grade"
+                name="gradeId"
+                required
+                defaultValue=""
+              >
                 <NativeSelectOption value="" disabled>
                   Choose a grade
                 </NativeSelectOption>
@@ -304,48 +332,44 @@ function EggCollectionFields({
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
-            </div>
-            {(choices.length > 0 || flockLoading) && (
-              <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
-                <Label htmlFor="egg-flock">Flock (optional)</Label>
-                <NativeSelect
-                  id="egg-flock"
-                  value={flockId}
-                  disabled={flockLoading}
-                  onChange={(event) => setFlockId(event.target.value)}
-                >
-                  <NativeSelectOption value="">
-                    {flockLoading ? 'Loading flocks…' : 'Record against shed'}
-                  </NativeSelectOption>
-                  {choices.map(({ id, batchCode }) => (
-                    <NativeSelectOption key={id} value={id}>
-                      {batchCode}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-            )}
-          </div>
-        </fieldset>
-        <fieldset
-          className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold"
-          disabled={pending}
-          aria-describedby="egg-tray-size"
-        >
+            </FormField>
+            <Suspense
+              fallback={
+                <p role="status" className="text-sm text-muted-foreground">
+                  Loading flocks…
+                </p>
+              }
+            >
+              <FlockChoice
+                result={flockResult}
+                shedId={shedId}
+                flockId={flockId}
+                onChange={setFlockId}
+              />
+            </Suspense>
+          </FormFields>
+        </FormSection>
+        <FormSection disabled={pending} aria-describedby="egg-tray-size">
           <legend>Egg counts</legend>
-          <p id="egg-tray-size" className="text-sm font-normal text-muted-foreground">
+          <p
+            id="egg-tray-size"
+            className="text-sm font-normal text-muted-foreground"
+          >
             One tray holds {eggsPerTray} eggs. Blank counts are recorded as
             zero.
           </p>
           {qualityKeys.map((quality) => (
-            <fieldset className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold rounded-lg border bg-muted/30 p-3 sm:p-4 p-3" key={quality}>
+            <FormSection
+              className="rounded-lg border bg-muted/30 p-3 sm:p-4 [&>legend]:px-1"
+              key={quality}
+            >
               <legend>{qualities[quality]}</legend>
-              <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">
+              <FormFields>
                 {(['trays', 'looseEggs'] as const).map((key) => {
                   const id = `egg-${quality}-${key}`;
                   const label = key === 'trays' ? 'Trays' : 'Loose eggs';
                   return (
-                    <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full" key={key}>
+                    <FormField key={key}>
                       <Label htmlFor={id}>
                         {label}
                         <span className="sr-only">
@@ -367,22 +391,18 @@ function EggCollectionFields({
                           }));
                         }}
                       />
-                    </div>
+                    </FormField>
                   );
                 })}
-              </div>
-            </fieldset>
+              </FormFields>
+            </FormSection>
           ))}
           <p className="text-lg font-semibold tabular-nums" role="status">
             {total.toLocaleString('en-IN')} total eggs
           </p>
-        </fieldset>
+        </FormSection>
         <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-          <Button
-            
-            type="submit"
-            disabled={pending}
-          >
+          <Button type="submit" disabled={pending}>
             {pending ? 'Saving…' : 'Record collection'}
           </Button>
         </div>

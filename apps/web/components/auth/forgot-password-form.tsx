@@ -39,7 +39,11 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form className="grid min-w-0 gap-4" method="post" onSubmit={requestRecovery}>
+    <form
+      className="grid min-w-0 gap-4"
+      method="post"
+      onSubmit={requestRecovery}
+    >
       <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
         <Label htmlFor="email">Email address</Label>
         <Input
@@ -54,20 +58,16 @@ export function ForgotPasswordForm() {
         />
       </div>
       {message ? (
-        <FormFeedback tone="success"  role="status">
+        <FormFeedback tone="success" role="status">
           {message}
         </FormFeedback>
       ) : null}
       {error ? (
-        <FormFeedback tone="error"  role="alert">
+        <FormFeedback tone="error" role="alert">
           {error}
         </FormFeedback>
       ) : null}
-      <Button
-        className="w-full"
-        type="submit"
-        disabled={pending}
-      >
+      <Button className="w-full" type="submit" disabled={pending}>
         {pending ? 'Requesting reset link…' : 'Send reset link'}
       </Button>
     </form>

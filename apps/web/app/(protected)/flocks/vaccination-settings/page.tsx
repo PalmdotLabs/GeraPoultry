@@ -1,3 +1,4 @@
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { Button } from '@/components/ui/button';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
@@ -22,9 +23,9 @@ export default async function VaccinationSettingsPage() {
       title="Vaccination settings"
       description="Manage scheduled doses and in-app reminders."
       actions={
-        <Button asChild variant="outline"><Link  href="/flocks">
-          Back to flocks
-        </Link></Button>
+        <Button asChild variant="outline">
+          <Link href="/flocks">Back to flocks</Link>
+        </Button>
       }
     />
   );
@@ -61,9 +62,10 @@ export default async function VaccinationSettingsPage() {
     return (
       <>
         {header}
-        <p role="alert">
-          Could not load vaccination settings. Reload to try again.
-        </p>
+        <FarmListRetry
+          title="Could not load vaccination settings"
+          message="Try loading these records again."
+        />
       </>
     );
   }
@@ -75,8 +77,10 @@ export default async function VaccinationSettingsPage() {
       <div className="grid min-w-0 gap-4">
         <VaccineSettingsForms vaccines={vaccines.data} />
         {schedules.data.length > 0 && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Scheduled doses and reminders</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Scheduled doses and reminders
+            </h2>
             {schedules.data.map((dose) => (
               <div key={dose.id}>
                 <h3 className="text-sm font-semibold">

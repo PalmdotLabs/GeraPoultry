@@ -34,6 +34,7 @@ export async function getAdminAccess(
     typeof permission === 'string' ? [permission] : permission;
   if (
     result.status === 'forbidden' ||
+    !result.session.permissions.includes('admin.access') ||
     !allowedPermissions.some((code) =>
       result.session.permissions.includes(code),
     )

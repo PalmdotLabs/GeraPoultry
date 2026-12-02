@@ -1,7 +1,12 @@
 'use client';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
 
 import { expenseRequestSchema, type ExpenseRequest } from '@poultry/validation';
 import { adminApi } from './admin-api';
@@ -21,9 +26,9 @@ export function ExpenseCategoryForm() {
         name: String(fields.get('name')),
       })}
     >
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      <FormFieldLabel>
         Category name <Input name="name" required maxLength={120} />
-      </label>
+      </FormFieldLabel>
     </OperationForm>
   );
 }
@@ -34,7 +39,11 @@ export function ExpenseForm({
   categories: { id: string; name: string }[];
 }) {
   if (!categories.length)
-    return <p>Set up an expense category before recording an expense.</p>;
+    return (
+      <EmptyRecords>
+        Set up an expense category before recording an expense.
+      </EmptyRecords>
+    );
   return (
     <OperationForm<ExpenseRequest>
       label="Record expense"
@@ -50,7 +59,7 @@ export function ExpenseForm({
         remarks: String(fields.get('remarks')),
       })}
     >
-      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+      <FormField>
         <Label htmlFor="expense-category">Category</Label>
         <NativeSelect
           id="expense-category"
@@ -65,8 +74,8 @@ export function ExpenseForm({
             </NativeSelectOption>
           ))}
         </NativeSelect>
-      </div>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormField>
+      <FormFieldLabel>
         Amount (₹)
         <Input
           name="amount"
@@ -75,16 +84,16 @@ export function ExpenseForm({
           maxLength={40}
           required
         />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Expense date <Input name="date" type="date" required />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Payment method <Input name="paymentMethod" required maxLength={120} />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Remarks (optional) <Input name="remarks" maxLength={500} />
-      </label>
+      </FormFieldLabel>
     </OperationForm>
   );
 }

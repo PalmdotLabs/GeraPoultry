@@ -1,4 +1,6 @@
 'use client';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormFieldLabel } from '@/components/admin/form-layout';
 import { Input } from '@/components/ui/input';
 
 import {
@@ -28,7 +30,7 @@ function CountField({
   allowZero?: boolean;
 }) {
   return (
-    <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+    <FormFieldLabel>
       {label}
       <Input
         type="number"
@@ -38,7 +40,7 @@ function CountField({
         step={1}
         required
       />
-    </label>
+    </FormFieldLabel>
   );
 }
 
@@ -50,10 +52,10 @@ export function CustomerForm() {
       submit={submit}
       makeRequest={(f) => ({ action: 'customer', name: String(f.get('name')) })}
     >
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      <FormFieldLabel>
         Customer name
         <Input name="name" maxLength={120} required />
-      </label>
+      </FormFieldLabel>
     </OperationForm>
   );
 }
@@ -68,7 +70,11 @@ export function EggSaleForm({
   today: string;
 }) {
   if (!customers.length || !grades.length)
-    return <p>Add a customer and an egg grade before recording a sale.</p>;
+    return (
+      <EmptyRecords>
+        Add a customer and an egg grade before recording a sale.
+      </EmptyRecords>
+    );
   return (
     <OperationForm<EggSalesRequest>
       label="Record egg sale"
@@ -102,10 +108,10 @@ export function EggSaleForm({
         ]}
       />
       <CountField name="trayCount" label="Trays dispatched" allowZero />
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      <FormFieldLabel>
         Payment terms
         <Input name="terms" required maxLength={120} />
-      </label>
+      </FormFieldLabel>
       <DateField name="dueOn" label="Due date" />
     </OperationForm>
   );
@@ -119,7 +125,11 @@ export function SalePaymentForm({
   today: string;
 }) {
   if (!sales.length)
-    return <p>There are no sales with an outstanding amount.</p>;
+    return (
+      <EmptyRecords>
+        There are no sales with an outstanding amount.
+      </EmptyRecords>
+    );
   return (
     <OperationForm<EggSalesRequest>
       label="Record payment"
@@ -150,7 +160,9 @@ export function PlasticTrayForm({
   today: string;
 }) {
   if (!customers.length)
-    return <p>Add a customer before posting tray activity.</p>;
+    return (
+      <EmptyRecords>Add a customer before posting tray activity.</EmptyRecords>
+    );
   const kinds = [
     { id: 'good', name: 'Good return' },
     { id: 'damaged', name: 'Damaged return' },
@@ -193,10 +205,10 @@ export function PaperTrayPurchaseForm({
 }) {
   if (!suppliers.length)
     return (
-      <p>
+      <EmptyRecords>
         Add a supplier in Ingredient purchases before posting a paper tray
         purchase.
-      </p>
+      </EmptyRecords>
     );
   return (
     <OperationForm<EggSalesRequest>

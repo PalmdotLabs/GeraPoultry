@@ -1,3 +1,6 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -51,7 +54,10 @@ export default async function FeedFormulasPage() {
     return (
       <>
         {header}
-        <p role="alert">Could not load feed formulas. Reload to try again.</p>
+        <FarmListRetry
+          title="Could not load feed formulas"
+          message="Try loading these records again."
+        />
       </>
     );
   return (
@@ -59,15 +65,19 @@ export default async function FeedFormulasPage() {
       {header}
       <div className="grid min-w-0 gap-4">
         {canManage && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Record a formula version</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Record a formula version
+            </h2>
             <FeedFormulaForm ingredients={ingredients?.data ?? []} />
           </AdminPanel>
         )}
-        <AdminPanel >
-          <h2 className="text-lg font-semibold tracking-tight">Saved formula versions</h2>
+        <AdminPanel>
+          <h2 className="text-lg font-semibold tracking-tight">
+            Saved formula versions
+          </h2>
           {history.data.length === 0 ? (
-            <p>No feed formulas have been saved.</p>
+            <EmptyRecords>No feed formulas have been saved.</EmptyRecords>
           ) : (
             history.data.map((entry) => {
               const recipe = feedFormulaCompositionSchema.safeParse(
@@ -80,7 +90,7 @@ export default async function FeedFormulasPage() {
                   </h3>
                   <p>Basis {entry.basis_kg} kg</p>
                   {recipe.success ? (
-                    <ul>
+                    <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                       {recipe.data.map((ingredient) => (
                         <li key={ingredient.ingredientId}>
                           {ingredient.ingredientName} · {ingredient.quantityKg}{' '}
@@ -89,7 +99,9 @@ export default async function FeedFormulasPage() {
                       ))}
                     </ul>
                   ) : (
-                    <p role="alert">Recipe details could not be read.</p>
+                    <FormFeedback tone="error">
+                      Recipe details could not be read.
+                    </FormFeedback>
                   )}
                 </article>
               );

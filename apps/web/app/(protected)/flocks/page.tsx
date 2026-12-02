@@ -28,7 +28,7 @@ export default async function FlocksPage({
 
   if (access.status === 'forbidden') {
     return (
-      <div className="flock-workspace">
+      <div className="@container mx-auto w-full min-w-0 max-w-[1230px] [&_[data-slot=native-select-wrapper]]:w-full">
         <FlockPageHeading />
         <Alert>
           <AlertTitle>Flock access required</AlertTitle>
@@ -49,7 +49,7 @@ export default async function FlocksPage({
   const page = farmListPage(params.page);
 
   return (
-    <div className="flock-workspace grid gap-4">
+    <div className="@container mx-auto grid w-full min-w-0 max-w-[1230px] gap-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <FlockPageHeading />
         {canRegister && <RegisterFlockLink />}

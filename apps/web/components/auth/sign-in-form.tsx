@@ -55,7 +55,12 @@ export function SignInForm({ next }: { next: string }) {
       <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Label htmlFor="password">Password</Label>
-          <Link href="/forgot-password">Forgot password?</Link>
+          <Link
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            href="/forgot-password"
+          >
+            Forgot password?
+          </Link>
         </div>
         <Input
           id="password"
@@ -68,15 +73,11 @@ export function SignInForm({ next }: { next: string }) {
         />
       </div>
       {error ? (
-        <FormFeedback tone="error"  role="alert">
+        <FormFeedback tone="error" role="alert">
           {error}
         </FormFeedback>
       ) : null}
-      <Button
-        className="w-full"
-        type="submit"
-        disabled={pending}
-      >
+      <Button className="w-full" type="submit" disabled={pending}>
         {pending ? 'Signing in…' : 'Sign in'}
       </Button>
     </form>

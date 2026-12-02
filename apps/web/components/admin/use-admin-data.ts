@@ -1,15 +1,9 @@
 'use client';
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from 'react';
+import { useCallback, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ApiClientError } from '@poultry/api-client';
+import type { AdminRead } from '@/lib/server/admin-read';
 
 type TerminalStatus = 'redirecting' | 'forbidden' | null;
 type ErrorSource = 'load' | 'mutation';
@@ -46,7 +40,7 @@ export function useAdminApiErrors(returnTo: string) {
 
 interface AdminData<T> {
   data: T | null;
-  setData: Dispatch<SetStateAction<T | null>>;
+  setData: (update: (current: T | null) => T | null) => void;
   loading: boolean;
   error: string | null;
   terminalStatus: TerminalStatus;
@@ -59,62 +53,35 @@ interface AdminData<T> {
 }
 
 export function useAdminData<T>(
-  load: (signal: AbortSignal) => Promise<T>,
+  result: AdminRead<T>,
   returnTo: string,
 ): AdminData<T> {
-  const [data, setData] = useState<T | null>(null);
-  const [revision, setRevision] = useState(0);
-  const { handleError, terminalStatus } = useAdminApiErrors(returnTo);
-
-  const reload = useCallback(() => {
-    setRevision((current) => current + 1);
-  }, []);
-  const request = useMemo(
-    () => ({ handleError, load, revision }),
-    [handleError, load, revision],
-  );
-  const [settlement, setSettlement] = useState<{
-    request: object;
-    error: string | null;
+  const router = useRouter();
+  const [loading, startTransition] = useTransition();
+  const [override, setOverride] = useState<{
+    result: AdminRead<T>;
+    data: T | null;
   } | null>(null);
-  const loading = settlement?.request !== request;
-  const error = settlement?.request === request ? settlement.error : null;
+  const { handleError, terminalStatus } = useAdminApiErrors(returnTo);
+  const data = override?.result === result ? override.data : result.data;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
+  function setData(update: (current: T | null) => T | null) {
+    setOverride((current) => ({
+      result,
+      data: update(current?.result === result ? current.data : result.data),
+    }));
+  }
 
-    void request
-      .load(controller.signal)
-      .then((result) => {
-        if (!active) return;
-        setData(result);
-        setSettlement({ request, error: null });
-      })
-      .catch((caught: unknown) => {
-        if (!active || controller.signal.aborted) return;
-        setData(null);
-        setSettlement({
-          request,
-          error: request.handleError(
-            caught,
-            'The administration data could not be loaded. Try again.',
-          ),
-        });
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [request]);
+  function reload() {
+    startTransition(() => router.refresh());
+  }
 
   return {
     data,
     setData,
     loading,
-    error,
-    terminalStatus,
+    error: result.error,
+    terminalStatus: terminalStatus ?? (result.forbidden ? 'forbidden' : null),
     reload,
     handleError,
   };

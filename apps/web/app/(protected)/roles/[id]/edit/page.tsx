@@ -1,3 +1,5 @@
+import { readAdminData } from '@/lib/server/admin-read';
+import { listAdministrativeRoles } from '@/lib/server/admin-roles';
 import type { Metadata } from 'next';
 import { requireRoleReadAccess } from '../../role-access';
 import { RoleEditorScreen } from '../../role-editor-screen';
@@ -26,7 +28,17 @@ export default async function EditRolePage({
     );
   }
 
+  const result = await readAdminData(
+    () => listAdministrativeRoles(access.supabase),
+    'Try loading the role and permission catalog again.',
+  );
   return (
-    <RoleEditorScreen mode="edit" roleId={id} canManage={access.canManage} />
+    <RoleEditorScreen
+      key={id}
+      result={result}
+      mode="edit"
+      roleId={id}
+      canManage={access.canManage}
+    />
   );
 }

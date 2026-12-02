@@ -1,6 +1,11 @@
 'use client';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { Label } from '@/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
 import { Input } from '@/components/ui/input';
 
 import {
@@ -18,7 +23,11 @@ export function FeedProductionForm({
   date: string;
 }) {
   if (!versions.length)
-    return <p>Save a feed formula before recording production.</p>;
+    return (
+      <EmptyRecords>
+        Save a feed formula before recording production.
+      </EmptyRecords>
+    );
   return (
     <OperationForm<FeedProductionRequest>
       label="Record feed batch"
@@ -31,7 +40,7 @@ export function FeedProductionForm({
         submissionId,
       })}
     >
-      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+      <FormField>
         <Label htmlFor="feed-batch-recipe">Formula version</Label>
         <NativeSelect
           id="feed-batch-recipe"
@@ -39,19 +48,21 @@ export function FeedProductionForm({
           defaultValue=""
           required
         >
-          <NativeSelectOption value="">Choose a formula version</NativeSelectOption>
+          <NativeSelectOption value="">
+            Choose a formula version
+          </NativeSelectOption>
           {versions.map(({ id, name, version }) => (
             <NativeSelectOption key={id} value={id}>
               {name} · Version {version}
             </NativeSelectOption>
           ))}
         </NativeSelect>
-      </div>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormField>
+      <FormFieldLabel>
         Production date
         <Input type="date" name="producedOn" defaultValue={date} required />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Batch weight (kg)
         <Input
           name="producedKg"
@@ -60,7 +71,7 @@ export function FeedProductionForm({
           maxLength={40}
           required
         />
-      </label>
+      </FormFieldLabel>
     </OperationForm>
   );
 }

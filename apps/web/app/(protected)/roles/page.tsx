@@ -1,3 +1,5 @@
+import { readAdminData } from '@/lib/server/admin-read';
+import { listAdministrativeRoles } from '@/lib/server/admin-roles';
 import type { Metadata } from 'next';
 import { requireRoleReadAccess } from './role-access';
 import { RolesScreen } from './roles-screen';
@@ -20,5 +22,9 @@ export default async function RolesPage() {
     );
   }
 
-  return <RolesScreen canManage={access.canManage} />;
+  const result = await readAdminData(
+    () => listAdministrativeRoles(access.supabase),
+    'Try loading the role and permission catalog again.',
+  );
+  return <RolesScreen result={result} canManage={access.canManage} />;
 }

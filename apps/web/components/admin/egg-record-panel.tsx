@@ -1,3 +1,5 @@
+import { AdminLoadingState } from './admin-states';
+import { FarmListRetry } from './farm-list-controls';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { Suspense, type ReactNode } from 'react';
 
@@ -11,13 +13,32 @@ export function EggRecordPanel({
   children: ReactNode;
 }) {
   return (
-    <AdminPanel >
-      <h2 className="text-lg font-semibold tracking-tight" id={headingId}>{title}</h2>
-      <Suspense fallback={<p role="status">Loading…</p>}>{children}</Suspense>
+    <AdminPanel
+      id={headingId}
+      aria-labelledby={headingId ? headingId + '-label' : undefined}
+    >
+      <h2
+        className="text-lg font-semibold tracking-tight"
+        id={headingId ? headingId + '-label' : undefined}
+      >
+        {title}
+      </h2>
+      <Suspense
+        fallback={
+          <AdminLoadingState title={`Loading ${title.toLowerCase()}`} />
+        }
+      >
+        {children}
+      </Suspense>
     </AdminPanel>
   );
 }
 
 export function EggRecordsUnavailable() {
-  return <p role="alert">Could not load these records. Reload to try again.</p>;
+  return (
+    <FarmListRetry
+      title="Could not load these records"
+      message="Try loading this section again."
+    />
+  );
 }

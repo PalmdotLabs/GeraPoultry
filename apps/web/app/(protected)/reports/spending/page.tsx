@@ -1,9 +1,28 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
+import { AdminTable } from '@/components/admin/admin-table';
+import {
+  FormField,
+  FormFieldLabel,
+  FormFields,
+} from '@/components/admin/form-layout';
 import { Button } from '@/components/ui/button';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
+import {
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -38,9 +57,9 @@ export default async function SpendingReportPage({
       title="Purchases and expenses"
       description="Review recorded spending by date and category."
       actions={
-        <Button asChild variant="outline"><Link  href="/reports">
-          All reports
-        </Link></Button>
+        <Button asChild variant="outline">
+          <Link href="/reports">All reports</Link>
+        </Button>
       }
     />
   );
@@ -97,11 +116,13 @@ export default async function SpendingReportPage({
     <>
       {header}
       <div className="grid min-w-0 gap-4">
-        <AdminPanel >
-          <h2 className="text-lg font-semibold tracking-tight">Report filters</h2>
+        <AdminPanel>
+          <h2 className="text-lg font-semibold tracking-tight">
+            Report filters
+          </h2>
           <form className="grid min-w-0 gap-4" method="get" action={path}>
-            <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">
-              <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+            <FormFields>
+              <FormFieldLabel>
                 From date{' '}
                 <Input
                   type="date"
@@ -112,8 +133,8 @@ export default async function SpendingReportPage({
                     (typeof input.from === 'string' ? input.from : undefined)
                   }
                 />
-              </label>
-              <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+              </FormFieldLabel>
+              <FormFieldLabel>
                 To date{' '}
                 <Input
                   type="date"
@@ -124,46 +145,51 @@ export default async function SpendingReportPage({
                     (typeof input.to === 'string' ? input.to : undefined)
                   }
                 />
-              </label>
-              <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+              </FormFieldLabel>
+              <FormField>
                 <Label htmlFor="spending-category">Category</Label>
                 <NativeSelect
                   id="spending-category"
                   name="category"
                   defaultValue={typeof selected === 'string' ? selected : ''}
                 >
-                  <NativeSelectOption value="">All categories</NativeSelectOption>
+                  <NativeSelectOption value="">
+                    All categories
+                  </NativeSelectOption>
                   {choices.map((choice) => (
                     <NativeSelectOption key={choice.id} value={choice.id}>
                       {choice.name}
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
-              </div>
-              <Button  type="submit">
-                Apply filters
-              </Button>
-            </div>
+              </FormField>
+              <Button type="submit">Apply filters</Button>
+            </FormFields>
           </form>
-          {input.error && <p role="alert">{input.error}</p>}
+          {input.error && (
+            <FormFeedback tone="error">{input.error}</FormFeedback>
+          )}
           {(expenseCategories?.error ||
             response?.error ||
             (data && !data.success)) && (
-            <p role="alert">
-              Could not load spending records. Reload and try again.
-            </p>
+            <FarmListRetry
+              title="Could not load spending records"
+              message="Try loading these records again."
+            />
           )}
         </AdminPanel>
         {filters && data?.success && (
           <>
-            <AdminPanel >
-              <h2 className="text-lg font-semibold tracking-tight">Spending by category</h2>
+            <AdminPanel>
+              <h2 className="text-lg font-semibold tracking-tight">
+                Spending by category
+              </h2>
               <p>
                 <strong>₹{data.data.total_amount} total</strong> ·{' '}
                 {data.data.entry_count} records
               </p>
               {data.data.categories.length ? (
-                <ul>
+                <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                   {data.data.categories.map((category) => (
                     <li key={category.category_key}>
                       {spendingCategoryName(
@@ -175,38 +201,44 @@ export default async function SpendingReportPage({
                   ))}
                 </ul>
               ) : (
-                <p>No spending records match these filters.</p>
+                <EmptyRecords>
+                  No spending records match these filters.
+                </EmptyRecords>
               )}
             </AdminPanel>
             {data.data.entry_count !== '0' && (
-              <AdminPanel >
-                <h2 className="text-lg font-semibold tracking-tight">Source records</h2>
+              <AdminPanel>
+                <h2 className="text-lg font-semibold tracking-tight">
+                  Source records
+                </h2>
                 {data.data.entries.length ? (
                   <div className="min-w-0 overflow-hidden rounded-lg border">
-                    <Table className="bg-card [&_thead]:bg-muted/50 min-w-full [&_td]:max-w-72">
+                    <AdminTable>
                       <TableCaption className="sr-only">
                         Spending source records
                       </TableCaption>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Date</TableHead>
-                          <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Category</TableHead>
-                          <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Record</TableHead>
-                          <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Supplier</TableHead>
-                          <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Amount</TableHead>
+                          <TableHead scope="col">Date</TableHead>
+                          <TableHead scope="col">Category</TableHead>
+                          <TableHead scope="col">Record</TableHead>
+                          <TableHead scope="col">Supplier</TableHead>
+                          <TableHead scope="col">Amount</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {data.data.entries.map((entry) => (
-                          <TableRow key={`${entry.record_type}-${entry.record_id}`}>
-                            <TableCell className="px-3 whitespace-normal wrap-anywhere">{entry.entry_date}</TableCell>
-                            <TableCell className="px-3 whitespace-normal wrap-anywhere">
+                          <TableRow
+                            key={`${entry.record_type}-${entry.record_id}`}
+                          >
+                            <TableCell>{entry.entry_date}</TableCell>
+                            <TableCell>
                               {spendingCategoryName(
                                 entry.category_key,
                                 entry.category_name,
                               )}
                             </TableCell>
-                            <TableCell className="px-3 whitespace-normal wrap-anywhere">
+                            <TableCell>
                               <Link
                                 className="font-medium text-primary underline underline-offset-4 hover:text-foreground"
                                 href={`${path}/${entry.record_type}/${entry.record_id}?${spendingQuery(filters)}`}
@@ -214,15 +246,15 @@ export default async function SpendingReportPage({
                                 {entry.description}
                               </Link>
                             </TableCell>
-                            <TableCell className="px-3 whitespace-normal wrap-anywhere">{entry.supplier ?? '—'}</TableCell>
-                            <TableCell className="px-3 whitespace-normal wrap-anywhere">₹{entry.amount}</TableCell>
+                            <TableCell>{entry.supplier ?? '—'}</TableCell>
+                            <TableCell>₹{entry.amount}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
-                    </Table>
+                    </AdminTable>
                   </div>
                 ) : (
-                  <p>No records on this page.</p>
+                  <EmptyRecords>No records on this page.</EmptyRecords>
                 )}
                 {(filters.page > 1 || canAdvance) && (
                   <nav
@@ -230,23 +262,25 @@ export default async function SpendingReportPage({
                     aria-label="Spending report pages"
                   >
                     {filters.page > 1 && (
-                      <Button asChild variant="outline"><Link
-                        
-                        href={`${path}?${spendingQuery({ ...filters, page: data.data.entries.length ? filters.page - 1 : 1 })}`}
-                      >
-                        {data.data.entries.length
-                          ? 'Previous page'
-                          : 'First page'}
-                      </Link></Button>
+                      <Button asChild variant="outline">
+                        <Link
+                          href={`${path}?${spendingQuery({ ...filters, page: data.data.entries.length ? filters.page - 1 : 1 })}`}
+                        >
+                          {data.data.entries.length
+                            ? 'Previous page'
+                            : 'First page'}
+                        </Link>
+                      </Button>
                     )}
                     <span>Page {filters.page}</span>
                     {canAdvance && (
-                      <Button asChild variant="outline"><Link
-                        
-                        href={`${path}?${spendingQuery({ ...filters, page: filters.page + 1 })}`}
-                      >
-                        Next page
-                      </Link></Button>
+                      <Button asChild variant="outline">
+                        <Link
+                          href={`${path}?${spendingQuery({ ...filters, page: filters.page + 1 })}`}
+                        >
+                          Next page
+                        </Link>
+                      </Button>
                     )}
                   </nav>
                 )}

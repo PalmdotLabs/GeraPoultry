@@ -1,3 +1,6 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
+import { SectionLinks } from '@/components/admin/section-links';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
@@ -115,9 +118,10 @@ export default async function FeedDistributionPage() {
     return (
       <>
         {header}
-        <p role="alert">
-          Could not load feed distribution records. Reload to try again.
-        </p>
+        <FarmListRetry
+          title="Could not load feed distribution records"
+          message="Try loading these records again."
+        />
       </>
     );
 
@@ -139,11 +143,34 @@ export default async function FeedDistributionPage() {
     <>
       {header}
       <div className="grid min-w-0 gap-4">
+        <SectionLinks
+          sections={[
+            !!stock?.data && { id: 'mill-stock', title: 'Mill stock' },
+            canMove && { id: 'feed-transfer', title: 'Transfer or return' },
+            !!summary?.data &&
+              !!movements?.data && {
+                id: 'feed-movements',
+                title: 'Movement history',
+              },
+            canSell && { id: 'new-feed-sale', title: 'Record sale' },
+            !!sales?.data && { id: 'feed-sales', title: 'Sales history' },
+            (canPay || readFinance) && {
+              id: 'feed-payments',
+              title: 'Payments',
+            },
+            isAdmin && { id: 'customer-setup', title: 'Customer setup' },
+          ]}
+        />
         {stock?.data && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Available at the mill</h2>
+          <AdminPanel id="mill-stock" aria-labelledby="mill-stock-label">
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="mill-stock-label"
+            >
+              Available at the mill
+            </h2>
             {stock.data.length ? (
-              <ul>
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {stock.data.map((row) => (
                   <li key={row.id}>
                     {row.name} · {row.quantity_kg} kg
@@ -151,13 +178,18 @@ export default async function FeedDistributionPage() {
                 ))}
               </ul>
             ) : (
-              <p>No finished feed has been produced.</p>
+              <EmptyRecords>No finished feed has been produced.</EmptyRecords>
             )}
           </AdminPanel>
         )}
         {canMove && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Transfer or return feed</h2>
+          <AdminPanel id="feed-transfer" aria-labelledby="feed-transfer-label">
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="feed-transfer-label"
+            >
+              Transfer or return feed
+            </h2>
             <FeedShedMovementForm
               formulas={formulas?.data ?? []}
               sheds={sheds?.data ?? []}
@@ -166,14 +198,22 @@ export default async function FeedDistributionPage() {
           </AdminPanel>
         )}
         {summary?.data && movements?.data && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Shed feed movements</h2>
+          <AdminPanel
+            id="feed-movements"
+            aria-labelledby="feed-movements-label"
+          >
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="feed-movements-label"
+            >
+              Shed feed movements
+            </h2>
             <p>
               Transferred feed is treated as consumed unless unused feed is
               returned.
             </p>
             {summary.data.length ? (
-              <ul>
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {summary.data.map((row) => (
                   <li key={`${row.shed_id}-${row.formula_id}`}>
                     {row.shed_name} · {row.formula_name} · {row.transferred_kg}{' '}
@@ -183,12 +223,12 @@ export default async function FeedDistributionPage() {
                 ))}
               </ul>
             ) : (
-              <p>No shed feed movements recorded.</p>
+              <EmptyRecords>No shed feed movements recorded.</EmptyRecords>
             )}
             {!!movements.data.length && (
               <>
                 <h3 className="text-sm font-semibold">Recent movements</h3>
-                <ul>
+                <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                   {movements.data.map((row) => (
                     <li key={row.id}>
                       {row.moved_on} · {row.shed_name} · {row.formula_name} ·{' '}
@@ -204,8 +244,13 @@ export default async function FeedDistributionPage() {
           </AdminPanel>
         )}
         {canSell && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Record an external feed sale</h2>
+          <AdminPanel id="new-feed-sale" aria-labelledby="new-feed-sale-label">
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="new-feed-sale-label"
+            >
+              Record an external feed sale
+            </h2>
             <FeedSaleForm
               formulas={saleFormulas}
               customers={customers?.data ?? []}
@@ -214,10 +259,15 @@ export default async function FeedDistributionPage() {
           </AdminPanel>
         )}
         {sales?.data && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Recent feed sales</h2>
+          <AdminPanel id="feed-sales" aria-labelledby="feed-sales-label">
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="feed-sales-label"
+            >
+              Recent feed sales
+            </h2>
             {sales.data.length ? (
-              <ul>
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {sales.data.map((row) => (
                   <li key={row.id}>
                     #{reference(row.id)} · {row.customer_name} · {row.sold_on} ·{' '}
@@ -228,18 +278,23 @@ export default async function FeedDistributionPage() {
                 ))}
               </ul>
             ) : (
-              <p>No external feed sales recorded.</p>
+              <EmptyRecords>No external feed sales recorded.</EmptyRecords>
             )}
           </AdminPanel>
         )}
         {(canPay || readFinance) && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Feed sale payments</h2>
+          <AdminPanel id="feed-payments" aria-labelledby="feed-payments-label">
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="feed-payments-label"
+            >
+              Feed sale payments
+            </h2>
             {canPay && <SalePaymentForm sales={paymentOptions} today={today} />}
             {readFinance && (
               <>
                 {openSales?.data?.length ? (
-                  <ul>
+                  <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                     {openSales.data.map((row) => (
                       <li key={row.id}>
                         {row.customer_name} · #{reference(row.id)} · ₹
@@ -250,21 +305,28 @@ export default async function FeedDistributionPage() {
                     ))}
                   </ul>
                 ) : (
-                  <p>No open feed sales.</p>
+                  <EmptyRecords>No open feed sales.</EmptyRecords>
                 )}
-                <Button asChild variant="outline"><Link
-                  
-                  href="/egg-sales#customer-receivables"
-                >
-                  All customer receivables
-                </Link></Button>
+                <Button asChild variant="outline">
+                  <Link href="/egg-sales#customer-receivables">
+                    All customer receivables
+                  </Link>
+                </Button>
               </>
             )}
           </AdminPanel>
         )}
         {isAdmin && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Customer setup</h2>
+          <AdminPanel
+            id="customer-setup"
+            aria-labelledby="customer-setup-label"
+          >
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="customer-setup-label"
+            >
+              Customer setup
+            </h2>
             <CustomerForm />
           </AdminPanel>
         )}

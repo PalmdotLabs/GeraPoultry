@@ -1,7 +1,15 @@
+import { AdminTable } from '@/components/admin/admin-table';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import Link from 'next/link';
 import type { AuthenticatedSession } from '@/lib/server/session-context';
 import { AdministrativeHttpError } from '@/lib/server/admin-api';
@@ -43,9 +51,14 @@ export async function EggCollectionListScreen({
   const { collections, total, perPage } = data;
 
   return (
-    <AdminPanel  aria-labelledby="collection-list-heading">
+    <AdminPanel aria-labelledby="collection-list-heading">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
-        <h2 className="text-lg font-semibold tracking-tight" id="collection-list-heading">Recorded collections</h2>
+        <h2
+          className="text-lg font-semibold tracking-tight"
+          id="collection-list-heading"
+        >
+          Recorded collections
+        </h2>
       </div>
       {namesUnavailable && (
         <FarmListRetry
@@ -54,62 +67,70 @@ export async function EggCollectionListScreen({
         />
       )}
       {collections.length === 0 ? (
-        <EmptyRecords >
+        <EmptyRecords>
           <p>
             {total > 0
               ? 'No collections on this page.'
               : 'No egg collections recorded yet.'}
           </p>
           {total > 0 && (
-            <Button asChild variant="outline"><Link  href="/egg-collections">
-              Go to first page
-            </Link></Button>
+            <Button asChild variant="outline">
+              <Link href="/egg-collections">Go to first page</Link>
+            </Button>
           )}
         </EmptyRecords>
       ) : (
         <>
           <div className="min-w-0 overflow-hidden rounded-lg border">
-            <Table className="bg-card [&_thead]:bg-muted/50 tabular-nums min-w-full [&_td]:max-w-72">
+            <AdminTable className="tabular-nums">
               <TableCaption className="sr-only">
                 Recorded egg counts by shed and quality
               </TableCaption>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Date</TableHead>
-                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Shed</TableHead>
-                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Shift</TableHead>
-                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Grade</TableHead>
-                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Good</TableHead>
-                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Cracked</TableHead>
-                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Dirty</TableHead>
-                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Total eggs</TableHead>
+                  <TableHead scope="col">Date</TableHead>
+                  <TableHead scope="col">Shed</TableHead>
+                  <TableHead scope="col">Shift</TableHead>
+                  <TableHead scope="col">Grade</TableHead>
+                  <TableHead scope="col">Good</TableHead>
+                  <TableHead scope="col">Cracked</TableHead>
+                  <TableHead scope="col">Dirty</TableHead>
+                  <TableHead scope="col">Total eggs</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {collections.map((row) => (
                   <TableRow key={row.id}>
-                    <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="row">
+                    <TableHead scope="row">
                       <time dateTime={row.collectionDate}>
                         {row.collectionDate}
                       </time>
                     </TableHead>
-                    <TableCell className="px-3 whitespace-normal wrap-anywhere">
+                    <TableCell>
                       {shedNames.get(row.shedId) ?? <code>{row.shedId}</code>}
                     </TableCell>
-                    <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.shift}</TableCell>
-                    <TableCell className="px-3 whitespace-normal wrap-anywhere">
+                    <TableCell>{row.shift}</TableCell>
+                    <TableCell>
                       {gradeNames.get(row.gradeId) ?? (
                         <code>{row.gradeId}</code>
                       )}
                     </TableCell>
-                    <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.goodEggCount.toLocaleString('en-IN')}</TableCell>
-                    <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.crackedEggCount.toLocaleString('en-IN')}</TableCell>
-                    <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.dirtyEggCount.toLocaleString('en-IN')}</TableCell>
-                    <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.totalEggCount.toLocaleString('en-IN')}</TableCell>
+                    <TableCell>
+                      {row.goodEggCount.toLocaleString('en-IN')}
+                    </TableCell>
+                    <TableCell>
+                      {row.crackedEggCount.toLocaleString('en-IN')}
+                    </TableCell>
+                    <TableCell>
+                      {row.dirtyEggCount.toLocaleString('en-IN')}
+                    </TableCell>
+                    <TableCell>
+                      {row.totalEggCount.toLocaleString('en-IN')}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+            </AdminTable>
           </div>
           <FarmListPagination
             path="/egg-collections"

@@ -1,14 +1,36 @@
 'use client';
+import { AdminTable } from '@/components/admin/admin-table';
+import {
+  FormField,
+  FormFields,
+  FormSection,
+} from '@/components/admin/form-layout';
+import type { AdminRead } from '@/lib/server/admin-read';
+import type {
+  FarmSetupRecord,
+  FlockMovementList,
+  FlockLiveCounts,
+} from '@poultry/validation';
 import { FormFeedback } from '@/components/admin/form-feedback';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { Label } from '@/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
-import { useCallback, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ApiClientError } from '@poultry/api-client';
 import { recordFlockMovementRequestSchema } from '@poultry/validation';
 import { adminApi } from './admin-api';
@@ -21,35 +43,24 @@ import { useAdminData } from './use-admin-data';
 
 export function FlockMovementsScreen({
   flockId,
+  historyResult,
+  countsResult,
+  shedsResult,
   canReadSetup,
   canMove,
 }: {
   flockId: string;
+  historyResult: AdminRead<FlockMovementList>;
+  countsResult: AdminRead<FlockLiveCounts | null>;
+  shedsResult: AdminRead<FarmSetupRecord[]>;
+
   canReadSetup: boolean;
   canMove: boolean;
 }) {
   const path = `/flocks/${flockId}/movements`;
-  const loadHistory = useCallback(
-    (signal: AbortSignal) => adminApi.listFlockMovements(flockId, { signal }),
-    [flockId],
-  );
-  const loadCounts = useCallback(
-    (signal: AbortSignal) =>
-      canMove && canReadSetup
-        ? adminApi.getFlockLiveCounts(flockId, { signal })
-        : Promise.resolve(null),
-    [flockId, canMove, canReadSetup],
-  );
-  const loadSheds = useCallback(
-    (signal: AbortSignal) =>
-      canReadSetup
-        ? adminApi.listFarmSetup('sheds', { signal })
-        : Promise.resolve([]),
-    [canReadSetup],
-  );
-  const history = useAdminData(loadHistory, path);
-  const counts = useAdminData(loadCounts, path);
-  const sheds = useAdminData(loadSheds, path);
+  const history = useAdminData(historyResult, path);
+  const counts = useAdminData(countsResult, path);
+  const sheds = useAdminData(shedsResult, path);
   const [sourceId, setSourceId] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +112,6 @@ export function FlockMovementsScreen({
       setSourceId('');
       setSaved(true);
       counts.reload();
-      history.reload();
     } catch (caught) {
       if (
         caught instanceof ApiClientError &&
@@ -139,20 +149,22 @@ export function FlockMovementsScreen({
   return (
     <div className="grid min-w-0 gap-4">
       {canMove && !canReadSetup && (
-        <FormFeedback tone="error"  role="alert">
+        <FormFeedback tone="error" role="alert">
           Recording a move requires shed setup read access.
         </FormFeedback>
       )}
       {canMove && canReadSetup && (
-        <AdminPanel
-          
-          aria-labelledby="move-birds-heading"
-        >
+        <AdminPanel aria-labelledby="move-birds-heading">
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
-            <h2 className="text-lg font-semibold tracking-tight" id="move-birds-heading">Move birds</h2>
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="move-birds-heading"
+            >
+              Move birds
+            </h2>
           </div>
           {saved && (
-            <FormFeedback tone="success"  role="status">
+            <FormFeedback tone="success" role="status">
               Bird movement recorded.
             </FormFeedback>
           )}
@@ -176,7 +188,7 @@ export function FlockMovementsScreen({
           {counts.data &&
           sheds.data &&
           (sources.length === 0 || sheds.data.length < 2) ? (
-            <EmptyRecords >
+            <EmptyRecords>
               {sources.length === 0
                 ? 'No live birds are available to move.'
                 : 'Set up another shed to record a movement.'}
@@ -194,17 +206,14 @@ export function FlockMovementsScreen({
                 }}
               >
                 {error && (
-                  <FormFeedback tone="error"  role="alert">
+                  <FormFeedback tone="error" role="alert">
                     {error}
                   </FormFeedback>
                 )}
-                <fieldset
-                  className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold"
-                  disabled={pending || !ready}
-                >
+                <FormSection disabled={pending || !ready}>
                   <legend className="sr-only">Movement details</legend>
-                  <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">
-                    <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                  <FormFields>
+                    <FormField>
                       <Label htmlFor="move-source">Source shed</Label>
                       <NativeSelect
                         id="move-source"
@@ -222,8 +231,8 @@ export function FlockMovementsScreen({
                           </NativeSelectOption>
                         ))}
                       </NativeSelect>
-                    </div>
-                    <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                    </FormField>
+                    <FormField>
                       <Label htmlFor="move-destination">Destination shed</Label>
                       <NativeSelect
                         id="move-destination"
@@ -244,8 +253,8 @@ export function FlockMovementsScreen({
                           </NativeSelectOption>
                         ))}
                       </NativeSelect>
-                    </div>
-                    <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                    </FormField>
+                    <FormField>
                       <Label htmlFor="move-date">Movement date</Label>
                       <Input
                         id="move-date"
@@ -253,8 +262,8 @@ export function FlockMovementsScreen({
                         type="date"
                         required
                       />
-                    </div>
-                    <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                    </FormField>
+                    <FormField>
                       <Label htmlFor="move-count">Birds to move</Label>
                       <Input
                         id="move-count"
@@ -265,15 +274,11 @@ export function FlockMovementsScreen({
                         step={1}
                         required
                       />
-                    </div>
-                  </div>
-                </fieldset>
+                    </FormField>
+                  </FormFields>
+                </FormSection>
                 <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-                  <Button
-                    
-                    type="submit"
-                    disabled={pending || !ready}
-                  >
+                  <Button type="submit" disabled={pending || !ready}>
                     {pending ? 'Moving…' : 'Record movement'}
                   </Button>
                 </div>
@@ -283,12 +288,16 @@ export function FlockMovementsScreen({
         </AdminPanel>
       )}
       <AdminPanel
-        
         aria-labelledby="movement-history-heading"
         aria-busy={history.loading}
       >
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
-          <h2 className="text-lg font-semibold tracking-tight" id="movement-history-heading">Recent movements</h2>
+          <h2
+            className="text-lg font-semibold tracking-tight"
+            id="movement-history-heading"
+          >
+            Recent movements
+          </h2>
         </div>
         {history.loading && !history.data && (
           <AdminLoadingState title="Loading movements" />
@@ -303,34 +312,38 @@ export function FlockMovementsScreen({
         {history.data &&
           (history.data.movements.length ? (
             <div className="min-w-0 overflow-hidden rounded-lg border">
-              <Table className="bg-card [&_thead]:bg-muted/50 tabular-nums min-w-full [&_td]:max-w-72">
-                <TableCaption className="sr-only">Latest 50 shed transfers</TableCaption>
+              <AdminTable className="tabular-nums">
+                <TableCaption className="sr-only">
+                  Latest 50 shed transfers
+                </TableCaption>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Date</TableHead>
-                    <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Source</TableHead>
-                    <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Destination</TableHead>
-                    <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Birds</TableHead>
+                    <TableHead scope="col">Date</TableHead>
+                    <TableHead scope="col">Source</TableHead>
+                    <TableHead scope="col">Destination</TableHead>
+                    <TableHead scope="col">Birds</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {history.data.movements.map((row) => (
                     <TableRow key={row.id}>
-                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="row">
+                      <TableHead scope="row">
                         <time dateTime={row.movementDate}>
                           {row.movementDate}
                         </time>
                       </TableHead>
-                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{shedLabel(row.sourceShedId)}</TableCell>
-                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{shedLabel(row.destinationShedId)}</TableCell>
-                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.birdCount.toLocaleString('en-IN')}</TableCell>
+                      <TableCell>{shedLabel(row.sourceShedId)}</TableCell>
+                      <TableCell>{shedLabel(row.destinationShedId)}</TableCell>
+                      <TableCell>
+                        {row.birdCount.toLocaleString('en-IN')}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
+              </AdminTable>
             </div>
           ) : (
-            <EmptyRecords >No movements recorded yet.</EmptyRecords>
+            <EmptyRecords>No movements recorded yet.</EmptyRecords>
           ))}
       </AdminPanel>
     </div>

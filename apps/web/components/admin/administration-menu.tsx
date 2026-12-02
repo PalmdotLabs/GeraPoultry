@@ -27,12 +27,13 @@ export function AdministrationMenu({ children }: { children: ReactNode }) {
         id="administration-menu"
         className={`${open ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col gap-4 lg:flex`}
         onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest('a')) setOpenPath(null);
+          if (event.target instanceof Element && event.target.closest('a'))
+            setOpenPath(null);
         }}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && open) {
-            event.currentTarget.previousElementSibling instanceof HTMLElement &&
-              event.currentTarget.previousElementSibling.focus();
+            const trigger = event.currentTarget.previousElementSibling;
+            if (trigger instanceof HTMLElement) trigger.focus();
             setOpenPath(null);
           }
         }}

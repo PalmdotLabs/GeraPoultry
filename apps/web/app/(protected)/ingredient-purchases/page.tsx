@@ -1,3 +1,5 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -69,9 +71,10 @@ export default async function IngredientPurchasesPage() {
     return (
       <>
         {header}
-        <p role="alert">
-          Could not load ingredient purchases. Reload to try again.
-        </p>
+        <FarmListRetry
+          title="Could not load ingredient purchases"
+          message="Try loading these records again."
+        />
       </>
     );
   }
@@ -80,8 +83,10 @@ export default async function IngredientPurchasesPage() {
       {header}
       <div className="grid min-w-0 gap-4">
         {canCreate && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Receive an ingredient</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Receive an ingredient
+            </h2>
             <IngredientPurchaseForm
               ingredients={ingredients?.data ?? []}
               suppliers={suppliers?.data ?? []}
@@ -89,12 +94,14 @@ export default async function IngredientPurchasesPage() {
           </AdminPanel>
         )}
         {canRead && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Ingredient stock</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Ingredient stock
+            </h2>
             {!stock?.data?.length ? (
-              <p>No ingredients have been configured.</p>
+              <EmptyRecords>No ingredients have been configured.</EmptyRecords>
             ) : (
-              <ul>
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {stock.data.map(
                   ({ id, name, quantity_kg, low_stock_kg, low_stock }) => (
                     <li key={id}>
@@ -110,12 +117,14 @@ export default async function IngredientPurchasesPage() {
           </AdminPanel>
         )}
         {canRead && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Recent purchases</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Recent purchases
+            </h2>
             {!history?.data?.length ? (
-              <p>No ingredient purchases recorded.</p>
+              <EmptyRecords>No ingredient purchases recorded.</EmptyRecords>
             ) : (
-              <ul>
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {history.data.map(
                   ({
                     id,

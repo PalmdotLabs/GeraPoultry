@@ -1,4 +1,6 @@
 'use client';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormFieldLabel } from '@/components/admin/form-layout';
 import { Input } from '@/components/ui/input';
 
 import {
@@ -52,10 +54,10 @@ export function MedicineSetupForm() {
         name: String(fields.get('name')),
       })}
     >
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      <FormFieldLabel>
         Medicine name
         <Input name="name" maxLength={120} required />
-      </label>
+      </FormFieldLabel>
     </OperationForm>
   );
 }
@@ -83,9 +85,9 @@ export function MedicinePurchaseForm({
   ];
   if (!items.length || !suppliers.length)
     return (
-      <p>
+      <EmptyRecords>
         Set up a medicine or vaccine and a supplier before recording a purchase.
-      </p>
+      </EmptyRecords>
     );
 
   return (
@@ -108,7 +110,7 @@ export function MedicinePurchaseForm({
     >
       <Choose name="item" label="Medicine or vaccine" choices={items} />
       <PurchaseDetailsFields suppliers={suppliers} today={today} />
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      <FormFieldLabel>
         Quantity (optional)
         <Input
           name="quantity"
@@ -116,7 +118,7 @@ export function MedicinePurchaseForm({
           pattern="[0-9]+(\.[0-9]+)?"
           maxLength={40}
         />
-      </label>
+      </FormFieldLabel>
     </OperationForm>
   );
 }
@@ -131,8 +133,15 @@ export function LinkChickPurchaseForm({
   today: string;
 }) {
   if (!suppliers.length)
-    return <p>Add a supplier before recording a chick purchase.</p>;
-  if (!flocks.length) return <p>No unlinked flock arrivals are available.</p>;
+    return (
+      <EmptyRecords>
+        Add a supplier before recording a chick purchase.
+      </EmptyRecords>
+    );
+  if (!flocks.length)
+    return (
+      <EmptyRecords>No unlinked flock arrivals are available.</EmptyRecords>
+    );
   return (
     <OperationForm<OtherPurchasesRequest>
       label="Link chick purchase"

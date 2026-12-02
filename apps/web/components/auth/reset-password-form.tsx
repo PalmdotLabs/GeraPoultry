@@ -70,30 +70,23 @@ export function ResetPasswordForm({ initialError }: { initialError: boolean }) {
   }
 
   if (sessionState === 'loading') {
-    return (
-      <FormFeedback  role="status">
-        Checking your reset link…
-      </FormFeedback>
-    );
+    return <FormFeedback role="status">Checking your reset link…</FormFeedback>;
   }
 
   if (sessionState === 'missing') {
     return (
       <div className="grid min-w-0 gap-4">
         {error ? (
-          <FormFeedback tone="error"  role="alert">
+          <FormFeedback tone="error" role="alert">
             {error}
           </FormFeedback>
         ) : null}
         <p className="text-sm text-muted-foreground">
           Sign in again or request a new password reset link.
         </p>
-        <Button asChild className="w-full"><Link
-          
-          href="/forgot-password"
-        >
-          Request a new link
-        </Link></Button>
+        <Button asChild className="w-full">
+          <Link href="/forgot-password">Request a new link</Link>
+        </Button>
       </div>
     );
   }
@@ -114,7 +107,10 @@ export function ResetPasswordForm({ initialError }: { initialError: boolean }) {
           required
           autoFocus
         />
-        <p className="text-sm font-normal text-muted-foreground" id="password-hint">
+        <p
+          className="text-sm font-normal text-muted-foreground"
+          id="password-hint"
+        >
           Use at least 12 characters.
         </p>
       </div>
@@ -132,15 +128,11 @@ export function ResetPasswordForm({ initialError }: { initialError: boolean }) {
         />
       </div>
       {error ? (
-        <FormFeedback tone="error"  role="alert">
+        <FormFeedback tone="error" role="alert">
           {error}
         </FormFeedback>
       ) : null}
-      <Button
-        className="w-full"
-        type="submit"
-        disabled={pending}
-      >
+      <Button className="w-full" type="submit" disabled={pending}>
         {pending ? 'Updating password…' : 'Update password'}
       </Button>
     </form>

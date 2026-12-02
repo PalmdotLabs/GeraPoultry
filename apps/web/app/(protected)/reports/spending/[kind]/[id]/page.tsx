@@ -1,3 +1,4 @@
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { Button } from '@/components/ui/button';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
@@ -59,9 +60,9 @@ export default async function SpendingRecordPage({
     .eq('record_id', id)
     .maybeSingle();
   const actions = (
-    <Button asChild variant="outline"><Link  href={back}>
-      Back to spending report
-    </Link></Button>
+    <Button asChild variant="outline">
+      <Link href={back}>Back to spending report</Link>
+    </Button>
   );
   if (error)
     return (
@@ -71,7 +72,10 @@ export default async function SpendingRecordPage({
           description="Review the original purchase or expense entry."
           actions={actions}
         />
-        <p role="alert">Could not load the record. Reload and try again.</p>
+        <FarmListRetry
+          title="Could not load the record"
+          message="Try loading these records again."
+        />
       </>
     );
   if (!data) notFound();
@@ -84,9 +88,11 @@ export default async function SpendingRecordPage({
         description="Spending source record"
         actions={actions}
       />
-      <AdminPanel >
-        <h2 className="text-lg font-semibold tracking-tight">Recorded details</h2>
-        <dl>
+      <AdminPanel>
+        <h2 className="text-lg font-semibold tracking-tight">
+          Recorded details
+        </h2>
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 [&>div]:rounded-md [&>div]:bg-muted/45 [&>div]:p-3 [&_dt]:text-sm [&_dt]:text-muted-foreground [&_dd]:wrap-anywhere [&_dd]:font-medium">
           <div>
             <dt>Category</dt>
             <dd>
@@ -130,7 +136,10 @@ export default async function SpendingRecordPage({
             <dd>{record.record_id}</dd>
           </div>
         </dl>
-        <Link className="font-medium text-primary underline underline-offset-4 hover:text-foreground" href={spendingSources[record.record_type]}>
+        <Link
+          className="font-medium text-primary underline underline-offset-4 hover:text-foreground"
+          href={spendingSources[record.record_type]}
+        >
           Open workflow
         </Link>
       </AdminPanel>

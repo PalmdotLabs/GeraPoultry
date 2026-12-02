@@ -1,4 +1,5 @@
 'use client';
+import { FormField } from '@/components/admin/form-layout';
 import { Button } from '@/components/ui/button';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { FormFeedback } from '@/components/admin/form-feedback';
@@ -69,9 +70,9 @@ export function InviteUserForm({ canReadUsers }: { canReadUsers: boolean }) {
         description="Send a Supabase email invitation without creating or sharing a plaintext password."
         actions={
           canReadUsers ? (
-            <Button asChild variant="outline"><Link  href="/users">
-              Back to users
-            </Link></Button>
+            <Button asChild variant="outline">
+              <Link href="/users">Back to users</Link>
+            </Button>
           ) : undefined
         }
       />
@@ -88,13 +89,15 @@ export function InviteUserForm({ canReadUsers }: { canReadUsers: boolean }) {
       ) : null}
 
       {terminalStatus === null ? (
-        <AdminPanel
-          
-          aria-labelledby="invite-form-heading"
-        >
+        <AdminPanel aria-labelledby="invite-form-heading">
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
             <div>
-              <h2 className="text-lg font-semibold tracking-tight" id="invite-form-heading">Invitation details</h2>
+              <h2
+                className="text-lg font-semibold tracking-tight"
+                id="invite-form-heading"
+              >
+                Invitation details
+              </h2>
               <p>
                 The recipient will use the emailed Auth link to establish their
                 credentials. No role is assigned by default.
@@ -103,7 +106,7 @@ export function InviteUserForm({ canReadUsers }: { canReadUsers: boolean }) {
           </div>
 
           {invitedUser ? (
-            <FormFeedback tone="success"  role="status">
+            <FormFeedback tone="success" role="status">
               <p>
                 <strong>
                   Invitation created for {invitedUser.displayName}.
@@ -127,7 +130,7 @@ export function InviteUserForm({ canReadUsers }: { canReadUsers: boolean }) {
           ) : null}
 
           {error ? (
-            <FormFeedback tone="error"  role="alert">
+            <FormFeedback tone="error" role="alert">
               <p>{error}</p>
               {error.includes('audit') ? (
                 <p>
@@ -138,13 +141,13 @@ export function InviteUserForm({ canReadUsers }: { canReadUsers: boolean }) {
             </FormFeedback>
           ) : null}
           {validationError ? (
-            <FormFeedback tone="error"  role="alert">
+            <FormFeedback tone="error" role="alert">
               {validationError}
             </FormFeedback>
           ) : null}
 
           <form className="grid min-w-0 gap-4" method="post" onSubmit={invite}>
-            <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+            <FormField>
               <Label htmlFor="invite-email">Email address</Label>
               <Input
                 id="invite-email"
@@ -167,9 +170,9 @@ export function InviteUserForm({ canReadUsers }: { canReadUsers: boolean }) {
                 The invitation will be sent to this normalized, lower-case
                 address.
               </p>
-            </div>
+            </FormField>
 
-            <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+            <FormField>
               <Label htmlFor="invite-display-name">Display name</Label>
               <Input
                 id="invite-display-name"
@@ -190,18 +193,17 @@ export function InviteUserForm({ canReadUsers }: { canReadUsers: boolean }) {
               <p className="text-sm font-normal text-muted-foreground">
                 Use 1–120 characters after trimming surrounding spaces.
               </p>
-            </div>
+            </FormField>
 
             <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-              <Button
-                
-                type="submit"
-                disabled={pending}
-              >
+              <Button type="submit" disabled={pending}>
                 {pending ? 'Sending invitation…' : 'Send invitation'}
               </Button>
               {canReadUsers ? (
-                <Link className="font-medium text-primary underline underline-offset-4 hover:text-foreground" href="/users">
+                <Link
+                  className="font-medium text-primary underline underline-offset-4 hover:text-foreground"
+                  href="/users"
+                >
                   Cancel
                 </Link>
               ) : null}

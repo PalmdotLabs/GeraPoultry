@@ -1,4 +1,6 @@
 'use client';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormFieldLabel } from '@/components/admin/form-layout';
 import { Input } from '@/components/ui/input';
 
 import {
@@ -27,7 +29,11 @@ export function FeedShedMovementForm({
   today: string;
 }) {
   if (!formulas.length || !sheds.length)
-    return <p>Set up a feed formula and a shed before moving feed.</p>;
+    return (
+      <EmptyRecords>
+        Set up a feed formula and a shed before moving feed.
+      </EmptyRecords>
+    );
   return (
     <OperationForm<FeedDistributionRequest>
       label="Record feed movement"
@@ -69,7 +75,11 @@ export function FeedSaleForm({
   today: string;
 }) {
   if (!formulas.length || !customers.length)
-    return <p>Set up a feed formula and customer before recording a sale.</p>;
+    return (
+      <EmptyRecords>
+        Set up a feed formula and customer before recording a sale.
+      </EmptyRecords>
+    );
   return (
     <OperationForm<FeedDistributionRequest>
       label="Record feed sale"
@@ -92,10 +102,10 @@ export function FeedSaleForm({
       <DateField name="soldOn" label="Sale date" today={today} />
       <DecimalField name="quantity" label="Sale weight (kg)" />
       <DecimalField name="price" label="Price per kg (₹)" />
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      <FormFieldLabel>
         Payment terms
         <Input name="terms" required maxLength={120} />
-      </label>
+      </FormFieldLabel>
       <DateField name="dueOn" label="Due date" />
     </OperationForm>
   );

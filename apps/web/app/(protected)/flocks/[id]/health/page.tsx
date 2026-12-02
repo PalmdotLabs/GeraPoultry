@@ -1,3 +1,5 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { Button } from '@/components/ui/button';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
@@ -75,9 +77,9 @@ export default async function FlockHealthPage({
     ],
   );
   const back = (
-    <Button asChild variant="outline"><Link  href={`/flocks/${id}/mortality`}>
-      Back to live counts
-    </Link></Button>
+    <Button asChild variant="outline">
+      <Link href={`/flocks/${id}/mortality`}>Back to live counts</Link>
+    </Button>
   );
   if (
     flock.error ||
@@ -94,9 +96,10 @@ export default async function FlockHealthPage({
           description="Review stages and vaccination records."
           actions={back}
         />
-        <p role="alert">
-          Could not load flock health records. Reload to try again.
-        </p>
+        <FarmListRetry
+          title="Could not load flock health records"
+          message="Try loading these records again."
+        />
       </>
     );
   }
@@ -119,9 +122,11 @@ export default async function FlockHealthPage({
       />
       <div className="grid min-w-0 gap-4">
         {reminders.length > 0 && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Your vaccination reminders</h2>
-            <ul>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Your vaccination reminders
+            </h2>
+            <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
               {reminders.map((dose) => (
                 <li key={dose.id}>
                   {dose.vaccine_name} · {dose.dose_label} ·{' '}
@@ -132,8 +137,10 @@ export default async function FlockHealthPage({
             </ul>
           </AdminPanel>
         )}
-        <AdminPanel >
-          <h2 className="text-lg font-semibold tracking-tight">Current stage</h2>
+        <AdminPanel>
+          <h2 className="text-lg font-semibold tracking-tight">
+            Current stage
+          </h2>
           <p>{stages.data[0]?.stage ?? 'No stage recorded.'}</p>
           {session.permissions.includes('flocks.stage.create') && (
             <StageForm flockId={id} />
@@ -141,7 +148,7 @@ export default async function FlockHealthPage({
           {stages.data.length > 0 && (
             <>
               <h3 className="text-sm font-semibold">Recent stage history</h3>
-              <ul>
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {stages.data.map(({ id, stage, recorded_at }) => (
                   <li key={id}>
                     {stage} ·{' '}
@@ -158,12 +165,14 @@ export default async function FlockHealthPage({
             </>
           )}
         </AdminPanel>
-        <AdminPanel >
-          <h2 className="text-lg font-semibold tracking-tight">Vaccination schedule</h2>
+        <AdminPanel>
+          <h2 className="text-lg font-semibold tracking-tight">
+            Vaccination schedule
+          </h2>
           {schedule.data.length === 0 ? (
-            <p>No vaccine doses have been configured.</p>
+            <EmptyRecords>No vaccine doses have been configured.</EmptyRecords>
           ) : (
-            <ul>
+            <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
               {schedule.data.map((dose) => (
                 <li key={dose.id}>
                   <strong>
@@ -180,10 +189,14 @@ export default async function FlockHealthPage({
           )}
         </AdminPanel>
         {session.permissions.includes('flocks.vaccination.create') && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Record a vaccination</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Record a vaccination
+            </h2>
             {vaccines.data.length === 0 ? (
-              <p>An administrator needs to add a vaccine first.</p>
+              <EmptyRecords>
+                An administrator needs to add a vaccine first.
+              </EmptyRecords>
             ) : (
               <VaccinationForm
                 flockId={id}
@@ -196,12 +209,14 @@ export default async function FlockHealthPage({
             )}
           </AdminPanel>
         )}
-        <AdminPanel >
-          <h2 className="text-lg font-semibold tracking-tight">Recent vaccinations</h2>
+        <AdminPanel>
+          <h2 className="text-lg font-semibold tracking-tight">
+            Recent vaccinations
+          </h2>
           {history.data.length === 0 ? (
-            <p>No vaccinations recorded.</p>
+            <EmptyRecords>No vaccinations recorded.</EmptyRecords>
           ) : (
-            <ul>
+            <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
               {history.data.map((entry) => (
                 <li key={entry.id}>
                   {vaccineNames.get(entry.vaccine_id) ?? entry.vaccine_id} ·{' '}

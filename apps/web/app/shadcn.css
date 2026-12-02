@@ -1,9 +1,7 @@
 @layer theme, base, components, utilities;
-@import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/utilities.css' layer(utilities);
-@source '../components/ui';
-@source '../components/admin';
-@source './(protected)/flocks';
+@import 'tailwindcss' source(none);
+@source '../app';
+@source '../components';
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
@@ -26,72 +24,67 @@
   --color-ring: var(--forest-strong);
 }
 
+:root {
+  color-scheme: light;
+  --forest: #526540;
+  --forest-strong: #3f5131;
+  --forest-on: #fffdf6;
+  --ink: #29352a;
+  --muted: #697364;
+  --paper: #f0efe5;
+  --surface: #fffdf6;
+  --sage: #e7eadc;
+  --sage-strong: #d6ddc6;
+  --line: #dfe2d5;
+  --field-line: #a7af9d;
+  --clay: #9d5e40;
+  --danger: #a23e37;
+  --danger-wash: #f8e9e4;
+  --success: #3f693e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --forest: #91a77b;
+    --forest-strong: #b5c7a2;
+    --forest-on: #1a2519;
+    --ink: #edf0e7;
+    --muted: #b3bbad;
+    --paper: #1c241d;
+    --surface: #252e25;
+    --sage: #344130;
+    --sage-strong: #485641;
+    --line: #3b4639;
+    --field-line: #71806a;
+    --clay: #e2a17e;
+    --danger: #f0a098;
+    --danger-wash: #462c2a;
+    --success: #b1d4a9;
+  }
+}
+
 @layer base {
-  :where(.flock-workspace *) {
-    border: 0 solid var(--line);
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
   }
 
-  :where(
-    .flock-workspace button,
-    .flock-workspace input,
-    .flock-workspace select
-  ) {
-    color: inherit;
-    font: inherit;
-    margin: 0;
-    letter-spacing: inherit;
+  body {
+    @apply min-h-dvh bg-background font-sans text-base text-foreground;
   }
 
-  :where(.flock-workspace button, .flock-workspace input) {
-    background: transparent;
+  h1 {
+    @apply text-3xl leading-tight font-semibold tracking-tight sm:text-4xl;
   }
 
-  :where(.flock-workspace a) {
-    color: inherit;
-    text-decoration: none;
+  a:focus-visible,
+  summary:focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
   }
 
-  :where(.flock-workspace table) {
-    border-collapse: collapse;
+  [data-slot='button']:not(:disabled) {
+    cursor: pointer;
   }
-}
-
-/* Keep the legacy global element rules from overriding these controls. */
-.flock-workspace :where([data-slot='button']) {
-  font-size: 0.875rem;
-}
-
-.flock-workspace a[data-slot='button'] {
-  text-decoration: none;
-}
-
-.flock-workspace a[data-variant='default'] {
-  color: var(--forest-on);
-}
-
-.flock-workspace a[data-variant='outline'],
-.flock-workspace a[data-variant='ghost'] {
-  color: var(--ink);
-}
-
-.flock-workspace :where([data-slot='native-select-wrapper']) {
-  width: 100%;
-}
-
-.flock-workspace {
-  container-type: inline-size;
-  max-width: 1230px;
-  margin-inline: auto;
-}
-
-.flock-page-heading {
-  margin-bottom: 1rem;
-}
-
-.flock-page-heading h1 {
-  margin-block: 0;
-}
-
-.flock-page-heading p {
-  margin-block: 0.5rem 0;
 }

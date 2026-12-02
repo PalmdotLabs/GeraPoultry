@@ -1,3 +1,5 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { SectionLinks } from '@/components/admin/section-links';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
@@ -56,21 +58,35 @@ function EggStockContent({ access }: { access: AuthenticatedSession }) {
 
   return (
     <div className="grid min-w-0 gap-4">
+      <SectionLinks
+        sections={[
+          canReadStock && { id: 'stock-by-grade', title: 'Stock by grade' },
+          canMove && { id: 'move-eggs', title: 'Move eggs' },
+          canReadStock && { id: 'stock-movements', title: 'Movements' },
+          canCreate && { id: 'receive-eggs', title: 'Receive eggs' },
+          canReadPurchases && { id: 'egg-purchases', title: 'Purchases' },
+        ]}
+      />
       {canReadStock && (
-        <EggRecordPanel title="Stock by grade">
+        <EggRecordPanel headingId="stock-by-grade" title="Stock by grade">
           {stockByGrade(supabase, canManage)}
         </EggRecordPanel>
       )}
       {canMove && (
-        <EggRecordPanel title="Move eggs">{moveForm(supabase)}</EggRecordPanel>
+        <EggRecordPanel headingId="move-eggs" title="Move eggs">
+          {moveForm(supabase)}
+        </EggRecordPanel>
       )}
       {canReadStock && (
-        <EggRecordPanel title="Recent stock movements">
+        <EggRecordPanel
+          headingId="stock-movements"
+          title="Recent stock movements"
+        >
           {stockMovements(supabase)}
         </EggRecordPanel>
       )}
       {canCreate && (
-        <EggRecordPanel title="Receive purchased eggs">
+        <EggRecordPanel headingId="receive-eggs" title="Receive purchased eggs">
           {canReadGrades ? (
             purchaseForm(supabase)
           ) : (
@@ -82,7 +98,7 @@ function EggStockContent({ access }: { access: AuthenticatedSession }) {
         </EggRecordPanel>
       )}
       {canReadPurchases && (
-        <EggRecordPanel title="Recent egg purchases">
+        <EggRecordPanel headingId="egg-purchases" title="Recent egg purchases">
           {eggPurchases(supabase, canReadStock || canMove || canReadGrades)}
         </EggRecordPanel>
       )}
@@ -113,7 +129,7 @@ async function stockByGrade(db: FarmDatabase, canManage: boolean) {
         totals.
       </p>
       {stock.data.length === 0 ? (
-        <p>No egg grades have been configured.</p>
+        <EmptyRecords>No egg grades have been configured.</EmptyRecords>
       ) : (
         (
           [
@@ -123,7 +139,7 @@ async function stockByGrade(db: FarmDatabase, canManage: boolean) {
         ).map(([location, label]) => (
           <div key={location}>
             <h3 className="text-sm font-semibold">{label}</h3>
-            <ul>
+            <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
               {stock.data
                 .filter((row) => row.location === location)
                 .map((row) => (
@@ -174,9 +190,9 @@ async function stockMovements(db: FarmDatabase) {
   if (grades.error || movements.error) return <EggRecordsUnavailable />;
   const gradeNames = new Map(grades.data.map(({ id, name }) => [id, name]));
   return movements.data.length === 0 ? (
-    <p>No stock movements recorded.</p>
+    <EmptyRecords>No stock movements recorded.</EmptyRecords>
   ) : (
-    <ul>
+    <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
       {movements.data.map((movement) => (
         <li key={movement.id}>
           {movement.moved_on} ·{' '}
@@ -213,9 +229,9 @@ async function eggPurchases(db: FarmDatabase, canLoadGrades: boolean) {
   if (grades?.error || purchases.error) return <EggRecordsUnavailable />;
   const gradeNames = new Map(grades?.data?.map(({ id, name }) => [id, name]));
   return purchases.data.length === 0 ? (
-    <p>No egg purchases recorded.</p>
+    <EmptyRecords>No egg purchases recorded.</EmptyRecords>
   ) : (
-    <ul>
+    <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
       {purchases.data.map((row) => (
         <li key={row.id}>
           {row.purchased_on} · {row.source_name} ·{' '}

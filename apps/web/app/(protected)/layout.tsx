@@ -17,7 +17,7 @@ import { safeLocalDestination } from '@/lib/navigation';
 function SignOutButton() {
   return (
     <form action="/auth/sign-out" method="post">
-      <Button variant="outline"  type="submit">
+      <Button variant="outline" type="submit">
         Sign out
       </Button>
     </form>
@@ -28,7 +28,11 @@ function ForbiddenState({ inactive }: { inactive: boolean }) {
   return (
     <main className="grid min-h-dvh place-items-center p-4">
       <AdminPanel className="max-w-xl gap-4" role="alert">
-        <h1>{inactive ? 'This account is inactive' : 'Administrator access required'}</h1>
+        <h1>
+          {inactive
+            ? 'This account is inactive'
+            : 'Administrator access required'}
+        </h1>
         <p className="text-sm text-muted-foreground">
           {inactive
             ? 'Contact your workspace administrator to activate your profile.'
@@ -36,7 +40,9 @@ function ForbiddenState({ inactive }: { inactive: boolean }) {
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <SignOutButton />
-          <Button asChild variant="ghost"><Link href="/login">Return to sign in</Link></Button>
+          <Button asChild variant="ghost">
+            <Link href="/login">Return to sign in</Link>
+          </Button>
         </div>
       </AdminPanel>
     </main>
@@ -182,12 +188,25 @@ const navigation = [
 
 const navigationGroups = [
   { label: 'Overview', links: ['/dashboard', '/reports'] },
-  { label: 'Farm', links: ['/flocks', '/egg-collections', '/egg-stock', '/egg-sales'] },
+  {
+    label: 'Farm',
+    links: ['/flocks', '/egg-collections', '/egg-stock', '/egg-sales'],
+  },
   {
     label: 'Feed and spending',
-    links: ['/feed-formulas', '/feed-production', '/feed-distribution', '/ingredient-purchases', '/other-purchases', '/expenses'],
+    links: [
+      '/feed-formulas',
+      '/feed-production',
+      '/feed-distribution',
+      '/ingredient-purchases',
+      '/other-purchases',
+      '/expenses',
+    ],
   },
-  { label: 'Administration', links: ['/farm-setup', '/users', '/roles', '/audit-events'] },
+  {
+    label: 'Administration',
+    links: ['/farm-setup', '/users', '/roles', '/audit-events'],
+  },
 ];
 
 function AdministrationNavigation({ permissions }: { permissions: string[] }) {
@@ -197,17 +216,26 @@ function AdministrationNavigation({ permissions }: { permissions: string[] }) {
         const visible = links.flatMap((href) => {
           const item = navigation.find((entry) => entry.href === href);
           if (!item) return [];
-          const required = item.permissions ?? (item.permission ? [item.permission] : []);
-          return required.length === 0 || required.some((code) => permissions.includes(code))
+          const required =
+            item.permissions ?? (item.permission ? [item.permission] : []);
+          return required.length === 0 ||
+            required.some((code) => permissions.includes(code))
             ? [item]
             : [];
         });
         if (!visible.length) return null;
         return (
           <div key={label} className="grid gap-1">
-            <p className="px-2 text-xs font-semibold text-muted-foreground">{label}</p>
+            <p className="px-2 text-xs font-semibold text-muted-foreground">
+              {label}
+            </p>
             {visible.map((item) => (
-              <AdministrationLink key={item.href} href={item.href} label={item.label} icon={item.icon} />
+              <AdministrationLink
+                key={item.href}
+                href={item.href}
+                label={item.label}
+                icon={item.icon}
+              />
             ))}
           </div>
         );
@@ -241,7 +269,12 @@ export default async function ProtectedLayout({
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <a href="#main-content" className="sr-only z-50 rounded-md bg-card p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-md bg-card p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
       <aside className="relative flex flex-col gap-4 border-b bg-card p-4 lg:sticky lg:top-0 lg:h-dvh lg:border-r lg:border-b-0">
         <Link
           className="w-fit rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
@@ -252,24 +285,32 @@ export default async function ProtectedLayout({
           <NavigationNotice label="Dashboard" />
         </Link>
         <AdministrationMenu>
-        <AdministrationNavigation permissions={result.session.permissions} />
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-          <AdministrationLink
-            href="/account"
-            label="Account"
-            icon={
-              <>
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21a8 8 0 0 1 16 0" />
-              </>
-            }
-          />
-          <SignOutButton />
-        </div>
+          <AdministrationNavigation permissions={result.session.permissions} />
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+            <AdministrationLink
+              href="/account"
+              label="Account"
+              icon={
+                <>
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21a8 8 0 0 1 16 0" />
+                </>
+              }
+            />
+            <SignOutButton />
+          </div>
         </AdministrationMenu>
       </aside>
-      <main id="main-content" className="mx-auto w-full min-w-0 max-w-[1310px] p-4 sm:p-6 xl:p-10">
-        <div id="admin-navigation-status" role="status" aria-atomic="true" />
+      <main
+        id="main-content"
+        className="mx-auto grid w-full min-w-0 max-w-[1310px] grid-cols-[minmax(0,1fr)] content-start gap-4 p-4 sm:p-6 xl:p-10"
+      >
+        <div
+          id="admin-navigation-status"
+          className="empty:hidden"
+          role="status"
+          aria-atomic="true"
+        />
         {children}
       </main>
     </div>

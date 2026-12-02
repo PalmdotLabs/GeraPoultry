@@ -1,8 +1,6 @@
+import { readFlockMovements } from '@/lib/server/flock-details';
 import { NextResponse } from 'next/server';
-import {
-  flockMovementListSchema,
-  recordFlockMovementRequestSchema,
-} from '@poultry/validation';
+import { recordFlockMovementRequestSchema } from '@poultry/validation';
 import {
   AdministrativeHttpError,
   adminResponseHeaders,
@@ -25,17 +23,7 @@ export async function GET(request: Request, context: Context) {
       { requestId },
     );
     const flockId = parseUuid((await context.params).id);
-    const { data, error } = await supabase
-      .from('flock_movements')
-      .select(
-        'id,sourceShedId:source_shed_id,destinationShedId:destination_shed_id,movementDate:movement_date,birdCount:bird_count',
-      )
-      .eq('flock_id', flockId)
-      .order('movement_date', { ascending: false })
-      .order('id')
-      .limit(50);
-    if (error) throw mapRpcError(error);
-    const result = flockMovementListSchema.parse({ movements: data });
+    const result = await readFlockMovements(supabase, flockId);
     return NextResponse.json(
       { data: result },
       { headers: adminResponseHeaders },

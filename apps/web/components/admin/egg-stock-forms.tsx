@@ -1,6 +1,12 @@
 'use client';
+import { Checkbox } from '@/components/ui/checkbox';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { Label } from '@/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
 import { Input } from '@/components/ui/input';
 
 import {
@@ -29,9 +35,9 @@ export function EggStockSettingsForm({
         includeDirty: fields.has('includeDirty'),
       })}
     >
-      <label>
-        <input className="mt-0.5 size-4 shrink-0 accent-primary"
-          type="checkbox"
+      <label className="flex items-start gap-3 rounded-md border p-3 text-sm">
+        <Checkbox
+          className="mt-0.5"
           name="includeDirty"
           defaultChecked={includeDirty}
         />{' '}
@@ -47,7 +53,11 @@ export function EggPurchaseForm({
   grades: Array<{ id: string; name: string }>;
 }) {
   if (grades.length === 0)
-    return <p>Add an egg grade in Farm setup before recording a purchase.</p>;
+    return (
+      <EmptyRecords>
+        Add an egg grade in Farm setup before recording a purchase.
+      </EmptyRecords>
+    );
   return (
     <OperationForm<EggStockRequest>
       label="Record egg purchase"
@@ -63,9 +73,14 @@ export function EggPurchaseForm({
         purchaseCost: String(fields.get('purchaseCost')),
       })}
     >
-      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+      <FormField>
         <Label htmlFor="egg-purchase-grade">Egg grade</Label>
-        <NativeSelect id="egg-purchase-grade" name="gradeId" required defaultValue="">
+        <NativeSelect
+          id="egg-purchase-grade"
+          name="gradeId"
+          required
+          defaultValue=""
+        >
           <NativeSelectOption value="">Choose an egg grade</NativeSelectOption>
           {grades.map(({ id, name }) => (
             <NativeSelectOption key={id} value={id}>
@@ -73,14 +88,14 @@ export function EggPurchaseForm({
             </NativeSelectOption>
           ))}
         </NativeSelect>
-      </div>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormField>
+      <FormFieldLabel>
         Supplier or source <Input name="sourceName" maxLength={120} required />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Purchase date <Input name="purchasedOn" type="date" required />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Egg count{' '}
         <Input
           name="eggCount"
@@ -90,8 +105,8 @@ export function EggPurchaseForm({
           step={1}
           required
         />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Purchase cost (₹)
         <Input
           name="purchaseCost"
@@ -100,7 +115,7 @@ export function EggPurchaseForm({
           maxLength={40}
           required
         />
-      </label>
+      </FormFieldLabel>
     </OperationForm>
   );
 }
@@ -115,7 +130,11 @@ export function EggStorageForm({
   today: string;
 }) {
   if (!grades.length)
-    return <p>Add an egg grade before recording a stock movement.</p>;
+    return (
+      <EmptyRecords>
+        Add an egg grade before recording a stock movement.
+      </EmptyRecords>
+    );
 
   return (
     <OperationForm<EggStockRequest>
@@ -132,20 +151,29 @@ export function EggStorageForm({
         submissionId,
       })}
     >
-      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+      <FormField>
         <Label htmlFor="egg-storage-direction">Movement</Label>
         <NativeSelect
           id="egg-storage-direction"
           name="direction"
           defaultValue="store"
         >
-          <NativeSelectOption value="store">Move to cold storage</NativeSelectOption>
-          <NativeSelectOption value="recover">Recover to available stock</NativeSelectOption>
+          <NativeSelectOption value="store">
+            Move to cold storage
+          </NativeSelectOption>
+          <NativeSelectOption value="recover">
+            Recover to available stock
+          </NativeSelectOption>
         </NativeSelect>
-      </div>
-      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+      </FormField>
+      <FormField>
         <Label htmlFor="egg-storage-grade">Grade to move</Label>
-        <NativeSelect id="egg-storage-grade" name="gradeId" required defaultValue="">
+        <NativeSelect
+          id="egg-storage-grade"
+          name="gradeId"
+          required
+          defaultValue=""
+        >
           <NativeSelectOption value="">Choose an egg grade</NativeSelectOption>
           {grades.map(({ id, name }) => (
             <NativeSelectOption key={id} value={id}>
@@ -153,23 +181,29 @@ export function EggStorageForm({
             </NativeSelectOption>
           ))}
         </NativeSelect>
-      </div>
+      </FormField>
       {!includeDirty && (
-        <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <FormField>
           <Label htmlFor="egg-storage-pool">Stock category</Label>
-          <NativeSelect id="egg-storage-pool" name="stockPool" defaultValue="counted">
-            <NativeSelectOption value="counted">Eggs counted in the stock total</NativeSelectOption>
+          <NativeSelect
+            id="egg-storage-pool"
+            name="stockPool"
+            defaultValue="counted"
+          >
+            <NativeSelectOption value="counted">
+              Eggs counted in the stock total
+            </NativeSelectOption>
             <NativeSelectOption value="dirty">
               Separately counted dirty or stained eggs
             </NativeSelectOption>
           </NativeSelect>
-        </div>
+        </FormField>
       )}
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      <FormFieldLabel>
         Movement date
         <Input name="movedOn" type="date" defaultValue={today} required />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Eggs to move
         <Input
           name="eggCount"
@@ -179,7 +213,7 @@ export function EggStorageForm({
           step={1}
           required
         />
-      </label>
+      </FormFieldLabel>
     </OperationForm>
   );
 }

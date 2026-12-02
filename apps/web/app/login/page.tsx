@@ -28,12 +28,12 @@ export default async function LoginPage({
       description="Use your administrator email and password to continue."
     >
       {params.reset === 'success' ? (
-        <FormFeedback tone="success"  role="status">
+        <FormFeedback tone="success" role="status">
           Your password has been updated. Sign in with the new password.
         </FormFeedback>
       ) : null}
       {params.signedOut === '1' ? (
-        <FormFeedback tone="success"  role="status">
+        <FormFeedback tone="success" role="status">
           You have signed out.
         </FormFeedback>
       ) : null}

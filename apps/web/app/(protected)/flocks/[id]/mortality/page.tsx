@@ -1,3 +1,6 @@
+import { readFlockLiveCounts } from '@/lib/server/flock-details';
+import { readAdminData } from '@/lib/server/admin-read';
+import { listFarmSetup } from '@/lib/server/farm-lists';
 import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -29,12 +32,13 @@ export default async function FlockMortalityPage({
     redirect(`/login?next=${encodeURIComponent(path)}`);
 
   const back = (
-    <Button asChild variant="outline"><Link  href="/flocks">
-      Back to flocks
-    </Link></Button>
+    <Button asChild variant="outline">
+      <Link href="/flocks">Back to flocks</Link>
+    </Button>
   );
   if (
     access.status === 'forbidden' ||
+    !access.session.permissions.includes('admin.access') ||
     !access.session.permissions.includes('flocks.read')
   ) {
     return (
@@ -49,11 +53,24 @@ export default async function FlockMortalityPage({
     );
   }
 
-  const { data, error } = await access.supabase
-    .from('flocks')
-    .select('batch_code')
-    .eq('id', id)
-    .maybeSingle();
+  const { supabase } = access;
+  const canReadSetup = access.session.permissions.includes('farm.setup.read');
+  const [{ data, error }, counts, sheds] = await Promise.all([
+    access.supabase
+      .from('flocks')
+      .select('batch_code')
+      .eq('id', id)
+      .maybeSingle(),
+    readAdminData(
+      () => readFlockLiveCounts(supabase, id),
+      'Try loading the live bird counts again.',
+    ),
+    readAdminData(
+      () =>
+        canReadSetup ? listFarmSetup(supabase, 'sheds') : Promise.resolve([]),
+      'Try loading the shed names again.',
+    ),
+  ]);
   if (error) throw new Error('Could not load the flock batch.');
   if (!data) notFound();
 
@@ -65,35 +82,28 @@ export default async function FlockMortalityPage({
         actions={
           <>
             {access.session.permissions.includes('eggs.collection.read') && (
-              <Button asChild><Link
-                
-                href={`/flocks/${id}/hen-day`}
-              >
-                Hen-day production
-              </Link></Button>
+              <Button asChild>
+                <Link href={`/flocks/${id}/hen-day`}>Hen-day production</Link>
+              </Button>
             )}
-            <Button asChild variant="outline"><Link
-              
-              href={`/flocks/${id}/movements`}
-            >
-              Shed movements
-            </Link></Button>
-            <Button asChild variant="outline"><Link
-              
-              href={`/flocks/${id}/health`}
-            >
-              Flock health
-            </Link></Button>
+            <Button asChild variant="outline">
+              <Link href={`/flocks/${id}/movements`}>Shed movements</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/flocks/${id}/health`}>Flock health</Link>
+            </Button>
             {back}
           </>
         }
       />
       <FlockMortalityScreen
+        key={id}
+        countsResult={counts}
+        shedsResult={sheds}
         flockId={id}
         canRecord={access.session.permissions.includes(
           'flocks.mortality.create',
         )}
-        canReadSetup={access.session.permissions.includes('farm.setup.read')}
       />
     </>
   );

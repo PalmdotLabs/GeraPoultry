@@ -1,3 +1,5 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
@@ -93,9 +95,10 @@ export default async function OtherPurchasesPage() {
     return (
       <>
         {header}
-        <p role="alert">
-          Could not load purchase records. Reload to try again.
-        </p>
+        <FarmListRetry
+          title="Could not load purchase records"
+          message="Try loading these records again."
+        />
       </>
     );
 
@@ -104,8 +107,10 @@ export default async function OtherPurchasesPage() {
       {header}
       <div className="grid min-w-0 gap-4">
         {canCreate && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Purchase medicine or vaccines</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Purchase medicine or vaccines
+            </h2>
             <MedicinePurchaseForm
               medicines={medicines?.data ?? []}
               vaccines={vaccines?.data ?? []}
@@ -115,12 +120,16 @@ export default async function OtherPurchasesPage() {
           </AdminPanel>
         )}
         {medicineHistory?.data && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Recent medicine and vaccine purchases</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Recent medicine and vaccine purchases
+            </h2>
             {!medicineHistory.data.length ? (
-              <p>No medicine or vaccine purchases recorded.</p>
+              <EmptyRecords>
+                No medicine or vaccine purchases recorded.
+              </EmptyRecords>
             ) : (
-              <ul>
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {medicineHistory.data.map((row) => (
                   <li key={row.id}>
                     {row.purchased_on} · {row.item_name} · {row.item_type} ·{' '}
@@ -134,8 +143,10 @@ export default async function OtherPurchasesPage() {
           </AdminPanel>
         )}
         {(canLink || canRegister) && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Chick purchase</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Chick purchase
+            </h2>
             {canLink && (
               <LinkChickPurchaseForm
                 flocks={
@@ -149,19 +160,21 @@ export default async function OtherPurchasesPage() {
               />
             )}
             {canRegister && (
-              <Button asChild variant="outline"><Link  href="/flocks/new">
-                Register a new flock arrival
-              </Link></Button>
+              <Button asChild variant="outline">
+                <Link href="/flocks/new">Register a new flock arrival</Link>
+              </Button>
             )}
           </AdminPanel>
         )}
         {chickHistory?.data && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Recent chick purchases</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Recent chick purchases
+            </h2>
             {!chickHistory.data.length ? (
-              <p>No chick purchases recorded.</p>
+              <EmptyRecords>No chick purchases recorded.</EmptyRecords>
             ) : (
-              <ul>
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {chickHistory.data.map((row) => (
                   <li key={row.id}>
                     {row.purchased_on} · {row.batch_code} · {row.birds_housed}{' '}
@@ -173,8 +186,10 @@ export default async function OtherPurchasesPage() {
           </AdminPanel>
         )}
         {isAdmin && (
-          <AdminPanel >
-            <h2 className="text-lg font-semibold tracking-tight">Medicine setup</h2>
+          <AdminPanel>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Medicine setup
+            </h2>
             <MedicineSetupForm />
           </AdminPanel>
         )}

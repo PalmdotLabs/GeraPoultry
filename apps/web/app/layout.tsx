@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import './shadcn.css';
-import './styles.css';
 
 export const metadata: Metadata = {
   title: {

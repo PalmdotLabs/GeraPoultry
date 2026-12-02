@@ -1,4 +1,6 @@
 'use client';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FormFieldLabel, FormSection } from '@/components/admin/form-layout';
 import { Input } from '@/components/ui/input';
 
 import {
@@ -15,7 +17,9 @@ export function FeedFormulaForm({
 }) {
   if (ingredients.length === 0)
     return (
-      <p>Set up at least one feed ingredient before recording a formula.</p>
+      <EmptyRecords>
+        Set up at least one feed ingredient before recording a formula.
+      </EmptyRecords>
     );
   return (
     <OperationForm<FeedFormulaRequest>
@@ -32,10 +36,10 @@ export function FeedFormulaForm({
         }),
       })}
     >
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      <FormFieldLabel>
         Formula name <Input name="name" maxLength={120} required />
-      </label>
-      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+      </FormFieldLabel>
+      <FormFieldLabel>
         Recipe basis (kg)
         <Input
           name="basisKg"
@@ -44,15 +48,15 @@ export function FeedFormulaForm({
           required
           maxLength={40}
         />
-      </label>
-      <fieldset className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold">
+      </FormFieldLabel>
+      <FormSection>
         <legend>Ingredient weights (kg)</legend>
         <p>
           Leave unused ingredients blank. The weights must add up to the recipe
           basis.
         </p>
         {ingredients.map(({ id, name }) => (
-          <label key={id} className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+          <FormFieldLabel key={id}>
             {name}
             <Input
               name={id}
@@ -60,9 +64,9 @@ export function FeedFormulaForm({
               pattern="[0-9]+(\.[0-9]+)?"
               maxLength={40}
             />
-          </label>
+          </FormFieldLabel>
         ))}
-      </fieldset>
+      </FormSection>
       <p>Use the same formula name to save a new version.</p>
     </OperationForm>
   );

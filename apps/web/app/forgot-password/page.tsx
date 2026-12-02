@@ -10,7 +10,14 @@ export default function ForgotPasswordPage() {
     <AuthLayout
       title="Reset your password"
       description="Enter your account email and we’ll send a secure reset link if an account matches."
-      footer={<Link href="/login">Back to sign in</Link>}
+      footer={
+        <Link
+          className="font-medium text-primary underline-offset-4 hover:underline"
+          href="/login"
+        >
+          Back to sign in
+        </Link>
+      }
     >
       <ForgotPasswordForm />
     </AuthLayout>

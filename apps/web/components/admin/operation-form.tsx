@@ -1,4 +1,5 @@
 'use client';
+import { FormFields, FormSection } from '@/components/admin/form-layout';
 import { FormFeedback } from '@/components/admin/form-feedback';
 import { Button } from '@/components/ui/button';
 
@@ -21,7 +22,9 @@ export function OperationForm<Input>({
   schema: {
     safeParse(
       input: Input,
-    ): { success: true; data: Input } | { success: false };
+    ):
+      | { success: true; data: Input }
+      | { success: false; error: { issues: readonly { message: string }[] } };
   };
   submit: (input: Input) => Promise<unknown>;
   reset?: boolean;
@@ -49,7 +52,11 @@ export function OperationForm<Input>({
         : crypto.randomUUID();
     const result = schema.safeParse(makeRequest(fields, id));
     if (!result.success) {
-      setError('Check the values entered and try again.');
+      setError(
+        [...new Set(result.error.issues.map(({ message }) => message))].join(
+          ' ',
+        ) || 'Check the values entered and try again.',
+      );
       return;
     }
 
@@ -66,7 +73,10 @@ export function OperationForm<Input>({
     } catch (caught) {
       setError(
         caught instanceof ApiClientError
-          ? caught.message
+          ? [
+              caught.message,
+              ...new Set(caught.issues.map(({ message }) => message)),
+            ].join(' ')
           : 'The record could not be saved. Try again.',
       );
     } finally {
@@ -86,22 +96,22 @@ export function OperationForm<Input>({
       }}
     >
       {error && (
-        <FormFeedback tone="error"  role="alert">
+        <FormFeedback tone="error" role="alert">
           {error}
         </FormFeedback>
       )}
       {saved && (
-        <FormFeedback tone="success"  role="status">
+        <FormFeedback tone="success" role="status">
           Saved.
         </FormFeedback>
       )}
-      <fieldset className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold" disabled={pending}>
+      <FormSection disabled={pending}>
         <legend className="sr-only">{label}</legend>
-        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">{children}</div>
-        <Button  type="submit">
+        <FormFields>{children}</FormFields>
+        <Button className="justify-self-start" type="submit">
           {pending ? 'Saving…' : label}
         </Button>
-      </fieldset>
+      </FormSection>
     </form>
   );
 }
