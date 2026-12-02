@@ -45,6 +45,12 @@ Finish the flock web workflows first. Then prioritize the approved demos for fee
 - The hosted web rehearsal passed the report, flock arrival through mortality and provisional hen-day, egg sales with cold-stock checks, tray activity and payment, feed distribution and payment, and medicine/vaccine/chick purchases. The hosted session API, 82 automated tests, optimized build and 17 disposable workflow SQL checks passed. Tagged fixtures were removed and audit history retained.
 - Final acceptance still needs broader range reporting, dirty/stained saleability, linked corrections, reminder delivery and client sign-off.
 
+### B-14 range reporting checkpoint · 2 December 2026
+
+- The egg production report totals an inclusive period, breaks down each date by shed and grade, and links to its source collections. The flock mortality report totals recorded losses by date, batch and shed and links to current flock counts.
+- Both range migrations are applied on hosted development. Disposable and hosted rollback-only PostgreSQL checks passed for source reconciliation, inclusive dates, permission boundaries and totals across page offsets. Signed-in Chrome loaded both reports against hosted development and verified the empty state for the selected periods.
+- The existing provisional hen-day screen accepts a date-specific laying-hen count as an input. Historical weighted reporting still requires a reliable dated denominator and the outstanding timing and attribution decisions.
+
 ## First work to finish
 
 | ID   | Deliverable                                 | Dependencies                                                 | Acceptance criteria                                                                                                                                                                                                                                                                                                   |

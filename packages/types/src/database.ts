@@ -2023,6 +2023,17 @@ export type Database = {
           total_amount: string;
         }[];
       };
+      get_egg_production_report: {
+        Args: { p_from: string; p_offset: number; p_to: string };
+        Returns: {
+          cracked_egg_count: string;
+          dirty_egg_count: string;
+          entries: Json;
+          good_egg_count: string;
+          row_count: string;
+          total_egg_count: string;
+        }[];
+      };
       get_egg_saleable_stock: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -2066,6 +2077,14 @@ export type Database = {
           payment_terms: string;
           sold_on: string;
           total_amount: string;
+        }[];
+      };
+      get_flock_mortality_report: {
+        Args: { p_from: string; p_offset: number; p_to: string };
+        Returns: {
+          birds_lost: string;
+          entries: Json;
+          row_count: string;
         }[];
       };
       get_flock_vaccine_schedule: {

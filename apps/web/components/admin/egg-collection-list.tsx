@@ -13,7 +13,10 @@ import {
 import Link from 'next/link';
 import type { AuthenticatedSession } from '@/lib/server/session-context';
 import { AdministrativeHttpError } from '@/lib/server/admin-api';
-import { readEggCollectionPage } from '@/lib/server/farm-lists';
+import {
+  readEggCollectionPage,
+  type EggCollectionSource,
+} from '@/lib/server/farm-lists';
 import { AdminForbiddenState } from './admin-states';
 import { FarmListPagination, FarmListRetry } from './farm-list-controls';
 
@@ -21,20 +24,28 @@ export async function EggCollectionListScreen({
   supabase,
   canReadSetup,
   page,
+  source,
+  listPath,
 }: {
   supabase: AuthenticatedSession['supabase'];
   canReadSetup: boolean;
   page: number;
+  source?: EggCollectionSource;
+  listPath: string;
 }) {
   let result;
   let namesUnavailable = false;
   try {
     try {
-      result = await readEggCollectionPage(supabase, { page }, canReadSetup);
+      result = await readEggCollectionPage(
+        supabase,
+        { page, source },
+        canReadSetup,
+      );
     } catch (error) {
       if (!canReadSetup) throw error;
       // A failed relationship lookup should still allow viewing the record IDs.
-      result = await readEggCollectionPage(supabase, { page }, false);
+      result = await readEggCollectionPage(supabase, { page, source }, false);
       namesUnavailable = true;
     }
   } catch (error) {
@@ -60,6 +71,13 @@ export async function EggCollectionListScreen({
           Recorded collections
         </h2>
       </div>
+      {source && (
+        <p className="text-sm text-muted-foreground">
+          Source collections for {source.date}
+          {shedNames.has(source.shed) && ` · ${shedNames.get(source.shed)}`}
+          {gradeNames.has(source.grade) && ` · ${gradeNames.get(source.grade)}`}
+        </p>
+      )}
       {namesUnavailable && (
         <FarmListRetry
           title="Could not load shed and grade names"
@@ -71,11 +89,13 @@ export async function EggCollectionListScreen({
           <p>
             {total > 0
               ? 'No collections on this page.'
-              : 'No egg collections recorded yet.'}
+              : source
+                ? 'No collections match this report row.'
+                : 'No egg collections recorded yet.'}
           </p>
           {total > 0 && (
             <Button asChild variant="outline">
-              <Link href="/egg-collections">Go to first page</Link>
+              <Link href={listPath}>Go to first page</Link>
             </Button>
           )}
         </EmptyRecords>
@@ -133,7 +153,7 @@ export async function EggCollectionListScreen({
             </AdminTable>
           </div>
           <FarmListPagination
-            path="/egg-collections"
+            path={listPath}
             label="Egg collection pages"
             page={data.page}
             perPage={perPage}

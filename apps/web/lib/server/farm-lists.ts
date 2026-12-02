@@ -7,7 +7,7 @@ import { AdministrativeHttpError, mapRpcError } from './admin-api';
 
 type Client = SupabaseClient<Database>;
 
-const listPageSize = 50;
+export const listPageSize = 50;
 
 export function farmListPage(input: string | string[] | undefined) {
   const page =
@@ -63,7 +63,12 @@ export async function listFlocks(
 const eggCollectionColumns =
   'id,collectionDate:collection_date,shedId:shed_id,flockId:flock_id,shift,gradeId:grade_id,goodEggCount:good_egg_count,crackedEggCount:cracked_egg_count,dirtyEggCount:dirty_egg_count,totalEggCount:total_egg_count';
 
-type ListOptions = { page: number; perPage?: number };
+export type EggCollectionSource = { date: string; shed: string; grade: string };
+type ListOptions = {
+  page: number;
+  perPage?: number;
+  source?: EggCollectionSource;
+};
 
 export async function listEggCollections(
   supabase: Client,
@@ -75,7 +80,7 @@ export async function listEggCollections(
 
 export async function readEggCollectionPage(
   supabase: Client,
-  { page, perPage = listPageSize }: ListOptions,
+  { page, perPage = listPageSize, source }: ListOptions,
   includeNames: boolean,
 ) {
   const { start, end } = pageRange(page, perPage);
@@ -86,6 +91,11 @@ export async function readEggCollectionPage(
         { count: 'exact' },
       )
     : table.select(eggCollectionColumns, { count: 'exact' });
+  if (source)
+    query
+      .eq('collection_date', source.date)
+      .eq('shed_id', source.shed)
+      .eq('grade_id', source.grade);
   const { data, count, error } = await query
     .order('collection_date', { ascending: false })
     .order('id')
@@ -93,9 +103,15 @@ export async function readEggCollectionPage(
   let total = count;
   if (error) {
     if (error.code !== 'PGRST103') throw mapRpcError(error);
-    const remaining = await supabase
+    const countQuery = supabase
       .from('egg_collections')
       .select('id', { count: 'exact', head: true });
+    if (source)
+      countQuery
+        .eq('collection_date', source.date)
+        .eq('shed_id', source.shed)
+        .eq('grade_id', source.grade);
+    const remaining = await countQuery;
     if (remaining.error) throw mapRpcError(remaining.error);
     total = remaining.count;
   }

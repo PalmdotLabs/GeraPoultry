@@ -50,9 +50,14 @@ export function FarmListPagination({
       busy={pending}
       onPageChange={(next) =>
         startTransition(() =>
-          router.push(next === 1 ? path : path + '?page=' + next, {
-            scroll: false,
-          }),
+          router.push(
+            next === 1
+              ? path
+              : path + (path.includes('?') ? '&' : '?') + 'page=' + next,
+            {
+              scroll: false,
+            },
+          ),
         )
       }
     />

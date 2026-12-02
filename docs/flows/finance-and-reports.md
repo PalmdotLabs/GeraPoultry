@@ -35,3 +35,11 @@ For feed, hosted Chrome verified that ₹150.00 on a ₹500.00 sale left ₹350.
 The report includes feed ingredients, medicines, vaccines, chicks, eggs, paper trays and configured expense categories. Purchase and expense permission boundaries also apply to totals and direct source links. The total reflects recorded purchase and expense amounts. Customer receipts remain in receivables.
 
 Hosted Chrome verified the hub, inclusive dates, category filters, exact totals, source entries, filter restoration and a narrow viewport. Hosted and disposable PostgreSQL verified seven source categories, 51 records across two pages, and purchase-only, expense-only and create-only permission cases.
+
+## Web egg production and flock mortality by period
+
+**Egg production** accepts inclusive dates in the farm calendar. It defaults to today and preserves earlier single-date links. Period totals include good, cracked or broken, and dirty or stained eggs regardless of stock inclusion. Daily rows group by shed and grade. Each row opens the corresponding source collections, with the selected range and results page available on return. Reading the report requires egg collection read and farm setup read.
+
+**Flock mortality** totals recorded losses over the selected dates and groups rows by recorded date, flock batch and shed. Batch links open current live counts. Reading the report requires flock read and farm setup read. The report uses posted mortality records and limits available fields to the date, batch, shed and count.
+
+Disposable and hosted rollback-only PostgreSQL checks verified inclusive dates, source reconciliation, access isolation and totals independent of pagination. Signed-in Chrome verified both reports on the hosted development backend, including the zero totals and empty state for the periods checked. The historical hen-day report still needs authoritative dated laying-hen counts and confirmed sampling and attribution rules.

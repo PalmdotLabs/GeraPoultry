@@ -781,6 +781,40 @@ export const spendingReportEntrySchema = z.strictObject({
 });
 const numericText = z.string().regex(/^[0-9]+(?:\.[0-9]+)?$/);
 const countText = z.string().regex(/^[0-9]+$/);
+const eggProductionCounts = {
+  good_egg_count: countText,
+  cracked_egg_count: countText,
+  dirty_egg_count: countText,
+  total_egg_count: countText,
+};
+export const eggProductionReportSchema = z.strictObject({
+  entries: z.array(
+    z.strictObject({
+      collection_date: reportDateSchema,
+      shed_id: uuidSchema,
+      shed_name: z.string(),
+      grade_id: uuidSchema,
+      grade_name: z.string(),
+      ...eggProductionCounts,
+    }),
+  ),
+  row_count: countText,
+  ...eggProductionCounts,
+});
+export const flockMortalityReportSchema = z.strictObject({
+  entries: z.array(
+    z.strictObject({
+      recorded_date: reportDateSchema,
+      flock_id: uuidSchema,
+      batch_code: z.string(),
+      shed_id: uuidSchema,
+      shed_name: z.string(),
+      birds_lost: countText,
+    }),
+  ),
+  row_count: countText,
+  birds_lost: countText,
+});
 export const spendingReportSchema = z.strictObject({
   entries: z.array(spendingReportEntrySchema),
   categories: z.array(

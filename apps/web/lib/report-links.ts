@@ -6,10 +6,18 @@ export const reportLinks = [
     any: ['purchases.read', 'expenses.read'],
   },
   {
-    title: 'Daily egg production',
+    title: 'Egg production',
     href: '/reports/egg-production',
-    description: 'Daily totals by shed, grade and quality.',
+    description:
+      'Period totals and daily breakdowns by shed, grade and quality.',
     any: ['eggs.collection.read'],
+    also: ['farm.setup.read'],
+  },
+  {
+    title: 'Flock mortality',
+    href: '/reports/flock-mortality',
+    description: 'Recorded losses by date, batch and shed.',
+    any: ['flocks.read'],
     also: ['farm.setup.read'],
   },
   {

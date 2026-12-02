@@ -1,8 +1,10 @@
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormFeedback } from '@/components/admin/form-feedback';
-import { FarmListRetry } from '@/components/admin/farm-list-controls';
+import {
+  FarmListPagination,
+  FarmListRetry,
+} from '@/components/admin/farm-list-controls';
 import { AdminTable } from '@/components/admin/admin-table';
-import { Button } from '@/components/ui/button';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import {
   TableBody,
@@ -14,37 +16,59 @@ import {
 } from '@/components/ui/table';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
 import { PageHeader } from '@/components/admin/page-header';
-import { ReportDateForm } from '@/components/admin/report-date-form';
-import { resolveReportDate } from '@/lib/server/report-date';
-import { getCookieSession } from '@/lib/server/session-context';
+import { WorkspaceAction } from '@/components/admin/workspace-actions';
+import { ReportRangeForm } from '@/components/admin/report-range-form';
+import {
+  reportRangeParams,
+  resolveReportRange,
+} from '@/lib/server/report-date';
+import { farmListPage, listPageSize } from '@/lib/server/farm-lists';
+import { getAdminAccess } from '@/components/admin/server-access';
+import { eggProductionReportSchema } from '@poultry/validation';
 
-export const metadata: Metadata = { title: 'Daily egg production' };
+export const metadata: Metadata = { title: 'Egg production' };
+const path = '/reports/egg-production';
 
-export default async function DailyEggProductionPage({
+const counts = [
+  ['good_egg_count', 'Good'],
+  ['cracked_egg_count', 'Cracked or broken'],
+  ['dirty_egg_count', 'Dirty or stained'],
+  ['total_egg_count', 'Total eggs'],
+] as const;
+
+function formatCount(value: string) {
+  return BigInt(value).toLocaleString('en-IN');
+}
+
+export default async function EggProductionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const access = await getCookieSession();
-  if (access.status === 'unauthenticated')
-    redirect('/login?next=%2Freports%2Fegg-production');
+  const input = await searchParams;
+  const query = new URLSearchParams();
+  for (const key of ['date', 'from', 'to', 'page']) {
+    if (typeof input[key] === 'string') query.set(key, input[key]);
+  }
+  const access = await getAdminAccess(
+    'eggs.collection.read',
+    query.size ? `${path}?${query}` : path,
+  );
   const header = (
     <PageHeader
-      title="Daily egg production"
-      description="Review production by shed, grade and egg quality."
+      title="Egg production"
+      description="Review daily counts by shed, grade and egg quality for a selected period."
       actions={
-        <Button asChild variant="outline">
-          <Link href="/egg-collections">Egg collection</Link>
-        </Button>
+        <WorkspaceAction href="/egg-collections">
+          Egg collection
+        </WorkspaceAction>
       }
     />
   );
   if (
-    access.status === 'forbidden' ||
-    !access.session.permissions.includes('eggs.collection.read') ||
+    access.status !== 'allowed' ||
     !access.session.permissions.includes('farm.setup.read')
   ) {
     return (
@@ -54,46 +78,72 @@ export default async function DailyEggProductionPage({
       </>
     );
   }
-  const date = resolveReportDate((await searchParams).date);
-  const result = date.success
-    ? await access.supabase.rpc('get_daily_egg_production', {
-        p_collection_date: date.data,
-      })
-    : null;
+
+  const { from, to, valid } = resolveReportRange(input);
+  const requestedPage = farmListPage(input.page);
+  const page =
+    (requestedPage - 1) * listPageSize <= 2_147_483_647 ? requestedPage : 1;
+  const pagePath = `${path}?${reportRangeParams(from, to)}`;
+  const response =
+    valid && from && to
+      ? await access.supabase
+          .rpc('get_egg_production_report', {
+            p_from: from,
+            p_to: to,
+            p_offset: (page - 1) * listPageSize,
+          })
+          .single()
+      : null;
+  const parsed =
+    response &&
+    !response.error &&
+    eggProductionReportSchema.safeParse(response.data);
+  const report = parsed && parsed.success ? parsed.data : null;
+
   return (
     <>
       {header}
-      <AdminPanel>
-        <ReportDateForm date={date.success ? date.data : undefined} />
-        {!date.success && (
-          <FormFeedback tone="error">Choose a valid report date.</FormFeedback>
+      <AdminPanel aria-label="Egg production filters">
+        <ReportRangeForm path={path} from={from} to={to} />
+        {!valid && (
+          <FormFeedback tone="error">
+            Choose valid start and end dates in order.
+          </FormFeedback>
         )}
-        {result?.error && (
+        {response && !report && (
           <FarmListRetry
-            title="Could not load daily production"
-            message="Try loading these records again."
+            title="Could not load egg production"
+            message="Try loading the report again."
           />
         )}
-        {result?.data &&
-          (result.data.length === 0 ? (
-            <EmptyRecords>
-              No egg collection was recorded on this date.
-            </EmptyRecords>
-          ) : (
-            <div className="min-w-0 overflow-hidden rounded-lg border">
-              <AdminTable>
+      </AdminPanel>
+      {report && (
+        <AdminPanel aria-label="Egg production results">
+          <h2 className="text-lg font-semibold">Period totals</h2>
+          <dl className="grid grid-cols-2 gap-4 md:grid-cols-4 tabular-nums">
+            {counts.map(([key, label]) => (
+              <div key={key}>
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="text-xl font-semibold">
+                  {formatCount(report[key])}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {report.entries.length ? (
+            <>
+              <AdminTable className="tabular-nums">
                 <TableCaption className="sr-only">
-                  Egg production by shed and grade
+                  Daily egg production by shed and grade
                 </TableCaption>
                 <TableHeader>
                   <TableRow>
                     {[
+                      'Date',
                       'Shed',
                       'Grade',
-                      'Good',
-                      'Cracked or broken',
-                      'Dirty or stained',
-                      'Total',
+                      ...counts.map(([, label]) => label),
+                      'Records',
                     ].map((label) => (
                       <TableHead scope="col" key={label}>
                         {label}
@@ -102,21 +152,55 @@ export default async function DailyEggProductionPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {result.data.map((row) => (
-                    <TableRow key={`${row.shed_id}-${row.grade_id}`}>
+                  {report.entries.map((row) => (
+                    <TableRow
+                      key={`${row.collection_date}-${row.shed_id}-${row.grade_id}`}
+                    >
+                      <TableHead scope="row">{row.collection_date}</TableHead>
                       <TableCell>{row.shed_name}</TableCell>
                       <TableCell>{row.grade_name}</TableCell>
-                      <TableCell>{row.good_egg_count}</TableCell>
-                      <TableCell>{row.cracked_egg_count}</TableCell>
-                      <TableCell>{row.dirty_egg_count}</TableCell>
-                      <TableCell>{row.total_egg_count}</TableCell>
+                      {counts.map(([key]) => (
+                        <TableCell key={key}>{formatCount(row[key])}</TableCell>
+                      ))}
+                      <TableCell>
+                        <Link
+                          className="text-primary underline underline-offset-4"
+                          href={`/egg-collections?${new URLSearchParams({ date: row.collection_date, shed: row.shed_id, grade: row.grade_id, from: from ?? row.collection_date, to: to ?? row.collection_date, reportPage: String(page) })}`}
+                        >
+                          View collections
+                          <span className="sr-only">
+                            {' '}
+                            for {row.shed_name}, {row.grade_name} on{' '}
+                            {row.collection_date}
+                          </span>
+                        </Link>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </AdminTable>
-            </div>
-          ))}
-      </AdminPanel>
+              <FarmListPagination
+                path={pagePath}
+                page={page}
+                perPage={listPageSize}
+                total={Number(report.row_count)}
+                label="Egg production pages"
+              />
+            </>
+          ) : report.row_count === '0' ? (
+            <EmptyRecords>
+              No egg collections were recorded in this period.
+            </EmptyRecords>
+          ) : (
+            <EmptyRecords>
+              <p>No results on this page.</p>
+              <WorkspaceAction href={pagePath}>
+                Go to first page
+              </WorkspaceAction>
+            </EmptyRecords>
+          )}
+        </AdminPanel>
+      )}
     </>
   );
 }
