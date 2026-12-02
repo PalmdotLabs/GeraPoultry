@@ -1,4 +1,8 @@
 'use client';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 import { useCallback, useState } from 'react';
 import { adminApi, type AdminAuditEventList } from './admin-api';
@@ -53,10 +57,10 @@ export function AuditEventsScreen() {
       ) : null}
 
       {terminalStatus === null && !loading && data ? (
-        <section className="admin-panel" aria-labelledby="audit-list-heading">
-          <div className="admin-panel-heading">
+        <AdminPanel  aria-labelledby="audit-list-heading">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
             <div>
-              <h2 id="audit-list-heading">Recorded activity</h2>
+              <h2 className="text-lg font-semibold tracking-tight" id="audit-list-heading">Recorded activity</h2>
               <p>
                 Newest events first, with stable server ordering and explicit
                 empty values.
@@ -65,80 +69,80 @@ export function AuditEventsScreen() {
           </div>
 
           {data.events.length === 0 ? (
-            <div className="admin-empty" role="status">
-              <h3>No audit events found</h3>
+            <EmptyRecords  role="status">
+              <h3 className="text-sm font-semibold">No audit events found</h3>
               <p>There are no recorded events on this page.</p>
               {page > 1 ? (
-                <button
-                  className="button button-secondary"
+                <Button variant="outline"
+                  
                   type="button"
                   onClick={() => setPage(1)}
                 >
                   Return to first page
-                </button>
+                </Button>
               ) : null}
-            </div>
+            </EmptyRecords>
           ) : (
             <>
-              <div className="admin-table-wrap">
-                <table className="admin-table admin-audit-table">
-                  <caption className="sr-only">
+              <div className="min-w-0 overflow-hidden rounded-lg border">
+                <Table className="bg-card [&_thead]:bg-muted/50 [&_td]:max-w-80 min-w-full [&_td]:max-w-72">
+                  <TableCaption className="sr-only">
                     Audit events, page {data.page}
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Occurred</th>
-                      <th scope="col">Actor</th>
-                      <th scope="col">Action</th>
-                      <th scope="col">Target</th>
-                      <th scope="col">Request ID</th>
-                      <th scope="col">JSON details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Occurred</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Actor</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Action</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Target</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Request ID</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">JSON details</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {data.events.map((event) => (
-                      <tr key={event.id}>
-                        <td>
+                      <TableRow key={event.id}>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
                           <AdminTimestamp value={event.occurredAt} />
-                        </td>
-                        <td>
+                        </TableCell>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
                           {event.actorId ? (
                             <code>{event.actorId}</code>
                           ) : (
-                            <span className="admin-secondary-text">
+                            <span className="text-sm text-muted-foreground">
                               No actor recorded
                             </span>
                           )}
-                        </td>
-                        <th scope="row">
+                        </TableCell>
+                        <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="row">
                           <code>{event.action}</code>
-                          <span className="admin-secondary-text">
+                          <span className="text-sm text-muted-foreground">
                             Event {event.id}
                           </span>
-                        </th>
-                        <td>
+                        </TableHead>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
                           <span>{event.targetType}</span>
                           {event.targetId ? (
-                            <code className="admin-code-block">
+                            <code className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
                               {event.targetId}
                             </code>
                           ) : (
-                            <span className="admin-secondary-text">
+                            <span className="text-sm text-muted-foreground">
                               No target ID
                             </span>
                           )}
-                        </td>
-                        <td>
+                        </TableCell>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
                           {event.requestId ? (
                             <code>{event.requestId}</code>
                           ) : (
-                            <span className="admin-secondary-text">
+                            <span className="text-sm text-muted-foreground">
                               Not recorded
                             </span>
                           )}
-                        </td>
-                        <td>
-                          <details className="admin-json-details">
+                        </TableCell>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
+                          <details className="grid min-w-0 gap-2 [&_pre]:max-w-full [&_pre]:overflow-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-2 [&_pre]:text-xs [&_summary]:cursor-pointer">
                             <summary>Inspect JSON</summary>
                             <pre>
                               <code>
@@ -146,11 +150,11 @@ export function AuditEventsScreen() {
                               </code>
                             </pre>
                           </details>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
               <Pagination
                 label="Audit event pages"
@@ -162,7 +166,7 @@ export function AuditEventsScreen() {
               />
             </>
           )}
-        </section>
+        </AdminPanel>
       ) : null}
     </>
   );

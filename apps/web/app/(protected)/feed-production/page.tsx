@@ -1,3 +1,4 @@
+import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { feedBatchIngredientSchema } from '@poultry/validation';
@@ -7,7 +8,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { currentFarmDate } from '@/lib/server/report-date';
 import { getCookieSession } from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Feed production | Fieldbook' };
+export const metadata: Metadata = { title: 'Feed production' };
 
 export default async function FeedProductionPage() {
   const access = await getCookieSession();
@@ -77,19 +78,19 @@ export default async function FeedProductionPage() {
   return (
     <>
       {header}
-      <div className="admin-detail-stack">
+      <div className="grid min-w-0 gap-4">
         {canCreate && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Post a batch</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Post a batch</h2>
             <FeedProductionForm
               versions={formulaVersions}
               date={currentFarmDate()}
             />
-          </section>
+          </AdminPanel>
         )}
         {stock?.data && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Finished feed stock</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Finished feed stock</h2>
             {stock.data.length ? (
               <ul>
                 {stock.data.map((row) => (
@@ -101,11 +102,11 @@ export default async function FeedProductionPage() {
             ) : (
               <p>No finished feed has been posted.</p>
             )}
-          </section>
+          </AdminPanel>
         )}
         {batches?.data && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Recent batches</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Recent batches</h2>
             {batches.data.length ? (
               batches.data.map((row) => {
                 const ingredients = feedBatchIngredientSchema.safeParse(
@@ -113,7 +114,7 @@ export default async function FeedProductionPage() {
                 );
                 return (
                   <article key={row.id}>
-                    <h3>
+                    <h3 className="text-sm font-semibold">
                       {row.name} · Version {row.version}
                     </h3>
                     <p>
@@ -139,7 +140,7 @@ export default async function FeedProductionPage() {
             ) : (
               <p>No feed batches have been posted.</p>
             )}
-          </section>
+          </AdminPanel>
         )}
       </div>
     </>

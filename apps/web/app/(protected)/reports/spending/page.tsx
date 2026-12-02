@@ -1,3 +1,9 @@
+import { Button } from '@/components/ui/button';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -15,7 +21,7 @@ import {
 } from '@/lib/server/spending-report';
 
 export const metadata: Metadata = {
-  title: 'Purchases and expenses | Fieldbook',
+  title: 'Purchases and expenses',
 };
 const path = '/reports/spending';
 
@@ -32,9 +38,9 @@ export default async function SpendingReportPage({
       title="Purchases and expenses"
       description="Review recorded spending by date and category."
       actions={
-        <Link className="button button-secondary" href="/reports">
+        <Button asChild variant="outline"><Link  href="/reports">
           All reports
-        </Link>
+        </Link></Button>
       }
     />
   );
@@ -90,14 +96,14 @@ export default async function SpendingReportPage({
   return (
     <>
       {header}
-      <div className="admin-detail-stack">
-        <section className="admin-panel admin-form-panel">
-          <h2>Report filters</h2>
-          <form className="admin-form" method="get" action={path}>
-            <div className="flock-fields">
-              <label className="field">
+      <div className="grid min-w-0 gap-4">
+        <AdminPanel >
+          <h2 className="text-lg font-semibold tracking-tight">Report filters</h2>
+          <form className="grid min-w-0 gap-4" method="get" action={path}>
+            <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">
+              <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
                 From date{' '}
-                <input
+                <Input
                   type="date"
                   name="from"
                   required
@@ -107,9 +113,9 @@ export default async function SpendingReportPage({
                   }
                 />
               </label>
-              <label className="field">
+              <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
                 To date{' '}
-                <input
+                <Input
                   type="date"
                   name="to"
                   required
@@ -119,24 +125,24 @@ export default async function SpendingReportPage({
                   }
                 />
               </label>
-              <div className="field">
-                <label htmlFor="spending-category">Category</label>
-                <select
+              <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                <Label htmlFor="spending-category">Category</Label>
+                <NativeSelect
                   id="spending-category"
                   name="category"
                   defaultValue={typeof selected === 'string' ? selected : ''}
                 >
-                  <option value="">All categories</option>
+                  <NativeSelectOption value="">All categories</NativeSelectOption>
                   {choices.map((choice) => (
-                    <option key={choice.id} value={choice.id}>
+                    <NativeSelectOption key={choice.id} value={choice.id}>
                       {choice.name}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
-              <button className="button button-primary" type="submit">
+              <Button  type="submit">
                 Apply filters
-              </button>
+              </Button>
             </div>
           </form>
           {input.error && <p role="alert">{input.error}</p>}
@@ -147,11 +153,11 @@ export default async function SpendingReportPage({
               Could not load spending records. Reload and try again.
             </p>
           )}
-        </section>
+        </AdminPanel>
         {filters && data?.success && (
           <>
-            <section className="admin-panel admin-form-panel">
-              <h2>Spending by category</h2>
+            <AdminPanel >
+              <h2 className="text-lg font-semibold tracking-tight">Spending by category</h2>
               <p>
                 <strong>₹{data.data.total_amount} total</strong> ·{' '}
                 {data.data.entry_count} records
@@ -171,80 +177,80 @@ export default async function SpendingReportPage({
               ) : (
                 <p>No spending records match these filters.</p>
               )}
-            </section>
+            </AdminPanel>
             {data.data.entry_count !== '0' && (
-              <section className="admin-panel admin-form-panel">
-                <h2>Source records</h2>
+              <AdminPanel >
+                <h2 className="text-lg font-semibold tracking-tight">Source records</h2>
                 {data.data.entries.length ? (
-                  <div className="admin-table-wrap">
-                    <table className="admin-table">
-                      <caption className="sr-only">
+                  <div className="min-w-0 overflow-hidden rounded-lg border">
+                    <Table className="bg-card [&_thead]:bg-muted/50 min-w-full [&_td]:max-w-72">
+                      <TableCaption className="sr-only">
                         Spending source records
-                      </caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Date</th>
-                          <th scope="col">Category</th>
-                          <th scope="col">Record</th>
-                          <th scope="col">Supplier</th>
-                          <th scope="col">Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody>
+                      </TableCaption>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Date</TableHead>
+                          <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Category</TableHead>
+                          <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Record</TableHead>
+                          <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Supplier</TableHead>
+                          <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Amount</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {data.data.entries.map((entry) => (
-                          <tr key={`${entry.record_type}-${entry.record_id}`}>
-                            <td>{entry.entry_date}</td>
-                            <td>
+                          <TableRow key={`${entry.record_type}-${entry.record_id}`}>
+                            <TableCell className="px-3 whitespace-normal wrap-anywhere">{entry.entry_date}</TableCell>
+                            <TableCell className="px-3 whitespace-normal wrap-anywhere">
                               {spendingCategoryName(
                                 entry.category_key,
                                 entry.category_name,
                               )}
-                            </td>
-                            <td>
+                            </TableCell>
+                            <TableCell className="px-3 whitespace-normal wrap-anywhere">
                               <Link
-                                className="text-link"
+                                className="font-medium text-primary underline underline-offset-4 hover:text-foreground"
                                 href={`${path}/${entry.record_type}/${entry.record_id}?${spendingQuery(filters)}`}
                               >
                                 {entry.description}
                               </Link>
-                            </td>
-                            <td>{entry.supplier ?? '—'}</td>
-                            <td>₹{entry.amount}</td>
-                          </tr>
+                            </TableCell>
+                            <TableCell className="px-3 whitespace-normal wrap-anywhere">{entry.supplier ?? '—'}</TableCell>
+                            <TableCell className="px-3 whitespace-normal wrap-anywhere">₹{entry.amount}</TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 ) : (
                   <p>No records on this page.</p>
                 )}
                 {(filters.page > 1 || canAdvance) && (
                   <nav
-                    className="admin-form-actions"
+                    className="flex flex-wrap items-center gap-3 border-t pt-4"
                     aria-label="Spending report pages"
                   >
                     {filters.page > 1 && (
-                      <Link
-                        className="button button-secondary"
+                      <Button asChild variant="outline"><Link
+                        
                         href={`${path}?${spendingQuery({ ...filters, page: data.data.entries.length ? filters.page - 1 : 1 })}`}
                       >
                         {data.data.entries.length
                           ? 'Previous page'
                           : 'First page'}
-                      </Link>
+                      </Link></Button>
                     )}
                     <span>Page {filters.page}</span>
                     {canAdvance && (
-                      <Link
-                        className="button button-secondary"
+                      <Button asChild variant="outline"><Link
+                        
                         href={`${path}?${spendingQuery({ ...filters, page: filters.page + 1 })}`}
                       >
                         Next page
-                      </Link>
+                      </Link></Button>
                     )}
                   </nav>
                 )}
-              </section>
+              </AdminPanel>
             )}
           </>
         )}

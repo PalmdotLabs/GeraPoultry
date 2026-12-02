@@ -5,30 +5,33 @@ import { sessionContextSchema, type Session } from '@poultry/validation';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
+export type AuthenticatedSession = {
+  status: 'authenticated';
+  session: Session;
+  supabase: SupabaseClient<Database>;
+};
+
 export type SessionResolution =
-  | {
-      status: 'authenticated';
-      session: Session;
-      supabase: SupabaseClient<Database>;
-    }
+  | AuthenticatedSession
   | { status: 'unauthenticated' }
   | { status: 'forbidden' };
 
 async function resolveSession(
   supabase: SupabaseClient<Database>,
-  accessToken?: string,
+  accessToken: string,
 ): Promise<SessionResolution> {
-  const { data, error } = accessToken
-    ? await supabase.auth.getUser(accessToken)
-    : await supabase.auth.getUser();
+  // The RPC checks the caller's token and active profile in the database.
+  // Wait for Auth verification before returning any permissions to callers.
+  const [{ data, error }, { data: context, error: contextError }] =
+    await Promise.all([
+      supabase.auth.getUser(accessToken),
+      supabase.rpc('get_session_context'),
+    ]);
 
   if (error || !data.user) {
     return { status: 'unauthenticated' };
   }
 
-  const { data: context, error: contextError } = await supabase.rpc(
-    'get_session_context',
-  );
   if (contextError) {
     throw new Error('Unable to load the session context.');
   }
@@ -60,7 +63,12 @@ async function resolveSession(
 // Share the verified user and current permissions across a single server render.
 export const getCookieSession = cache(async (): Promise<SessionResolution> => {
   const supabase = await createSupabaseServerClient();
-  return resolveSession(supabase);
+  // Read the cookie session only to obtain the token for Auth verification.
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session) {
+    return { status: 'unauthenticated' };
+  }
+  return resolveSession(supabase, data.session.access_token);
 });
 
 export async function getRequestSession(

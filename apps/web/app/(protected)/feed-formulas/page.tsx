@@ -1,3 +1,4 @@
+import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { feedFormulaCompositionSchema } from '@poultry/validation';
@@ -6,7 +7,7 @@ import { FeedFormulaForm } from '@/components/admin/feed-formula-form';
 import { PageHeader } from '@/components/admin/page-header';
 import { getCookieSession } from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Feed formulas | Fieldbook' };
+export const metadata: Metadata = { title: 'Feed formulas' };
 
 export default async function FeedFormulasPage() {
   const access = await getCookieSession();
@@ -56,15 +57,15 @@ export default async function FeedFormulasPage() {
   return (
     <>
       {header}
-      <div className="admin-detail-stack">
+      <div className="grid min-w-0 gap-4">
         {canManage && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Record a formula version</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Record a formula version</h2>
             <FeedFormulaForm ingredients={ingredients?.data ?? []} />
-          </section>
+          </AdminPanel>
         )}
-        <section className="admin-panel admin-form-panel">
-          <h2>Saved formula versions</h2>
+        <AdminPanel >
+          <h2 className="text-lg font-semibold tracking-tight">Saved formula versions</h2>
           {history.data.length === 0 ? (
             <p>No feed formulas have been saved.</p>
           ) : (
@@ -74,7 +75,7 @@ export default async function FeedFormulasPage() {
               );
               return (
                 <article key={entry.id}>
-                  <h3>
+                  <h3 className="text-sm font-semibold">
                     {entry.name} · Version {entry.version}
                   </h3>
                   <p>Basis {entry.basis_kg} kg</p>
@@ -94,7 +95,7 @@ export default async function FeedFormulasPage() {
               );
             })
           )}
-        </section>
+        </AdminPanel>
       </div>
     </>
   );

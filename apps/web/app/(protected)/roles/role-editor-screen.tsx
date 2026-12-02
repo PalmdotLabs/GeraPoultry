@@ -1,4 +1,11 @@
 'use client';
+import { Button } from '@/components/ui/button';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { Badge } from '@/components/ui/badge';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -224,9 +231,9 @@ export function RoleEditorScreen({
         title={title}
         description={pageDescription}
         actions={
-          <Link className="button button-secondary" href="/roles">
+          <Button asChild variant="outline"><Link  href="/roles">
             Back to roles
-          </Link>
+          </Link></Button>
         }
       />
 
@@ -267,38 +274,38 @@ export function RoleEditorScreen({
       ) : null}
 
       {terminalStatus === null && !loading && data ? (
-        <div className="dashboard-stack">
+        <div className="grid min-w-0 gap-4">
           {mode === 'edit' && !role ? (
-            <section className="admin-panel admin-empty" role="alert">
-              <h2>Role not found</h2>
+            <AdminPanel className="border-dashed bg-muted/25 text-sm text-muted-foreground" role="alert">
+              <h2 className="text-lg font-semibold tracking-tight">Role not found</h2>
               <p>
                 No role with this ID was returned by the server. It may have
                 been deleted or the link may be invalid.
               </p>
-              <div className="role-actions">
-                <button
-                  className="button button-secondary"
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline"
+                  
                   type="button"
                   onClick={reload}
                 >
                   Reload roles
-                </button>
-                <Link className="text-link" href="/roles">
+                </Button>
+                <Link className="font-medium text-primary underline underline-offset-4 hover:text-foreground" href="/roles">
                   Return to roles
                 </Link>
               </div>
-            </section>
+            </AdminPanel>
           ) : null}
 
           {createdRole ? (
-            <section
-              className="admin-panel"
+            <AdminPanel
+              
               role="status"
               aria-labelledby="role-created-heading"
             >
-              <div className="admin-panel-heading">
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
                 <div>
-                  <h2 id="role-created-heading">Role created</h2>
+                  <h2 className="text-lg font-semibold tracking-tight" id="role-created-heading">Role created</h2>
                   <p>
                     <strong>{createdRole.name}</strong> (
                     <code>{createdRole.code}</code>) was saved with{' '}
@@ -310,28 +317,28 @@ export function RoleEditorScreen({
                   </p>
                 </div>
               </div>
-              <div className="role-actions">
-                <Link
-                  className="button button-primary"
+              <div className="flex flex-wrap items-center gap-2">
+                <Button asChild><Link
+                  
                   href={`/roles/${encodeURIComponent(createdRole.id)}/edit`}
                 >
                   Review role
-                </Link>
-                <Link className="button button-secondary" href="/roles">
+                </Link></Button>
+                <Button asChild variant="outline"><Link  href="/roles">
                   Return to roles
-                </Link>
+                </Link></Button>
               </div>
-            </section>
+            </AdminPanel>
           ) : null}
 
           {readOnly && role ? (
-            <section
-              className="admin-panel role-readonly"
+            <AdminPanel
+              
               aria-labelledby="readonly-role-heading"
             >
-              <div className="admin-panel-heading">
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
                 <div>
-                  <h2 id="readonly-role-heading">Role definition</h2>
+                  <h2 className="text-lg font-semibold tracking-tight" id="readonly-role-heading">Role definition</h2>
                   <p>
                     {role.isSystem
                       ? 'System role · read-only'
@@ -339,17 +346,17 @@ export function RoleEditorScreen({
                   </p>
                 </div>
                 {role.isSystem ? (
-                  <span className="admin-badge admin-badge-inactive">
+                  <Badge variant="outline" >
                     System · read-only
-                  </span>
+                  </Badge>
                 ) : null}
               </div>
-              <p className="form-message">
+              <FormFeedback >
                 {role.isSystem
                   ? 'The system administrator role is protected by the server and cannot be edited or deleted.'
                   : 'Your account can review this role but cannot change it without the roles.manage permission.'}
-              </p>
-              <dl className="access-details role-summary">
+              </FormFeedback>
+              <dl className="grid min-w-0 gap-4 sm:grid-cols-2 [&_dd]:m-0 [&_dt]:mb-2 [&_dt]:text-sm [&_dt]:font-semibold">
                 <div>
                   <dt>Role code</dt>
                   <dd>
@@ -370,9 +377,9 @@ export function RoleEditorScreen({
                 </div>
               </dl>
               <section aria-labelledby="readonly-permissions-heading">
-                <h3 id="readonly-permissions-heading">Assigned permissions</h3>
+                <h3 className="text-sm font-semibold" id="readonly-permissions-heading">Assigned permissions</h3>
                 {role.permissionIds.length ? (
-                  <ul className="permission-list">
+                  <ul className="flex list-none flex-wrap gap-1.5 p-0 [&>li]:rounded-md [&>li]:bg-muted [&>li]:px-2 [&>li]:py-1 [&>li]:text-xs [&>li]:wrap-anywhere">
                     {role.permissionIds.map((permissionId) => {
                       const permission = data.permissions.find(
                         (candidate) => candidate.id === permissionId,
@@ -387,22 +394,22 @@ export function RoleEditorScreen({
                     })}
                   </ul>
                 ) : (
-                  <p className="admin-secondary-text">
+                  <p className="text-sm text-muted-foreground">
                     No permissions assigned.
                   </p>
                 )}
               </section>
-            </section>
+            </AdminPanel>
           ) : null}
 
           {showForm ? (
-            <section
-              className="admin-panel"
+            <AdminPanel
+              
               aria-labelledby="role-form-heading"
             >
-              <div className="admin-panel-heading">
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
                 <div>
-                  <h2 id="role-form-heading">
+                  <h2 className="text-lg font-semibold tracking-tight" id="role-form-heading">
                     {mode === 'create'
                       ? 'Role definition'
                       : 'Edit role definition'}
@@ -414,16 +421,16 @@ export function RoleEditorScreen({
                 </div>
               </div>
               <form
-                className="role-form"
+                className="grid min-w-0 gap-4"
                 method="post"
                 onSubmit={saveRole}
                 noValidate
                 aria-busy={pending === 'save'}
               >
-                <div className="role-form-grid">
-                  <div className="field">
-                    <label htmlFor="role-code">Role code</label>
-                    <input
+                <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                  <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                    <Label htmlFor="role-code">Role code</Label>
+                    <Input
                       id="role-code"
                       name="code"
                       type="text"
@@ -445,15 +452,15 @@ export function RoleEditorScreen({
                       aria-describedby="role-code-hint"
                       disabled={pending !== null}
                     />
-                    <p className="field-hint" id="role-code-hint">
+                    <p className="text-sm font-normal text-muted-foreground" id="role-code-hint">
                       {mode === 'edit'
                         ? 'The role code is immutable.'
                         : 'Use 2–40 characters of lower snake case, for example records_viewer.'}
                     </p>
                   </div>
-                  <div className="field">
-                    <label htmlFor="role-name">Role name</label>
-                    <input
+                  <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                    <Label htmlFor="role-name">Role name</Label>
+                    <Input
                       id="role-name"
                       name="name"
                       type="text"
@@ -469,10 +476,10 @@ export function RoleEditorScreen({
                     />
                   </div>
                 </div>
-                <div className="field">
-                  <label htmlFor="role-description">Description</label>
-                  <textarea
-                    className="role-textarea"
+                <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                  <Label htmlFor="role-description">Description</Label>
+                  <Textarea
+                    className="min-h-24"
                     id="role-description"
                     name="description"
                     value={description}
@@ -485,36 +492,36 @@ export function RoleEditorScreen({
                     disabled={pending !== null}
                     aria-describedby="role-description-hint"
                   />
-                  <p className="field-hint" id="role-description-hint">
+                  <p className="text-sm font-normal text-muted-foreground" id="role-description-hint">
                     Optional, up to 240 characters. {description.length}/240
                     entered.
                   </p>
                 </div>
 
                 <fieldset
-                  className="role-permissions"
+                  className="m-0 grid min-w-0 gap-3 rounded-lg border p-3 sm:p-4 [&_legend]:px-1 [&_legend]:text-sm [&_legend]:font-semibold"
                   disabled={pending !== null}
                 >
                   <legend>Permissions</legend>
-                  <p className="field-hint">
+                  <p className="text-sm font-normal text-muted-foreground">
                     Select only the access this role needs. Empty permission
                     sets are allowed.
                   </p>
                   {data.permissions.length ? (
-                    <div className="role-permission-grid">
+                    <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                       {data.permissions.map((permission) => (
-                        <label
-                          className="role-permission-option"
+                        <Label
+                          className="flex min-w-0 items-start gap-3 rounded-md border p-3 text-sm"
                           key={permission.id}
                           htmlFor={`permission-${permission.id}`}
                         >
-                          <input
+                          <input className="mt-0.5 size-4 shrink-0 accent-primary"
                             id={`permission-${permission.id}`}
                             type="checkbox"
                             checked={selectedPermissions.has(permission.id)}
                             onChange={() => togglePermission(permission.id)}
                           />
-                          <span className="role-permission-copy">
+                          <span className="grid min-w-0 gap-1 [&_small]:text-muted-foreground">
                             <strong>{permission.name}</strong>
                             <code>{permission.code}</code>
                             <span>
@@ -522,29 +529,29 @@ export function RoleEditorScreen({
                                 'No description provided'}
                             </span>
                           </span>
-                        </label>
+                        </Label>
                       ))}
                     </div>
                   ) : (
-                    <p className="admin-secondary-text">
+                    <p className="text-sm text-muted-foreground">
                       The server returned no permissions to assign.
                     </p>
                   )}
                 </fieldset>
 
                 {mutationError ? (
-                  <p className="form-message form-error" role="alert">
+                  <FormFeedback tone="error"  role="alert">
                     {mutationError}
-                  </p>
+                  </FormFeedback>
                 ) : null}
                 {successMessage ? (
-                  <p className="form-message form-success" role="status">
+                  <FormFeedback tone="success"  role="status">
                     {successMessage}
-                  </p>
+                  </FormFeedback>
                 ) : null}
-                <div className="role-form-actions">
-                  <button
-                    className="button button-primary"
+                <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+                  <Button
+                    
                     type="submit"
                     disabled={pending !== null}
                   >
@@ -555,23 +562,23 @@ export function RoleEditorScreen({
                       : mode === 'create'
                         ? 'Create role'
                         : 'Save changes'}
-                  </button>
-                  <Link className="button button-secondary" href="/roles">
+                  </Button>
+                  <Button asChild variant="outline"><Link  href="/roles">
                     Cancel
-                  </Link>
+                  </Link></Button>
                 </div>
               </form>
-            </section>
+            </AdminPanel>
           ) : null}
 
           {mode === 'edit' && role && canManage && !role.isSystem ? (
-            <section
-              className="admin-panel role-delete-zone"
+            <AdminPanel
+              className="border-destructive/40"
               aria-labelledby="delete-role-heading"
             >
-              <div className="admin-panel-heading">
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
                 <div>
-                  <h2 id="delete-role-heading">Delete role</h2>
+                  <h2 className="text-lg font-semibold tracking-tight" id="delete-role-heading">Delete role</h2>
                   <p>
                     Deletion is permanent. The server will refuse to delete a
                     role assigned to any user.
@@ -579,8 +586,8 @@ export function RoleEditorScreen({
                 </div>
               </div>
               {!deleteArmed ? (
-                <button
-                  className="button button-danger"
+                <Button variant="destructive"
+                  
                   type="button"
                   onClick={() => {
                     clearMutationFeedback();
@@ -589,10 +596,10 @@ export function RoleEditorScreen({
                   disabled={pending !== null}
                 >
                   Delete role
-                </button>
+                </Button>
               ) : (
                 <div
-                  className="form-message form-error role-delete-confirm"
+                  className="grid gap-3 rounded-md border border-destructive/40 bg-[var(--danger-wash)] p-3 text-sm"
                   role="alert"
                 >
                   <p>
@@ -600,9 +607,9 @@ export function RoleEditorScreen({
                     undone. Assigned users must be moved to other roles first.
                   </p>
                   {mutationError ? <p>{mutationError}</p> : null}
-                  <div className="role-actions">
-                    <button
-                      className="button button-danger"
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="destructive"
+                      
                       type="button"
                       onClick={confirmDelete}
                       disabled={pending !== null}
@@ -610,19 +617,19 @@ export function RoleEditorScreen({
                       {pending === 'delete'
                         ? 'Deleting…'
                         : `Permanently delete ${role.name}`}
-                    </button>
-                    <button
-                      className="button button-secondary"
+                    </Button>
+                    <Button variant="outline"
+                      
                       type="button"
                       onClick={() => setDeleteArmed(false)}
                       disabled={pending !== null}
                     >
                       Keep role
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
-            </section>
+            </AdminPanel>
           ) : null}
         </div>
       ) : null}

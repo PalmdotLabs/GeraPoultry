@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -6,7 +7,7 @@ import { FlockMovementsScreen } from '@/components/admin/flock-movements-screen'
 import { PageHeader } from '@/components/admin/page-header';
 import { getCookieSession } from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Flock movements | Fieldbook' };
+export const metadata: Metadata = { title: 'Flock movements' };
 
 export default async function FlockMovementsPage({
   params,
@@ -23,9 +24,9 @@ export default async function FlockMovementsPage({
   if (access.status === 'unauthenticated')
     redirect(`/login?next=${encodeURIComponent(path)}`);
   const back = (
-    <Link className="button button-secondary" href={`/flocks/${id}/mortality`}>
+    <Button asChild variant="outline"><Link  href={`/flocks/${id}/mortality`}>
       Back to live counts
-    </Link>
+    </Link></Button>
   );
   if (
     access.status !== 'authenticated' ||

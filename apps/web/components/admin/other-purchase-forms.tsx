@@ -1,4 +1,5 @@
 'use client';
+import { Input } from '@/components/ui/input';
 
 import {
   otherPurchasesRequestSchema,
@@ -51,9 +52,9 @@ export function MedicineSetupForm() {
         name: String(fields.get('name')),
       })}
     >
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Medicine name
-        <input name="name" maxLength={120} required />
+        <Input name="name" maxLength={120} required />
       </label>
     </OperationForm>
   );
@@ -107,9 +108,9 @@ export function MedicinePurchaseForm({
     >
       <Choose name="item" label="Medicine or vaccine" choices={items} />
       <PurchaseDetailsFields suppliers={suppliers} today={today} />
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Quantity (optional)
-        <input
+        <Input
           name="quantity"
           inputMode="decimal"
           pattern="[0-9]+(\.[0-9]+)?"

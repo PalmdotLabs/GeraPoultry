@@ -1,143 +1,125 @@
-'use client';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import Link from 'next/link';
+import type { AuthenticatedSession } from '@/lib/server/session-context';
+import { AdministrativeHttpError } from '@/lib/server/admin-api';
+import { readEggCollectionPage } from '@/lib/server/farm-lists';
+import { AdminForbiddenState } from './admin-states';
+import { FarmListPagination, FarmListRetry } from './farm-list-controls';
 
-import { useCallback, useState } from 'react';
-import { adminApi } from './admin-api';
-import {
-  AdminErrorState,
-  AdminForbiddenState,
-  AdminLoadingState,
-} from './admin-states';
-import { Pagination } from './pagination';
-import { useAdminData } from './use-admin-data';
-
-export function EggCollectionListScreen({
+export async function EggCollectionListScreen({
+  supabase,
   canReadSetup,
+  page,
 }: {
+  supabase: AuthenticatedSession['supabase'];
   canReadSetup: boolean;
+  page: number;
 }) {
-  const [page, setPage] = useState(1);
-  const load = useCallback(
-    (signal: AbortSignal) => adminApi.listEggCollections({ page, signal }),
-    [page],
-  );
-  const loadSetup = useCallback(
-    (signal: AbortSignal) =>
-      canReadSetup
-        ? Promise.all([
-            adminApi.listFarmSetup('sheds', { signal }),
-            adminApi.listFarmSetup('egg-grades', { signal }),
-          ])
-        : Promise.resolve(null),
-    [canReadSetup],
-  );
-  const list = useAdminData(load, '/egg-collections');
-  const setup = useAdminData(loadSetup, '/egg-collections');
-
-  if (list.terminalStatus === 'forbidden')
-    return <AdminForbiddenState permission="eggs.collection.read" />;
-  if (list.terminalStatus === 'redirecting')
-    return <AdminLoadingState title="Returning to sign in" redirecting />;
-  if (list.loading)
-    return <AdminLoadingState title="Loading egg collections" />;
-  if (list.error || !list.data) {
+  let result;
+  let namesUnavailable = false;
+  try {
+    try {
+      result = await readEggCollectionPage(supabase, { page }, canReadSetup);
+    } catch (error) {
+      if (!canReadSetup) throw error;
+      // A failed relationship lookup should still allow viewing the record IDs.
+      result = await readEggCollectionPage(supabase, { page }, false);
+      namesUnavailable = true;
+    }
+  } catch (error) {
+    if (error instanceof AdministrativeHttpError && error.status === 403)
+      return <AdminForbiddenState permission="eggs.collection.read" />;
     return (
-      <AdminErrorState
+      <FarmListRetry
         title="Could not load egg collections"
-        message={list.error ?? 'Try loading the list again.'}
-        onRetry={list.reload}
+        message="Try loading the list again."
       />
     );
   }
-
-  const [sheds, grades] = setup.data ?? [[], []];
-  const shedNames = new Map(sheds.map(({ id, name }) => [id, name]));
-  const gradeNames = new Map(grades.map(({ id, name }) => [id, name]));
-  const { collections, total, perPage } = list.data;
+  const { list: data, shedNames, gradeNames } = result;
+  const { collections, total, perPage } = data;
 
   return (
-    <section className="admin-panel" aria-labelledby="collection-list-heading">
-      <div className="admin-panel-heading">
-        <h2 id="collection-list-heading">Recorded collections</h2>
+    <AdminPanel  aria-labelledby="collection-list-heading">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
+        <h2 className="text-lg font-semibold tracking-tight" id="collection-list-heading">Recorded collections</h2>
       </div>
-      {setup.error && setup.terminalStatus === null && (
-        <AdminErrorState
+      {namesUnavailable && (
+        <FarmListRetry
           title="Could not load shed and grade names"
           message="Showing record IDs."
-          onRetry={setup.reload}
         />
       )}
       {collections.length === 0 ? (
-        <div className="admin-empty">
+        <EmptyRecords >
           <p>
             {total > 0
               ? 'No collections on this page.'
               : 'No egg collections recorded yet.'}
           </p>
           {total > 0 && (
-            <button
-              className="button button-secondary"
-              type="button"
-              onClick={() => setPage(1)}
-            >
+            <Button asChild variant="outline"><Link  href="/egg-collections">
               Go to first page
-            </button>
+            </Link></Button>
           )}
-        </div>
+        </EmptyRecords>
       ) : (
         <>
-          <div className="admin-table-wrap">
-            <table className="admin-table flock-arrival-table">
-              <caption className="sr-only">
+          <div className="min-w-0 overflow-hidden rounded-lg border">
+            <Table className="bg-card [&_thead]:bg-muted/50 tabular-nums min-w-full [&_td]:max-w-72">
+              <TableCaption className="sr-only">
                 Recorded egg counts by shed and quality
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Shed</th>
-                  <th scope="col">Shift</th>
-                  <th scope="col">Grade</th>
-                  <th scope="col">Good</th>
-                  <th scope="col">Cracked</th>
-                  <th scope="col">Dirty</th>
-                  <th scope="col">Total eggs</th>
-                </tr>
-              </thead>
-              <tbody>
+              </TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Date</TableHead>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Shed</TableHead>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Shift</TableHead>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Grade</TableHead>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Good</TableHead>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Cracked</TableHead>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Dirty</TableHead>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Total eggs</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {collections.map((row) => (
-                  <tr key={row.id}>
-                    <th scope="row">
+                  <TableRow key={row.id}>
+                    <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="row">
                       <time dateTime={row.collectionDate}>
                         {row.collectionDate}
                       </time>
-                    </th>
-                    <td>
+                    </TableHead>
+                    <TableCell className="px-3 whitespace-normal wrap-anywhere">
                       {shedNames.get(row.shedId) ?? <code>{row.shedId}</code>}
-                    </td>
-                    <td>{row.shift}</td>
-                    <td>
+                    </TableCell>
+                    <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.shift}</TableCell>
+                    <TableCell className="px-3 whitespace-normal wrap-anywhere">
                       {gradeNames.get(row.gradeId) ?? (
                         <code>{row.gradeId}</code>
                       )}
-                    </td>
-                    <td>{row.goodEggCount.toLocaleString('en-IN')}</td>
-                    <td>{row.crackedEggCount.toLocaleString('en-IN')}</td>
-                    <td>{row.dirtyEggCount.toLocaleString('en-IN')}</td>
-                    <td>{row.totalEggCount.toLocaleString('en-IN')}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.goodEggCount.toLocaleString('en-IN')}</TableCell>
+                    <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.crackedEggCount.toLocaleString('en-IN')}</TableCell>
+                    <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.dirtyEggCount.toLocaleString('en-IN')}</TableCell>
+                    <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.totalEggCount.toLocaleString('en-IN')}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
-          <Pagination
+          <FarmListPagination
+            path="/egg-collections"
             label="Egg collection pages"
-            page={list.data.page}
+            page={data.page}
             perPage={perPage}
             total={total}
-            busy={false}
-            onPageChange={setPage}
           />
         </>
       )}
-    </section>
+    </AdminPanel>
   );
 }

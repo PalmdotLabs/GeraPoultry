@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -6,7 +7,7 @@ import { HenDayScreen } from '@/components/admin/hen-day-screen';
 import { PageHeader } from '@/components/admin/page-header';
 import { getCookieSession } from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Hen-day production | Fieldbook' };
+export const metadata: Metadata = { title: 'Hen-day production' };
 
 export default async function HenDayPage({
   params,
@@ -24,9 +25,9 @@ export default async function HenDayPage({
   if (session.status === 'unauthenticated')
     redirect(`/login?next=${encodeURIComponent(path)}`);
   const back = (
-    <Link className="button button-secondary" href={`/flocks/${id}/mortality`}>
+    <Button asChild variant="outline"><Link  href={`/flocks/${id}/mortality`}>
       Back to live counts
-    </Link>
+    </Link></Button>
   );
 
   if (

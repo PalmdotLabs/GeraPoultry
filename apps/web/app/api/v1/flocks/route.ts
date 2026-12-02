@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createFlockRequestSchema, flockListSchema } from '@poultry/validation';
+import { createFlockRequestSchema } from '@poultry/validation';
 import {
   AdministrativeHttpError,
   adminResponseHeaders,
@@ -9,6 +9,8 @@ import {
   parsePagination,
   requireAdministrativeAccess,
 } from '@/lib/server/admin-api';
+
+import { listFlocks } from '@/lib/server/farm-lists';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,40 +23,7 @@ export async function GET(request: Request) {
       { requestId },
     );
     const { page, perPage } = parsePagination(request);
-    const start = (page - 1) * perPage;
-    const end = start + perPage - 1;
-    if (!Number.isSafeInteger(end)) {
-      throw new AdministrativeHttpError(
-        400,
-        'VALIDATION_ERROR',
-        'The page is out of range.',
-      );
-    }
-    const { data, count, error } = await supabase
-      .from('flocks')
-      .select(
-        'id,batchCode:batch_code,breedId:breed_id,arrivalDate:arrival_date,ageAtArrival:age_at_arrival,ageUnit:age_unit,birdsHoused:birds_housed,placements:flock_placements(shedId:shed_id,birdCount:bird_count)',
-        { count: 'exact' },
-      )
-      .order('arrival_date', { ascending: false })
-      .order('id')
-      .order('shed_id', { referencedTable: 'placements' })
-      .range(start, end);
-    let total = count;
-    if (error) {
-      if (error.code !== 'PGRST103') throw mapRpcError(error);
-      const remaining = await supabase
-        .from('flocks')
-        .select('id', { count: 'exact', head: true });
-      if (remaining.error) throw mapRpcError(remaining.error);
-      total = remaining.count;
-    }
-    const result = flockListSchema.parse({
-      flocks: data ?? [],
-      page,
-      perPage,
-      total,
-    });
+    const result = await listFlocks(supabase, { page, perPage });
     return NextResponse.json(
       { data: result },
       { headers: adminResponseHeaders },
@@ -66,12 +35,14 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const requestId = crypto.randomUUID();
+  const startedAt = performance.now();
   try {
     const { supabase, session } = await requireAdministrativeAccess(
       request,
       'flocks.create',
       { requestId, mutation: true },
     );
+    const accessMs = performance.now() - startedAt;
     const input = await parseJsonBody(request, createFlockRequestSchema);
     if (input.purchase && !session.permissions.includes('purchases.create'))
       throw new AdministrativeHttpError(
@@ -90,6 +61,7 @@ export async function POST(request: Request) {
       p_submission_id: input.submissionId,
       p_request_id: requestId,
     };
+    const rpcStartedAt = performance.now();
     const { data: id, error } = input.purchase
       ? await supabase.rpc('register_flock_with_purchase', {
           ...arrival,
@@ -102,7 +74,13 @@ export async function POST(request: Request) {
     if (!id) throw new Error('Flock registration did not return an ID.');
     return NextResponse.json(
       { data: { id } },
-      { status: 201, headers: adminResponseHeaders },
+      {
+        status: 201,
+        headers: {
+          ...adminResponseHeaders,
+          'Server-Timing': `access;dur=${accessMs.toFixed(1)}, registration;dur=${(performance.now() - rpcStartedAt).toFixed(1)}`,
+        },
+      },
     );
   } catch (caught) {
     return handleApiError(caught, requestId);

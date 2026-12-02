@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
-import type { Session } from '@poultry/validation';
-import { getCookieSession } from '@/lib/server/session-context';
+import {
+  getCookieSession,
+  type AuthenticatedSession,
+} from '@/lib/server/session-context';
 
 export type AdminPermission =
   | 'users.read'
@@ -15,7 +17,8 @@ export type AdminPermission =
   | 'eggs.collection.create';
 
 export type AdminAccess =
-  { status: 'allowed'; session: Session } | { status: 'forbidden' };
+  | ({ status: 'allowed' } & Pick<AuthenticatedSession, 'session' | 'supabase'>)
+  | { status: 'forbidden' };
 
 export async function getAdminAccess(
   permission: AdminPermission | readonly AdminPermission[],
@@ -38,5 +41,9 @@ export async function getAdminAccess(
     return { status: 'forbidden' };
   }
 
-  return { status: 'allowed', session: result.session };
+  return {
+    status: 'allowed',
+    session: result.session,
+    supabase: result.supabase,
+  };
 }

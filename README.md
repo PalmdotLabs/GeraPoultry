@@ -45,7 +45,7 @@ Use the standard commands so Next.js reads that file without overriding it:
 npx --yes pnpm@11.25.0 dev:web
 ```
 
-`dev:web` explicitly uses webpack for stable Fast Refresh in this workspace; production builds are unchanged. The `dev:web:local`, `start:web:local`, `build:web:local`, and `db:bootstrap` commands are only for the optional Docker-backed Supabase alternative below. They derive configuration from the local CLI and must not be mixed with hosted credentials.
+`dev:web` uses Turbopack. To run the webpack development server for troubleshooting, use `pnpm --filter @poultry/web dev:webpack`. The `dev:web:local`, `start:web:local`, `build:web:local`, and `db:bootstrap` commands are only for the optional Docker-backed Supabase alternative below. They derive configuration from the local CLI and must not be mixed with hosted credentials.
 
 For setup, also configure `SUPABASE_ENVIRONMENT=development`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_DB_URL` as server-only values in `apps/web/.env.local`. Use the Session pooler database URL when the direct host requires IPv6, as on this workstation; the guarded migration script rejects URLs belonging to another project. Public signup must remain disabled, and `HOSTED_ADMIN_EMAIL` plus `HOSTED_ADMIN_PASSWORD` are required only for initial administrator bootstrap. No secrets are committed or printed by these commands.
 

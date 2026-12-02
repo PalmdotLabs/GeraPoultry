@@ -1,4 +1,12 @@
 'use client';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
 
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { ApiClientError } from '@poultry/api-client';
@@ -118,11 +126,11 @@ export function FlockMortalityScreen({
     return <AdminLoadingState title="Returning to sign in" redirecting />;
 
   return (
-    <div className="admin-detail-stack">
+    <div className="grid min-w-0 gap-4">
       {saved && (
-        <p className="form-message form-success" role="status">
+        <FormFeedback tone="success"  role="status">
           Mortality recorded.
-        </p>
+        </FormFeedback>
       )}
       {counts.loading && !counts.data && (
         <AdminLoadingState title="Loading live bird counts" />
@@ -135,13 +143,13 @@ export function FlockMortalityScreen({
         />
       )}
       {counts.data && (
-        <section
-          className="admin-panel"
+        <AdminPanel
+          
           aria-labelledby="flock-counts-heading"
           aria-busy={counts.loading}
         >
-          <div className="admin-panel-heading">
-            <h2 id="flock-counts-heading">Live bird counts</h2>
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
+            <h2 className="text-lg font-semibold tracking-tight" id="flock-counts-heading">Live bird counts</h2>
           </div>
           {sheds.error && sheds.terminalStatus === null && (
             <AdminErrorState
@@ -150,51 +158,51 @@ export function FlockMortalityScreen({
               onRetry={sheds.reload}
             />
           )}
-          <div className="admin-table-wrap">
-            <table className="admin-table flock-counts-table">
-              <caption className="sr-only">
+          <div className="min-w-0 overflow-hidden rounded-lg border">
+            <Table className="bg-card [&_thead]:bg-muted/50 tabular-nums min-w-full [&_td]:max-w-72">
+              <TableCaption className="sr-only">
                 Original placements and current bird counts by shed
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Shed</th>
-                  <th scope="col">Initially placed</th>
-                  <th scope="col">Live birds</th>
-                </tr>
-              </thead>
-              <tbody>
+              </TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Shed</TableHead>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Initially placed</TableHead>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Live birds</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {placements.map(
                   ({ shedId: id, initialBirdCount, liveBirdCount }) => (
-                    <tr key={id}>
-                      <th scope="row">{title(id)}</th>
-                      <td>{initialBirdCount.toLocaleString('en-IN')}</td>
-                      <td>{liveBirdCount.toLocaleString('en-IN')}</td>
-                    </tr>
+                    <TableRow key={id}>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="row">{title(id)}</TableHead>
+                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{initialBirdCount.toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{liveBirdCount.toLocaleString('en-IN')}</TableCell>
+                    </TableRow>
                   ),
                 )}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row">Total</th>
-                  <td>{total(placements, 'initialBirdCount')}</td>
-                  <td>{total(placements, 'liveBirdCount')}</td>
-                </tr>
-              </tfoot>
-            </table>
+              </TableBody>
+              <TableFooter>
+                <TableRow>
+                  <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="row">Total</TableHead>
+                  <TableCell className="px-3 whitespace-normal wrap-anywhere">{total(placements, 'initialBirdCount')}</TableCell>
+                  <TableCell className="px-3 whitespace-normal wrap-anywhere">{total(placements, 'liveBirdCount')}</TableCell>
+                </TableRow>
+              </TableFooter>
+            </Table>
           </div>
-        </section>
+        </AdminPanel>
       )}
 
       {canRecord && counts.data && (
-        <section
-          className="admin-panel admin-form-panel"
+        <AdminPanel
+          
           aria-labelledby="mortality-form-heading"
         >
-          <div className="admin-panel-heading">
-            <h2 id="mortality-form-heading">Record mortality</h2>
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
+            <h2 className="text-lg font-semibold tracking-tight" id="mortality-form-heading">Record mortality</h2>
           </div>
           <form
-            className="admin-form"
+            className="grid min-w-0 gap-4"
             method="post"
             onSubmit={record}
             onChange={() => {
@@ -203,19 +211,19 @@ export function FlockMortalityScreen({
             }}
           >
             {saveError && (
-              <p className="form-message form-error" role="alert">
+              <FormFeedback tone="error"  role="alert">
                 {saveError}
-              </p>
+              </FormFeedback>
             )}
             <fieldset
-              className="flock-form-section"
+              className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold"
               disabled={pending || counts.loading}
             >
               <legend className="sr-only">Mortality details</legend>
-              <div className="flock-fields">
-                <div className="field">
-                  <label htmlFor="mortality-shed">Shed</label>
-                  <select
+              <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">
+                <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                  <Label htmlFor="mortality-shed">Shed</Label>
+                  <NativeSelect
                     id="mortality-shed"
                     required
                     value={shedId}
@@ -224,34 +232,34 @@ export function FlockMortalityScreen({
                       selected ? 'mortality-available' : undefined
                     }
                   >
-                    <option value="" disabled>
+                    <NativeSelectOption value="" disabled>
                       Choose a shed
-                    </option>
+                    </NativeSelectOption>
                     {placements.map(({ shedId: id }) => (
-                      <option key={id} value={id}>
+                      <NativeSelectOption key={id} value={id}>
                         {title(id)}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                   {selected && (
-                    <p id="mortality-available" className="field-hint">
+                    <p id="mortality-available" className="text-sm font-normal text-muted-foreground">
                       {selected.liveBirdCount.toLocaleString('en-IN')} live
                       birds in this shed
                     </p>
                   )}
                 </div>
-                <div className="field">
-                  <label htmlFor="mortality-date">Recorded date</label>
-                  <input
+                <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                  <Label htmlFor="mortality-date">Recorded date</Label>
+                  <Input
                     id="mortality-date"
                     name="recordedDate"
                     type="date"
                     required
                   />
                 </div>
-                <div className="field">
-                  <label htmlFor="mortality-count">Birds lost</label>
-                  <input
+                <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                  <Label htmlFor="mortality-count">Birds lost</Label>
+                  <Input
                     id="mortality-count"
                     name="birdCount"
                     type="number"
@@ -261,9 +269,9 @@ export function FlockMortalityScreen({
                     required
                   />
                 </div>
-                <div className="field">
-                  <label htmlFor="mortality-remarks">Remarks (optional)</label>
-                  <textarea
+                <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                  <Label htmlFor="mortality-remarks">Remarks (optional)</Label>
+                  <Textarea
                     id="mortality-remarks"
                     name="remarks"
                     maxLength={500}
@@ -272,17 +280,17 @@ export function FlockMortalityScreen({
                 </div>
               </div>
             </fieldset>
-            <div className="admin-form-actions">
-              <button
-                className="button button-primary"
+            <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+              <Button
+                
                 type="submit"
                 disabled={pending || counts.loading}
               >
                 {pending ? 'Saving…' : 'Record mortality'}
-              </button>
+              </Button>
             </div>
           </form>
-        </section>
+        </AdminPanel>
       )}
     </div>
   );

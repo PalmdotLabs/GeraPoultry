@@ -1,4 +1,10 @@
 'use client';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { Button } from '@/components/ui/button';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 
 import { useCallback, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -90,24 +96,24 @@ export function EggCollectionForm({
   const [sheds, grades] = setup.data;
   if (!sheds.length || !grades.length) {
     return (
-      <section className="admin-panel admin-form-panel">
-        <h2>Farm setup needed</h2>
+      <AdminPanel >
+        <h2 className="text-lg font-semibold tracking-tight">Farm setup needed</h2>
         <p>
           Add at least one shed and one egg grade before recording a collection.
         </p>
         {canManageSetup ? (
-          <Link className="button button-primary" href="/farm-setup">
+          <Button asChild><Link  href="/farm-setup">
             Go to farm setup
-          </Link>
+          </Link></Button>
         ) : (
           <p>Ask an administrator to complete farm setup.</p>
         )}
-      </section>
+      </AdminPanel>
     );
   }
 
   return (
-    <div className="admin-detail-stack">
+    <div className="grid min-w-0 gap-4">
       {flocks.error && flocks.terminalStatus === null && (
         <AdminErrorState
           title="Could not load flocks"
@@ -227,15 +233,15 @@ function EggCollectionFields({
   if (terminalStatus === 'redirecting')
     return <AdminLoadingState title="Returning to sign in" redirecting />;
   return (
-    <section className="admin-panel admin-form-panel">
+    <AdminPanel >
       {saved && (
-        <p className="form-message form-success" role="status">
+        <FormFeedback tone="success"  role="status">
           Egg collection recorded.{' '}
           <Link href="/egg-collections">View collections</Link>
-        </p>
+        </FormFeedback>
       )}
       <form
-        className="admin-form"
+        className="grid min-w-0 gap-4"
         method="post"
         onSubmit={save}
         onChange={() => {
@@ -244,20 +250,20 @@ function EggCollectionFields({
         }}
       >
         {error && (
-          <p className="form-message form-error" role="alert">
+          <FormFeedback tone="error"  role="alert">
             {error}
-          </p>
+          </FormFeedback>
         )}
-        <fieldset className="flock-form-section" disabled={pending}>
+        <fieldset className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold" disabled={pending}>
           <legend>Collection details</legend>
-          <div className="flock-fields">
-            <div className="field">
-              <label htmlFor="egg-date">Collection date</label>
-              <input id="egg-date" name="collectionDate" type="date" required />
+          <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">
+            <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+              <Label htmlFor="egg-date">Collection date</Label>
+              <Input id="egg-date" name="collectionDate" type="date" required />
             </div>
-            <div className="field">
-              <label htmlFor="egg-shift">Shift</label>
-              <input
+            <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+              <Label htmlFor="egg-shift">Shift</Label>
+              <Input
                 id="egg-shift"
                 name="shift"
                 required
@@ -265,9 +271,9 @@ function EggCollectionFields({
                 autoComplete="off"
               />
             </div>
-            <div className="field">
-              <label htmlFor="egg-shed">Shed</label>
-              <select
+            <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+              <Label htmlFor="egg-shed">Shed</Label>
+              <NativeSelect
                 id="egg-shed"
                 required
                 value={shedId}
@@ -276,78 +282,78 @@ function EggCollectionFields({
                   setFlockId('');
                 }}
               >
-                <option value="" disabled>
+                <NativeSelectOption value="" disabled>
                   Choose a shed
-                </option>
+                </NativeSelectOption>
                 {sheds.map(({ id, name }) => (
-                  <option key={id} value={id}>
+                  <NativeSelectOption key={id} value={id}>
                     {name}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
-            <div className="field">
-              <label htmlFor="egg-grade">Egg grade</label>
-              <select id="egg-grade" name="gradeId" required defaultValue="">
-                <option value="" disabled>
+            <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+              <Label htmlFor="egg-grade">Egg grade</Label>
+              <NativeSelect id="egg-grade" name="gradeId" required defaultValue="">
+                <NativeSelectOption value="" disabled>
                   Choose a grade
-                </option>
+                </NativeSelectOption>
                 {grades.map(({ id, name }) => (
-                  <option key={id} value={id}>
+                  <NativeSelectOption key={id} value={id}>
                     {name}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             {(choices.length > 0 || flockLoading) && (
-              <div className="field">
-                <label htmlFor="egg-flock">Flock (optional)</label>
-                <select
+              <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                <Label htmlFor="egg-flock">Flock (optional)</Label>
+                <NativeSelect
                   id="egg-flock"
                   value={flockId}
                   disabled={flockLoading}
                   onChange={(event) => setFlockId(event.target.value)}
                 >
-                  <option value="">
+                  <NativeSelectOption value="">
                     {flockLoading ? 'Loading flocks…' : 'Record against shed'}
-                  </option>
+                  </NativeSelectOption>
                   {choices.map(({ id, batchCode }) => (
-                    <option key={id} value={id}>
+                    <NativeSelectOption key={id} value={id}>
                       {batchCode}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
             )}
           </div>
         </fieldset>
         <fieldset
-          className="flock-form-section"
+          className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold"
           disabled={pending}
           aria-describedby="egg-tray-size"
         >
           <legend>Egg counts</legend>
-          <p id="egg-tray-size" className="field-hint">
+          <p id="egg-tray-size" className="text-sm font-normal text-muted-foreground">
             One tray holds {eggsPerTray} eggs. Blank counts are recorded as
             zero.
           </p>
           {qualityKeys.map((quality) => (
-            <fieldset className="flock-form-section egg-quality" key={quality}>
+            <fieldset className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold rounded-lg border bg-muted/30 p-3 sm:p-4 p-3" key={quality}>
               <legend>{qualities[quality]}</legend>
-              <div className="flock-fields">
+              <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">
                 {(['trays', 'looseEggs'] as const).map((key) => {
                   const id = `egg-${quality}-${key}`;
                   const label = key === 'trays' ? 'Trays' : 'Loose eggs';
                   return (
-                    <div className="field" key={key}>
-                      <label htmlFor={id}>
+                    <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full" key={key}>
+                      <Label htmlFor={id}>
                         {label}
                         <span className="sr-only">
                           {' '}
                           for {qualities[quality].toLowerCase()}
                         </span>
-                      </label>
-                      <input
+                      </Label>
+                      <Input
                         id={id}
                         type="number"
                         min={0}
@@ -367,20 +373,20 @@ function EggCollectionFields({
               </div>
             </fieldset>
           ))}
-          <p className="egg-total" role="status">
+          <p className="text-lg font-semibold tabular-nums" role="status">
             {total.toLocaleString('en-IN')} total eggs
           </p>
         </fieldset>
-        <div className="admin-form-actions">
-          <button
-            className="button button-primary"
+        <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+          <Button
+            
             type="submit"
             disabled={pending}
           >
             {pending ? 'Saving…' : 'Record collection'}
-          </button>
+          </Button>
         </div>
       </form>
-    </section>
+    </AdminPanel>
   );
 }

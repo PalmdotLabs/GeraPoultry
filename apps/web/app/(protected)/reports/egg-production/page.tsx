@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/button';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -7,7 +10,7 @@ import { ReportDateForm } from '@/components/admin/report-date-form';
 import { resolveReportDate } from '@/lib/server/report-date';
 import { getCookieSession } from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Daily egg production | Fieldbook' };
+export const metadata: Metadata = { title: 'Daily egg production' };
 
 export default async function DailyEggProductionPage({
   searchParams,
@@ -22,9 +25,9 @@ export default async function DailyEggProductionPage({
       title="Daily egg production"
       description="Review production by shed, grade and egg quality."
       actions={
-        <Link className="button button-secondary" href="/egg-collections">
+        <Button asChild variant="outline"><Link  href="/egg-collections">
           Egg collection
-        </Link>
+        </Link></Button>
       }
     />
   );
@@ -49,7 +52,7 @@ export default async function DailyEggProductionPage({
   return (
     <>
       {header}
-      <section className="admin-panel admin-form-panel">
+      <AdminPanel >
         <ReportDateForm date={date.success ? date.data : undefined} />
         {!date.success && <p role="alert">Choose a valid report date.</p>}
         {result?.error && (
@@ -61,13 +64,13 @@ export default async function DailyEggProductionPage({
           (result.data.length === 0 ? (
             <p>No egg collection was recorded on this date.</p>
           ) : (
-            <div className="admin-table-wrap">
-              <table className="admin-table">
-                <caption className="sr-only">
+            <div className="min-w-0 overflow-hidden rounded-lg border">
+              <Table className="bg-card [&_thead]:bg-muted/50 min-w-full [&_td]:max-w-72">
+                <TableCaption className="sr-only">
                   Egg production by shed and grade
-                </caption>
-                <thead>
-                  <tr>
+                </TableCaption>
+                <TableHeader>
+                  <TableRow>
                     {[
                       'Shed',
                       'Grade',
@@ -76,28 +79,28 @@ export default async function DailyEggProductionPage({
                       'Dirty or stained',
                       'Total',
                     ].map((label) => (
-                      <th scope="col" key={label}>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col" key={label}>
                         {label}
-                      </th>
+                      </TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {result.data.map((row) => (
-                    <tr key={`${row.shed_id}-${row.grade_id}`}>
-                      <td>{row.shed_name}</td>
-                      <td>{row.grade_name}</td>
-                      <td>{row.good_egg_count}</td>
-                      <td>{row.cracked_egg_count}</td>
-                      <td>{row.dirty_egg_count}</td>
-                      <td>{row.total_egg_count}</td>
-                    </tr>
+                    <TableRow key={`${row.shed_id}-${row.grade_id}`}>
+                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.shed_name}</TableCell>
+                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.grade_name}</TableCell>
+                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.good_egg_count}</TableCell>
+                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.cracked_egg_count}</TableCell>
+                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.dirty_egg_count}</TableCell>
+                      <TableCell className="px-3 whitespace-normal wrap-anywhere">{row.total_egg_count}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           ))}
-      </section>
+      </AdminPanel>
     </>
   );
 }

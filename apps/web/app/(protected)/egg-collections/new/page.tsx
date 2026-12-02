@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
@@ -6,7 +7,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { getAdminAccess } from '@/components/admin/server-access';
 
 export const metadata: Metadata = {
-  title: 'Record egg collection | Fieldbook',
+  title: 'Record egg collection',
 };
 
 export default async function RecordEggCollectionPage() {
@@ -22,9 +23,9 @@ export default async function RecordEggCollectionPage() {
         title="Record egg collection"
         description="Enter the tray and loose egg counts for a single shed, shift, and grade."
         actions={
-          <Link className="button button-secondary" href="/egg-collections">
+          <Button asChild variant="outline"><Link  href="/egg-collections">
             Back to collections
-          </Link>
+          </Link></Button>
         }
       />
       {session?.permissions.includes('farm.setup.read') ? (

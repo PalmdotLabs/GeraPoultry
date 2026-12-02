@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui/button';
 
 interface PaginationProps {
   label: string;
@@ -24,27 +25,27 @@ export function Pagination({
   const last = Math.min(page * perPage, total);
 
   return (
-    <nav className="admin-pagination" aria-label={label}>
+    <nav className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:gap-2" aria-label={label}>
       <p aria-live="polite">
         Showing {first}–{last} of {total}. Page {page} of {pageCount}.
       </p>
       <div>
-        <button
-          className="button button-secondary"
+        <Button variant="outline"
+          
           type="button"
           disabled={busy || page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
           Previous
-        </button>
-        <button
-          className="button button-secondary"
+        </Button>
+        <Button variant="outline"
+          
           type="button"
           disabled={busy || page >= pageCount}
           onClick={() => onPageChange(page + 1)}
         >
           Next
-        </button>
+        </Button>
       </div>
     </nav>
   );

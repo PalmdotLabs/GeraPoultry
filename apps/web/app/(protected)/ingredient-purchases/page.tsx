@@ -1,3 +1,4 @@
+import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
@@ -8,7 +9,7 @@ import {
 import { PageHeader } from '@/components/admin/page-header';
 import { getCookieSession } from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Ingredient purchases | Fieldbook' };
+export const metadata: Metadata = { title: 'Ingredient purchases' };
 
 export default async function IngredientPurchasesPage() {
   const access = await getCookieSession();
@@ -77,19 +78,19 @@ export default async function IngredientPurchasesPage() {
   return (
     <>
       {header}
-      <div className="admin-detail-stack">
+      <div className="grid min-w-0 gap-4">
         {canCreate && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Receive an ingredient</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Receive an ingredient</h2>
             <IngredientPurchaseForm
               ingredients={ingredients?.data ?? []}
               suppliers={suppliers?.data ?? []}
             />
-          </section>
+          </AdminPanel>
         )}
         {canRead && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Ingredient stock</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Ingredient stock</h2>
             {!stock?.data?.length ? (
               <p>No ingredients have been configured.</p>
             ) : (
@@ -106,11 +107,11 @@ export default async function IngredientPurchasesPage() {
                 )}
               </ul>
             )}
-          </section>
+          </AdminPanel>
         )}
         {canRead && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Recent purchases</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Recent purchases</h2>
             {!history?.data?.length ? (
               <p>No ingredient purchases recorded.</p>
             ) : (
@@ -132,7 +133,7 @@ export default async function IngredientPurchasesPage() {
                 )}
               </ul>
             )}
-          </section>
+          </AdminPanel>
         )}
         {canManage && <IngredientPurchaseSetup />}
       </div>

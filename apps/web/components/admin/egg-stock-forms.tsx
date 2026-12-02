@@ -1,4 +1,7 @@
 'use client';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Input } from '@/components/ui/input';
 
 import {
   eggStockRequestSchema,
@@ -27,7 +30,7 @@ export function EggStockSettingsForm({
       })}
     >
       <label>
-        <input
+        <input className="mt-0.5 size-4 shrink-0 accent-primary"
           type="checkbox"
           name="includeDirty"
           defaultChecked={includeDirty}
@@ -60,26 +63,26 @@ export function EggPurchaseForm({
         purchaseCost: String(fields.get('purchaseCost')),
       })}
     >
-      <div className="field">
-        <label htmlFor="egg-purchase-grade">Egg grade</label>
-        <select id="egg-purchase-grade" name="gradeId" required defaultValue="">
-          <option value="">Choose an egg grade</option>
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="egg-purchase-grade">Egg grade</Label>
+        <NativeSelect id="egg-purchase-grade" name="gradeId" required defaultValue="">
+          <NativeSelectOption value="">Choose an egg grade</NativeSelectOption>
           {grades.map(({ id, name }) => (
-            <option key={id} value={id}>
+            <NativeSelectOption key={id} value={id}>
               {name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </div>
-      <label className="field">
-        Supplier or source <input name="sourceName" maxLength={120} required />
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+        Supplier or source <Input name="sourceName" maxLength={120} required />
       </label>
-      <label className="field">
-        Purchase date <input name="purchasedOn" type="date" required />
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+        Purchase date <Input name="purchasedOn" type="date" required />
       </label>
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Egg count{' '}
-        <input
+        <Input
           name="eggCount"
           type="number"
           min={1}
@@ -88,9 +91,9 @@ export function EggPurchaseForm({
           required
         />
       </label>
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Purchase cost (₹)
-        <input
+        <Input
           name="purchaseCost"
           inputMode="decimal"
           pattern="[0-9]+(\.[0-9]+)?"
@@ -129,46 +132,46 @@ export function EggStorageForm({
         submissionId,
       })}
     >
-      <div className="field">
-        <label htmlFor="egg-storage-direction">Movement</label>
-        <select
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="egg-storage-direction">Movement</Label>
+        <NativeSelect
           id="egg-storage-direction"
           name="direction"
           defaultValue="store"
         >
-          <option value="store">Move to cold storage</option>
-          <option value="recover">Recover to available stock</option>
-        </select>
+          <NativeSelectOption value="store">Move to cold storage</NativeSelectOption>
+          <NativeSelectOption value="recover">Recover to available stock</NativeSelectOption>
+        </NativeSelect>
       </div>
-      <div className="field">
-        <label htmlFor="egg-storage-grade">Grade to move</label>
-        <select id="egg-storage-grade" name="gradeId" required defaultValue="">
-          <option value="">Choose an egg grade</option>
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="egg-storage-grade">Grade to move</Label>
+        <NativeSelect id="egg-storage-grade" name="gradeId" required defaultValue="">
+          <NativeSelectOption value="">Choose an egg grade</NativeSelectOption>
           {grades.map(({ id, name }) => (
-            <option key={id} value={id}>
+            <NativeSelectOption key={id} value={id}>
               {name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       {!includeDirty && (
-        <div className="field">
-          <label htmlFor="egg-storage-pool">Stock category</label>
-          <select id="egg-storage-pool" name="stockPool" defaultValue="counted">
-            <option value="counted">Eggs counted in the stock total</option>
-            <option value="dirty">
+        <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+          <Label htmlFor="egg-storage-pool">Stock category</Label>
+          <NativeSelect id="egg-storage-pool" name="stockPool" defaultValue="counted">
+            <NativeSelectOption value="counted">Eggs counted in the stock total</NativeSelectOption>
+            <NativeSelectOption value="dirty">
               Separately counted dirty or stained eggs
-            </option>
-          </select>
+            </NativeSelectOption>
+          </NativeSelect>
         </div>
       )}
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Movement date
-        <input name="movedOn" type="date" defaultValue={today} required />
+        <Input name="movedOn" type="date" defaultValue={today} required />
       </label>
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Eggs to move
-        <input
+        <Input
           name="eggCount"
           type="number"
           min={1}

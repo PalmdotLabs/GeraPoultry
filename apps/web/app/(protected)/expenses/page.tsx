@@ -1,3 +1,4 @@
+import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
@@ -10,7 +11,7 @@ import { ReportDateForm } from '@/components/admin/report-date-form';
 import { resolveReportDate } from '@/lib/server/report-date';
 import { getCookieSession } from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Expenses | Fieldbook' };
+export const metadata: Metadata = { title: 'Expenses' };
 
 export default async function ExpensesPage({
   searchParams,
@@ -73,16 +74,16 @@ export default async function ExpensesPage({
   return (
     <>
       {header}
-      <div className="admin-detail-stack">
+      <div className="grid min-w-0 gap-4">
         {canCreate && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Record an expense</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Record an expense</h2>
             <ExpenseForm categories={categories?.data ?? []} />
-          </section>
+          </AdminPanel>
         )}
         {canRead && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Expenses by date</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Expenses by date</h2>
             <ReportDateForm date={date.success ? date.data : undefined} />
             {!date.success && <p role="alert">Choose a valid report date.</p>}
             {totals?.data &&
@@ -90,7 +91,7 @@ export default async function ExpensesPage({
                 <p>No expenses recorded on this date.</p>
               ) : (
                 <>
-                  <h3>Category totals</h3>
+                  <h3 className="text-sm font-semibold">Category totals</h3>
                   <ul>
                     {totals.data.map((row) => (
                       <li key={row.category_id}>
@@ -102,7 +103,7 @@ export default async function ExpensesPage({
               ))}
             {Boolean(history?.data?.length) && (
               <>
-                <h3>Expense records (up to 50)</h3>
+                <h3 className="text-sm font-semibold">Expense records (up to 50)</h3>
                 <ul>
                   {history?.data?.map((row) => (
                     <li key={row.id}>
@@ -113,13 +114,13 @@ export default async function ExpensesPage({
                 </ul>
               </>
             )}
-          </section>
+          </AdminPanel>
         )}
         {canManage && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Expense categories</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Expense categories</h2>
             <ExpenseCategoryForm />
-          </section>
+          </AdminPanel>
         )}
       </div>
     </>

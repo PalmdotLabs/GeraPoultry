@@ -1,4 +1,9 @@
 'use client';
+import { Button } from '@/components/ui/button';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
 
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
@@ -32,9 +37,9 @@ export function UsersScreen({ canManage }: { canManage: boolean }) {
         description="Review Auth identity, profile access, invitations, and assigned roles."
         actions={
           canManage ? (
-            <Link className="button button-primary" href="/users/invite">
+            <Button asChild><Link  href="/users/invite">
               Invite user
-            </Link>
+            </Link></Button>
           ) : undefined
         }
       />
@@ -61,10 +66,10 @@ export function UsersScreen({ canManage }: { canManage: boolean }) {
       ) : null}
 
       {terminalStatus === null && !loading && data ? (
-        <section className="admin-panel" aria-labelledby="users-list-heading">
-          <div className="admin-panel-heading">
+        <AdminPanel  aria-labelledby="users-list-heading">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
             <div>
-              <h2 id="users-list-heading">User directory</h2>
+              <h2 className="text-lg font-semibold tracking-tight" id="users-list-heading">User directory</h2>
               <p>
                 Accounts are ordered by email and ID, exactly as returned by the
                 server.
@@ -73,64 +78,64 @@ export function UsersScreen({ canManage }: { canManage: boolean }) {
           </div>
 
           {data.users.length === 0 ? (
-            <div className="admin-empty" role="status">
-              <h3>No users found</h3>
+            <EmptyRecords  role="status">
+              <h3 className="text-sm font-semibold">No users found</h3>
               <p>
                 There are no accounts on this page. Return to the first page or
                 invite a user if you have management access.
               </p>
               {page > 1 ? (
-                <button
-                  className="button button-secondary"
+                <Button variant="outline"
+                  
                   type="button"
                   onClick={() => setPage(1)}
                 >
                   Return to first page
-                </button>
+                </Button>
               ) : null}
-            </div>
+            </EmptyRecords>
           ) : (
             <>
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <caption className="sr-only">
+              <div className="min-w-0 overflow-hidden rounded-lg border">
+                <Table className="bg-card [&_thead]:bg-muted/50 min-w-full [&_td]:max-w-72">
+                  <TableCaption className="sr-only">
                     Administrative users, page {data.page}
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">User</th>
-                      <th scope="col">Profile</th>
-                      <th scope="col">Invitation and confirmation</th>
-                      <th scope="col">Last sign-in</th>
-                      <th scope="col">Roles</th>
-                      <th scope="col">
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">User</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Profile</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Invitation and confirmation</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Last sign-in</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Roles</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">
                         <span className="sr-only">Actions</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {data.users.map((user) => (
-                      <tr key={user.id}>
-                        <th scope="row">
+                      <TableRow key={user.id}>
+                        <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="row">
                           <Link
-                            className="admin-user-link"
+                            className="font-semibold text-primary underline-offset-4 hover:underline"
                             href={`/users/${user.id}`}
                           >
                             {user.displayName}
                           </Link>
-                          <span className="admin-secondary-text">
+                          <span className="text-sm text-muted-foreground">
                             {user.email ?? 'No email recorded'}
                           </span>
-                        </th>
-                        <td>
-                          <span
-                            className={`admin-badge ${user.isActive ? 'admin-badge-active' : 'admin-badge-inactive'}`}
+                        </TableHead>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
+                          <Badge
+                            variant={user.isActive ? 'secondary' : 'outline'}
                           >
                             {user.isActive ? 'Active' : 'Inactive'}
-                          </span>
-                        </td>
-                        <td>
-                          <ul className="admin-event-list">
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
+                          <ul className="grid list-none gap-1 p-0 text-sm">
                             <li>
                               {user.invitedAt ? (
                                 <>
@@ -156,18 +161,18 @@ export function UsersScreen({ canManage }: { canManage: boolean }) {
                               )}
                             </li>
                           </ul>
-                        </td>
-                        <td>
+                        </TableCell>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
                           {user.lastSignInAt ? (
                             <AdminTimestamp value={user.lastSignInAt} />
                           ) : (
                             'Never'
                           )}
-                        </td>
-                        <td>
+                        </TableCell>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
                           {user.roles.length ? (
                             <ul
-                              className="role-list admin-role-list"
+                              className="flex list-none flex-wrap gap-2 p-0 [&>li]:flex [&>li]:min-w-0 [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-1.5 [&>li]:rounded-md [&>li]:bg-muted [&>li]:px-2 [&>li]:py-1 [&>li>code]:text-xs [&>li>code]:text-muted-foreground grid list-none gap-1 p-0 text-sm"
                               aria-label={`Roles assigned to ${user.displayName}`}
                             >
                               {user.roles.map((role) => (
@@ -178,24 +183,24 @@ export function UsersScreen({ canManage }: { canManage: boolean }) {
                               ))}
                             </ul>
                           ) : (
-                            <span className="admin-secondary-text">
+                            <span className="text-sm text-muted-foreground">
                               No roles assigned
                             </span>
                           )}
-                        </td>
-                        <td>
+                        </TableCell>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
                           <Link
-                            className="text-link"
+                            className="font-medium text-primary underline underline-offset-4 hover:text-foreground"
                             href={`/users/${user.id}`}
                             aria-label={`View ${user.displayName}`}
                           >
                             View
                           </Link>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
               <Pagination
                 label="User pages"
@@ -207,7 +212,7 @@ export function UsersScreen({ canManage }: { canManage: boolean }) {
               />
             </>
           )}
-        </section>
+        </AdminPanel>
       ) : null}
     </>
   );

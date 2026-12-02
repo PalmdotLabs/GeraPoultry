@@ -1,6 +1,11 @@
 import type { Metadata } from 'next';
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
+import {
+  EggRecordPanel,
+  EggRecordsUnavailable,
+} from '@/components/admin/egg-record-panel';
 import {
   CustomerForm,
   EggSaleForm,
@@ -10,9 +15,14 @@ import {
 } from '@/components/admin/egg-sales-forms';
 import { PageHeader } from '@/components/admin/page-header';
 import { currentFarmDate } from '@/lib/server/report-date';
-import { getCookieSession } from '@/lib/server/session-context';
+import {
+  getCookieSession,
+  type AuthenticatedSession,
+} from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Egg sales | Fieldbook' };
+type FarmDatabase = AuthenticatedSession['supabase'];
+
+export const metadata: Metadata = { title: 'Egg sales' };
 
 const trayActivities = {
   good: 'Good return',
@@ -30,14 +40,20 @@ export default async function EggSalesPage() {
       description="Record sales, customer payments and tray activity."
     />
   );
-  if (access.status === 'forbidden')
-    return (
-      <>
-        {header}
+  return (
+    <>
+      {header}
+      {access.status === 'forbidden' ? (
         <AdminForbiddenState />
-      </>
-    );
-  const { supabase, session } = access;
+      ) : (
+        <EggSalesContent access={access} />
+      )}
+    </>
+  );
+}
+
+function EggSalesContent({ access }: { access: AuthenticatedSession }) {
+  const { session, supabase } = access;
   const can = (code: string) => session.permissions.includes(code);
   const canSell = can('eggs.sales.create');
   const readSales = can('eggs.sales.read');
@@ -60,287 +76,299 @@ export default async function EggSalesPage() {
       readPurchases,
     ].some(Boolean)
   )
-    return (
-      <>
-        {header}
-        <AdminForbiddenState />
-      </>
-    );
+    return <AdminForbiddenState />;
 
   const today = currentFarmDate();
-  const [
-    customers,
-    grades,
-    sales,
-    openSales,
-    receivables,
-    payments,
-    plastic,
-    returns,
-    dispatches,
-    suppliers,
-    paperPurchases,
-  ] = await Promise.all([
-    canSell || canReturn
-      ? supabase.from('customers').select('id,name').order('name')
-      : null,
-    canSell || readSales ? supabase.rpc('get_egg_saleable_stock') : null,
-    readSales
-      ? supabase
-          .from('egg_sale_history')
-          .select('*')
-          .order('sold_on', { ascending: false })
-          .order('id')
-          .limit(50)
-      : null,
-    canPay || readFinance
-      ? supabase.rpc('get_customer_open_sales', { p_today: today })
-      : null,
-    readFinance
-      ? supabase.rpc('get_customer_receivable_totals', { p_today: today })
-      : null,
-    readFinance
-      ? supabase
-          .from('customer_payment_history')
-          .select('*')
-          .order('paid_on', { ascending: false })
-          .order('id')
-          .limit(50)
-      : null,
-    readTrays ? supabase.rpc('get_plastic_tray_balances') : null,
+  return (
+    <div className="grid min-w-0 gap-4">
+      {canSell && (
+        <EggRecordPanel title="Record a sale">
+          {saleForm(supabase, today)}
+        </EggRecordPanel>
+      )}
+      {readSales && (
+        <EggRecordPanel title="Recent egg sales">
+          {recentSales(supabase)}
+        </EggRecordPanel>
+      )}
+      {canPay && (
+        <EggRecordPanel title="Record a customer payment">
+          {paymentForm(supabase, today)}
+        </EggRecordPanel>
+      )}
+      {readFinance && (
+        <EggRecordPanel
+          title="Customer receivables"
+          headingId="customer-receivables"
+        >
+          {receivablesPanel(supabase, today)}
+        </EggRecordPanel>
+      )}
+      {(canReturn || readTrays) && (
+        <EggRecordPanel title="Plastic trays">
+          {plasticTrays(supabase, today, canReturn, readTrays, isAdmin)}
+        </EggRecordPanel>
+      )}
+      {(canPurchase || readPurchases || readTrays) && (
+        <EggRecordPanel title="Paper trays">
+          {paperTrays(supabase, today, canPurchase, readPurchases, readTrays)}
+        </EggRecordPanel>
+      )}
+      {isAdmin && (
+        <EggRecordPanel title="Customer setup">
+          <CustomerForm />
+        </EggRecordPanel>
+      )}
+    </div>
+  );
+}
+
+// Materialize the shared query builders once per server render.
+const loadCustomers = cache((db: FarmDatabase) =>
+  Promise.resolve(db.from('customers').select('id,name').order('name')),
+);
+const loadOpenSales = cache((db: FarmDatabase, today: string) =>
+  Promise.resolve(db.rpc('get_customer_open_sales', { p_today: today })),
+);
+
+async function saleForm(db: FarmDatabase, today: string) {
+  const [customers, grades] = await Promise.all([
+    loadCustomers(db),
+    db.rpc('get_egg_saleable_stock'),
+  ]);
+  if (customers.error || grades.error) return <EggRecordsUnavailable />;
+  const gradeOptions = grades.data.map((row) => ({
+    id: row.grade_id,
+    name: `${row.grade_name} · ${row.available_eggs} sellable`,
+  }));
+  return (
+    <EggSaleForm
+      customers={customers.data}
+      grades={gradeOptions}
+      today={today}
+    />
+  );
+}
+
+async function recentSales(db: FarmDatabase) {
+  const sales = await db
+    .from('egg_sale_history')
+    .select(
+      'id,customer_name,sold_on,grade_name,egg_count,unit_price,total_amount,tray_count,tray_type,payment_terms,due_on',
+    )
+    .order('sold_on', { ascending: false })
+    .order('id')
+    .limit(50);
+  if (sales.error) return <EggRecordsUnavailable />;
+  return !sales.data.length ? (
+    <p>No egg sales recorded.</p>
+  ) : (
+    <ul>
+      {sales.data.map((row) => (
+        <li key={row.id}>
+          #{reference(row.id)} · {row.customer_name} · {row.sold_on} ·{' '}
+          {row.grade_name} · {row.egg_count} eggs at ₹{row.unit_price}
+          /egg · ₹{row.total_amount} · {row.tray_count} {row.tray_type} trays ·{' '}
+          {row.payment_terms} · Due {row.due_on}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+async function paymentForm(db: FarmDatabase, today: string) {
+  const openSales = await loadOpenSales(db, today);
+  if (openSales.error) return <EggRecordsUnavailable />;
+  const options = openSales.data.map((row) => ({
+    id: row.id,
+    name: `${row.customer_name} · ${row.sold_on} · #${reference(row.id)} · ₹${row.outstanding} due`,
+  }));
+  return <SalePaymentForm sales={options} today={today} />;
+}
+
+async function receivablesPanel(db: FarmDatabase, today: string) {
+  const [receivables, openSales, payments] = await Promise.all([
+    db.rpc('get_customer_receivable_totals', { p_today: today }),
+    loadOpenSales(db, today),
+    db
+      .from('customer_payment_history')
+      .select('id,customer_name,sale_id,paid_on,amount')
+      .order('paid_on', { ascending: false })
+      .order('id')
+      .limit(50),
+  ]);
+  if (receivables.error || openSales.error || payments.error)
+    return <EggRecordsUnavailable />;
+  return (
+    <>
+      {!receivables?.data?.length ? (
+        <p>No outstanding customer balances.</p>
+      ) : (
+        <ul>
+          {receivables.data.map((row) => (
+            <li key={row.customer_id}>
+              {row.customer_name} · ₹{row.outstanding} outstanding · ₹
+              {row.overdue_amount} overdue
+            </li>
+          ))}
+        </ul>
+      )}
+      {!!openSales?.data?.length && (
+        <>
+          <h3 className="text-sm font-semibold">Open sales</h3>
+          <ul>
+            {openSales.data.map((row) => (
+              <li key={row.id}>
+                {row.customer_name} · #{reference(row.id)} · ₹{row.paid_amount}{' '}
+                paid · ₹{row.outstanding} due {row.due_on}
+                {row.overdue && ' · Overdue'}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {!!payments?.data?.length && (
+        <>
+          <h3 className="text-sm font-semibold">Recent payments</h3>
+          <ul>
+            {payments.data.map((row) => (
+              <li key={row.id}>
+                {row.customer_name} · #{reference(row.sale_id)} · {row.paid_on}{' '}
+                · ₹{row.amount}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+async function plasticTrays(
+  db: FarmDatabase,
+  today: string,
+  canReturn: boolean,
+  readTrays: boolean,
+  isAdmin: boolean,
+) {
+  const [customers, plastic, returns] = await Promise.all([
+    canReturn ? loadCustomers(db) : null,
+    readTrays ? db.rpc('get_plastic_tray_balances') : null,
     readTrays
-      ? supabase
+      ? db
           .from('plastic_tray_history')
-          .select('*')
+          .select('id,customer_name,recorded_on,kind,quantity')
           .order('recorded_on', { ascending: false })
           .order('id')
           .limit(50)
       : null,
-    readTrays ? supabase.rpc('get_paper_tray_dispatches') : null,
-    canPurchase
-      ? supabase.from('suppliers').select('id,name').order('name')
-      : null,
+  ]);
+  if (customers?.error || plastic?.error || returns?.error)
+    return <EggRecordsUnavailable />;
+  return (
+    <>
+      {canReturn && (
+        <PlasticTrayForm
+          customers={customers?.data ?? []}
+          canAdjust={isAdmin}
+          today={today}
+        />
+      )}
+      {plastic?.data &&
+        (plastic.data.length ? (
+          <ul>
+            {plastic.data.map((row) => (
+              <li key={row.customer_id}>
+                {row.customer_name} · {row.issued} issued · {row.good} good
+                returns · {row.damaged} damaged returns · {row.adjustments}{' '}
+                adjusted · {row.outstanding} outstanding
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No plastic trays have been issued.</p>
+        ))}
+      {!!returns?.data?.length && (
+        <>
+          <h3 className="text-sm font-semibold">Recent tray activity</h3>
+          <ul>
+            {returns.data.map((row) => (
+              <li key={row.id}>
+                {row.customer_name} · {row.recorded_on} ·{' '}
+                {trayActivities[row.kind as keyof typeof trayActivities]} ·{' '}
+                {row.quantity}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+async function paperTrays(
+  db: FarmDatabase,
+  today: string,
+  canPurchase: boolean,
+  readPurchases: boolean,
+  readTrays: boolean,
+) {
+  const [suppliers, paperPurchases, dispatches] = await Promise.all([
+    canPurchase ? db.from('suppliers').select('id,name').order('name') : null,
     readPurchases
-      ? supabase
+      ? db
           .from('paper_tray_purchase_history')
-          .select('*')
+          .select('id,supplier_name,purchased_on,quantity,purchase_cost')
           .order('purchased_on', { ascending: false })
           .order('id')
           .limit(50)
       : null,
+    readTrays ? db.rpc('get_paper_tray_dispatches') : null,
   ]);
-  const messages = [
-    customers,
-    grades,
-    sales,
-    openSales,
-    receivables,
-    payments,
-    plastic,
-    returns,
-    dispatches,
-    suppliers,
-    paperPurchases,
-  ];
-  if (messages.some((result) => result?.error))
-    return (
-      <>
-        {header}
-        <p role="alert">
-          Could not load egg sales records. Reload to try again.
-        </p>
-      </>
-    );
-
-  const customerOptions = customers?.data ?? [];
-  const gradeOptions =
-    grades?.data?.map((row) => ({
-      id: row.grade_id,
-      name: `${row.grade_name} · ${row.available_eggs} sellable`,
-    })) ?? [];
-  const paymentOptions =
-    openSales?.data?.map((row) => ({
-      id: row.id,
-      name: `${row.customer_name} · ${row.sold_on} · #${reference(row.id)} · ₹${row.outstanding} due`,
-    })) ?? [];
-
+  if (suppliers?.error || paperPurchases?.error || dispatches?.error)
+    return <EggRecordsUnavailable />;
   return (
     <>
-      {header}
-      <div className="admin-detail-stack">
-        {canSell && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Record a sale</h2>
-            <EggSaleForm
-              customers={customerOptions}
-              grades={gradeOptions}
-              today={today}
-            />
-          </section>
-        )}
-        {sales?.data && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Recent egg sales</h2>
-            {!sales.data.length ? (
-              <p>No egg sales recorded.</p>
-            ) : (
-              <ul>
-                {sales.data.map((row) => (
-                  <li key={row.id}>
-                    #{reference(row.id)} · {row.customer_name} · {row.sold_on} ·{' '}
-                    {row.grade_name} · {row.egg_count} eggs at ₹{row.unit_price}
-                    /egg · ₹{row.total_amount} · {row.tray_count}{' '}
-                    {row.tray_type} trays · {row.payment_terms} · Due{' '}
-                    {row.due_on}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-        {canPay && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Record a customer payment</h2>
-            <SalePaymentForm sales={paymentOptions} today={today} />
-          </section>
-        )}
-        {readFinance && (
-          <section className="admin-panel admin-form-panel">
-            <h2 id="customer-receivables">Customer receivables</h2>
-            {!receivables?.data?.length ? (
-              <p>No outstanding customer balances.</p>
-            ) : (
-              <ul>
-                {receivables.data.map((row) => (
-                  <li key={row.customer_id}>
-                    {row.customer_name} · ₹{row.outstanding} outstanding · ₹
-                    {row.overdue_amount} overdue
-                  </li>
-                ))}
-              </ul>
-            )}
-            {!!openSales?.data?.length && (
-              <>
-                <h3>Open sales</h3>
-                <ul>
-                  {openSales.data.map((row) => (
-                    <li key={row.id}>
-                      {row.customer_name} · #{reference(row.id)} · ₹
-                      {row.paid_amount} paid · ₹{row.outstanding} due{' '}
-                      {row.due_on}
-                      {row.overdue && ' · Overdue'}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {!!payments?.data?.length && (
-              <>
-                <h3>Recent payments</h3>
-                <ul>
-                  {payments.data.map((row) => (
-                    <li key={row.id}>
-                      {row.customer_name} · #{reference(row.sale_id)} ·{' '}
-                      {row.paid_on} · ₹{row.amount}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
-        )}
-        {(canReturn || readTrays) && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Plastic trays</h2>
-            {canReturn && (
-              <PlasticTrayForm
-                customers={customerOptions}
-                canAdjust={isAdmin}
-                today={today}
-              />
-            )}
-            {plastic?.data &&
-              (plastic.data.length ? (
-                <ul>
-                  {plastic.data.map((row) => (
-                    <li key={row.customer_id}>
-                      {row.customer_name} · {row.issued} issued · {row.good}{' '}
-                      good returns · {row.damaged} damaged returns ·{' '}
-                      {row.adjustments} adjusted · {row.outstanding} outstanding
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>No plastic trays have been issued.</p>
+      {canPurchase && (
+        <PaperTrayPurchaseForm
+          suppliers={suppliers?.data ?? []}
+          today={today}
+        />
+      )}
+      {paperPurchases?.data && (
+        <>
+          <h3 className="text-sm font-semibold">Recent paper tray purchases</h3>
+          {paperPurchases.data.length ? (
+            <ul>
+              {paperPurchases.data.map((row) => (
+                <li key={row.id}>
+                  {row.supplier_name} · {row.purchased_on} · {row.quantity}{' '}
+                  trays · ₹{row.purchase_cost}
+                </li>
               ))}
-            {!!returns?.data?.length && (
-              <>
-                <h3>Recent tray activity</h3>
-                <ul>
-                  {returns.data.map((row) => (
-                    <li key={row.id}>
-                      {row.customer_name} · {row.recorded_on} ·{' '}
-                      {trayActivities[row.kind as keyof typeof trayActivities]}{' '}
-                      · {row.quantity}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
-        )}
-        {(canPurchase || readPurchases || readTrays) && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Paper trays</h2>
-            {canPurchase && (
-              <PaperTrayPurchaseForm
-                suppliers={suppliers?.data ?? []}
-                today={today}
-              />
-            )}
-            {paperPurchases?.data && (
-              <>
-                <h3>Recent paper tray purchases</h3>
-                {paperPurchases.data.length ? (
-                  <ul>
-                    {paperPurchases.data.map((row) => (
-                      <li key={row.id}>
-                        {row.supplier_name} · {row.purchased_on} ·{' '}
-                        {row.quantity} trays · ₹{row.purchase_cost}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>No paper tray purchases recorded.</p>
-                )}
-              </>
-            )}
-            {dispatches?.data && (
-              <>
-                <h3>Recent paper tray dispatches</h3>
-                {dispatches.data.length ? (
-                  <ul>
-                    {dispatches.data.map((row) => (
-                      <li key={row.sale_id}>
-                        {row.customer_name} · {row.sold_on} · {row.quantity}{' '}
-                        paper trays
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>No paper trays dispatched.</p>
-                )}
-              </>
-            )}
-          </section>
-        )}
-        {isAdmin && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Customer setup</h2>
-            <CustomerForm />
-          </section>
-        )}
-      </div>
+            </ul>
+          ) : (
+            <p>No paper tray purchases recorded.</p>
+          )}
+        </>
+      )}
+      {dispatches?.data && (
+        <>
+          <h3 className="text-sm font-semibold">Recent paper tray dispatches</h3>
+          {dispatches.data.length ? (
+            <ul>
+              {dispatches.data.map((row) => (
+                <li key={row.sale_id}>
+                  {row.customer_name} · {row.sold_on} · {row.quantity} paper
+                  trays
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No paper trays dispatched.</p>
+          )}
+        </>
+      )}
     </>
   );
 }

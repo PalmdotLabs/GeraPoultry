@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
 import { getAdminAccess } from '@/components/admin/server-access';
 
-export const metadata: Metadata = { title: 'Users | Fieldbook' };
+export const metadata: Metadata = { title: 'Users' };
 
 export default async function UsersPage() {
   const access = await getAdminAccess('users.read', '/users');

@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -7,7 +8,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { getCookieSession } from '@/lib/server/session-context';
 
 export const metadata: Metadata = {
-  title: 'Flock counts and mortality | Fieldbook',
+  title: 'Flock counts and mortality',
 };
 
 export default async function FlockMortalityPage({
@@ -28,9 +29,9 @@ export default async function FlockMortalityPage({
     redirect(`/login?next=${encodeURIComponent(path)}`);
 
   const back = (
-    <Link className="button button-secondary" href="/flocks">
+    <Button asChild variant="outline"><Link  href="/flocks">
       Back to flocks
-    </Link>
+    </Link></Button>
   );
   if (
     access.status === 'forbidden' ||
@@ -64,25 +65,25 @@ export default async function FlockMortalityPage({
         actions={
           <>
             {access.session.permissions.includes('eggs.collection.read') && (
-              <Link
-                className="button button-primary"
+              <Button asChild><Link
+                
                 href={`/flocks/${id}/hen-day`}
               >
                 Hen-day production
-              </Link>
+              </Link></Button>
             )}
-            <Link
-              className="button button-secondary"
+            <Button asChild variant="outline"><Link
+              
               href={`/flocks/${id}/movements`}
             >
               Shed movements
-            </Link>
-            <Link
-              className="button button-secondary"
+            </Link></Button>
+            <Button asChild variant="outline"><Link
+              
               href={`/flocks/${id}/health`}
             >
               Flock health
-            </Link>
+            </Link></Button>
             {back}
           </>
         }

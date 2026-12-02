@@ -1,12 +1,14 @@
 'use client';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { Button } from '@/components/ui/button';
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 export function SignInForm({ next }: { next: string }) {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -31,15 +33,15 @@ export function SignInForm({ next }: { next: string }) {
       return;
     }
 
-    router.replace(next);
-    router.refresh();
+    // Start a fresh document with the new session cookies and router cache.
+    window.location.replace(window.location.origin + next);
   }
 
   return (
-    <form className="auth-form" method="post" onSubmit={signIn}>
-      <div className="field">
-        <label htmlFor="email">Email address</label>
-        <input
+    <form className="grid min-w-0 gap-4" method="post" onSubmit={signIn}>
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="email">Email address</Label>
+        <Input
           id="email"
           name="email"
           type="email"
@@ -50,12 +52,12 @@ export function SignInForm({ next }: { next: string }) {
           autoFocus
         />
       </div>
-      <div className="field">
-        <div className="field-label-row">
-          <label htmlFor="password">Password</label>
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Label htmlFor="password">Password</Label>
           <Link href="/forgot-password">Forgot password?</Link>
         </div>
-        <input
+        <Input
           id="password"
           name="password"
           type="password"
@@ -66,17 +68,17 @@ export function SignInForm({ next }: { next: string }) {
         />
       </div>
       {error ? (
-        <p className="form-message form-error" role="alert">
+        <FormFeedback tone="error"  role="alert">
           {error}
-        </p>
+        </FormFeedback>
       ) : null}
-      <button
-        className="button button-primary button-full"
+      <Button
+        className="w-full"
         type="submit"
         disabled={pending}
       >
         {pending ? 'Signing in…' : 'Sign in'}
-      </button>
+      </Button>
     </form>
   );
 }

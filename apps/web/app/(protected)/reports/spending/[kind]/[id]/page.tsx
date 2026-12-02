@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button';
+import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -16,7 +18,7 @@ import {
 } from '@/lib/server/spending-report';
 
 export const metadata: Metadata = {
-  title: 'Spending source record | Fieldbook',
+  title: 'Spending source record',
 };
 const report = '/reports/spending';
 
@@ -57,9 +59,9 @@ export default async function SpendingRecordPage({
     .eq('record_id', id)
     .maybeSingle();
   const actions = (
-    <Link className="button button-secondary" href={back}>
+    <Button asChild variant="outline"><Link  href={back}>
       Back to spending report
-    </Link>
+    </Link></Button>
   );
   if (error)
     return (
@@ -82,8 +84,8 @@ export default async function SpendingRecordPage({
         description="Spending source record"
         actions={actions}
       />
-      <section className="admin-panel admin-form-panel">
-        <h2>Recorded details</h2>
+      <AdminPanel >
+        <h2 className="text-lg font-semibold tracking-tight">Recorded details</h2>
         <dl>
           <div>
             <dt>Category</dt>
@@ -128,10 +130,10 @@ export default async function SpendingRecordPage({
             <dd>{record.record_id}</dd>
           </div>
         </dl>
-        <Link className="text-link" href={spendingSources[record.record_type]}>
+        <Link className="font-medium text-primary underline underline-offset-4 hover:text-foreground" href={spendingSources[record.record_type]}>
           Open workflow
         </Link>
-      </section>
+      </AdminPanel>
     </>
   );
 }

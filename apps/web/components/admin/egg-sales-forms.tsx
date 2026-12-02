@@ -1,4 +1,5 @@
 'use client';
+import { Input } from '@/components/ui/input';
 
 import {
   eggSalesRequestSchema,
@@ -27,9 +28,9 @@ function CountField({
   allowZero?: boolean;
 }) {
   return (
-    <label className="field">
+    <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
       {label}
-      <input
+      <Input
         type="number"
         name={name}
         min={allowZero ? 0 : 1}
@@ -49,9 +50,9 @@ export function CustomerForm() {
       submit={submit}
       makeRequest={(f) => ({ action: 'customer', name: String(f.get('name')) })}
     >
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Customer name
-        <input name="name" maxLength={120} required />
+        <Input name="name" maxLength={120} required />
       </label>
     </OperationForm>
   );
@@ -101,9 +102,9 @@ export function EggSaleForm({
         ]}
       />
       <CountField name="trayCount" label="Trays dispatched" allowZero />
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Payment terms
-        <input name="terms" required maxLength={120} />
+        <Input name="terms" required maxLength={120} />
       </label>
       <DateField name="dueOn" label="Due date" />
     </OperationForm>

@@ -1,4 +1,8 @@
 'use client';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -67,38 +71,38 @@ export function ResetPasswordForm({ initialError }: { initialError: boolean }) {
 
   if (sessionState === 'loading') {
     return (
-      <p className="form-message" role="status">
+      <FormFeedback  role="status">
         Checking your reset link…
-      </p>
+      </FormFeedback>
     );
   }
 
   if (sessionState === 'missing') {
     return (
-      <div className="auth-form">
+      <div className="grid min-w-0 gap-4">
         {error ? (
-          <p className="form-message form-error" role="alert">
+          <FormFeedback tone="error"  role="alert">
             {error}
-          </p>
+          </FormFeedback>
         ) : null}
-        <p className="supporting-copy">
+        <p className="text-sm text-muted-foreground">
           Sign in again or request a new password reset link.
         </p>
-        <Link
-          className="button button-primary button-full"
+        <Button asChild className="w-full"><Link
+          
           href="/forgot-password"
         >
           Request a new link
-        </Link>
+        </Link></Button>
       </div>
     );
   }
 
   return (
-    <form className="auth-form" method="post" onSubmit={resetPassword}>
-      <div className="field">
-        <label htmlFor="new-password">New password</label>
-        <input
+    <form className="grid min-w-0 gap-4" method="post" onSubmit={resetPassword}>
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="new-password">New password</Label>
+        <Input
           id="new-password"
           name="password"
           type="password"
@@ -110,13 +114,13 @@ export function ResetPasswordForm({ initialError }: { initialError: boolean }) {
           required
           autoFocus
         />
-        <p className="field-hint" id="password-hint">
+        <p className="text-sm font-normal text-muted-foreground" id="password-hint">
           Use at least 12 characters.
         </p>
       </div>
-      <div className="field">
-        <label htmlFor="confirm-password">Confirm new password</label>
-        <input
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="confirm-password">Confirm new password</Label>
+        <Input
           id="confirm-password"
           name="confirmPassword"
           type="password"
@@ -128,17 +132,17 @@ export function ResetPasswordForm({ initialError }: { initialError: boolean }) {
         />
       </div>
       {error ? (
-        <p className="form-message form-error" role="alert">
+        <FormFeedback tone="error"  role="alert">
           {error}
-        </p>
+        </FormFeedback>
       ) : null}
-      <button
-        className="button button-primary button-full"
+      <Button
+        className="w-full"
         type="submit"
         disabled={pending}
       >
         {pending ? 'Updating password…' : 'Update password'}
-      </button>
+      </Button>
     </form>
   );
 }

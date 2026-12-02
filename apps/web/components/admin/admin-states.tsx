@@ -1,25 +1,24 @@
-interface AdminLoadingStateProps {
-  title?: string;
-  description?: string;
-  redirecting?: boolean;
-}
+import { CircleAlert, ShieldAlert } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export function AdminLoadingState({
   title = 'Loading administration data',
-  description = 'Retrieving the latest server records.',
+  description,
   redirecting = false,
-}: AdminLoadingStateProps) {
+}: {
+  title?: string;
+  description?: string;
+  redirecting?: boolean;
+}) {
   return (
-    <section className="session-state" aria-busy="true" role="status">
-      <span className="loading-indicator" aria-hidden="true" />
-      <div>
-        <h2>{title}</h2>
-        <p>{description}</p>
-      </div>
-      {redirecting ? (
-        <span className="sr-only">Redirecting to sign in.</span>
-      ) : null}
-    </section>
+    <div className="grid gap-3 rounded-xl border bg-card p-5" aria-busy="true" role="status">
+      <p className="text-sm font-medium">{redirecting ? 'Redirecting to sign in…' : title}</p>
+      {description && <p className="text-sm text-muted-foreground">{description}</p>}
+      <Skeleton className="h-5 w-2/3" />
+      <Skeleton className="h-5 w-full" />
+    </div>
   );
 }
 
@@ -33,39 +32,30 @@ export function AdminErrorState({
   onRetry: () => void;
 }) {
   return (
-    <section className="session-state session-error" role="alert">
-      <div>
-        <h2>{title}</h2>
+    <Alert variant="destructive" className="border-destructive/35 bg-[var(--danger-wash)]">
+      <CircleAlert aria-hidden="true" />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>
         <p>{message}</p>
-      </div>
-      <button
-        className="button button-secondary"
-        type="button"
-        onClick={onRetry}
-      >
-        Try again
-      </button>
-    </section>
+        <Button variant="outline" className="mt-2" type="button" onClick={onRetry}>
+          Try again
+        </Button>
+      </AlertDescription>
+    </Alert>
   );
 }
 
 export function AdminForbiddenState({ permission }: { permission?: string }) {
   return (
-    <section
-      className="session-state session-error admin-forbidden"
-      role="alert"
-    >
-      <div>
-        <p className="eyebrow">403 · RESTRICTED</p>
-        <h2>You do not have access to this area</h2>
-        <p>
-          Your current account cannot{' '}
-          {permission
-            ? `use the ${permission} permission`
-            : 'view this administration resource'}
-          . Contact an administrator if you believe your access should change.
-        </p>
-      </div>
-    </section>
+    <Alert>
+      <ShieldAlert aria-hidden="true" />
+      <AlertTitle>Access restricted</AlertTitle>
+      <AlertDescription>
+        {permission
+          ? `This page requires the ${permission} permission.`
+          : 'Your account does not have permission to view this page.'}{' '}
+        Contact your workspace administrator if you need access.
+      </AlertDescription>
+    </Alert>
   );
 }

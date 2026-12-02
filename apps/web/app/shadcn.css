@@ -1,0 +1,97 @@
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@source '../components/ui';
+@source '../components/admin';
+@source './(protected)/flocks';
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-primary: var(--forest);
+  --color-primary-foreground: var(--forest-on);
+  --color-secondary: var(--sage);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--sage);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--sage);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--danger);
+  --color-border: var(--line);
+  --color-input: var(--field-line);
+  --color-ring: var(--forest-strong);
+}
+
+@layer base {
+  :where(.flock-workspace *) {
+    border: 0 solid var(--line);
+  }
+
+  :where(
+    .flock-workspace button,
+    .flock-workspace input,
+    .flock-workspace select
+  ) {
+    color: inherit;
+    font: inherit;
+    margin: 0;
+    letter-spacing: inherit;
+  }
+
+  :where(.flock-workspace button, .flock-workspace input) {
+    background: transparent;
+  }
+
+  :where(.flock-workspace a) {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  :where(.flock-workspace table) {
+    border-collapse: collapse;
+  }
+}
+
+/* Keep the legacy global element rules from overriding these controls. */
+.flock-workspace :where([data-slot='button']) {
+  font-size: 0.875rem;
+}
+
+.flock-workspace a[data-slot='button'] {
+  text-decoration: none;
+}
+
+.flock-workspace a[data-variant='default'] {
+  color: var(--forest-on);
+}
+
+.flock-workspace a[data-variant='outline'],
+.flock-workspace a[data-variant='ghost'] {
+  color: var(--ink);
+}
+
+.flock-workspace :where([data-slot='native-select-wrapper']) {
+  width: 100%;
+}
+
+.flock-workspace {
+  container-type: inline-size;
+  max-width: 1230px;
+  margin-inline: auto;
+}
+
+.flock-page-heading {
+  margin-bottom: 1rem;
+}
+
+.flock-page-heading h1 {
+  margin-block: 0;
+}
+
+.flock-page-heading p {
+  margin-block: 0.5rem 0;
+}

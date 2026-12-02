@@ -1,45 +1,44 @@
+import { AdministrationMenu } from '@/components/admin/administration-menu';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { Button } from '@/components/ui/button';
 import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import { reportPermissions } from '@/lib/report-links';
 import { redirect } from 'next/navigation';
-import { AdministrationLink } from '@/components/admin/administration-link';
+import {
+  AdministrationLink,
+  NavigationNotice,
+} from '@/components/admin/administration-link';
+import { BrandLogo } from '@/components/brand-logo';
 import { getCookieSession } from '@/lib/server/session-context';
 import { safeLocalDestination } from '@/lib/navigation';
 
 function SignOutButton() {
   return (
     <form action="/auth/sign-out" method="post">
-      <button className="button button-secondary" type="submit">
+      <Button variant="outline"  type="submit">
         Sign out
-      </button>
+      </Button>
     </form>
   );
 }
 
 function ForbiddenState({ inactive }: { inactive: boolean }) {
   return (
-    <main className="state-page">
-      <section className="state-card" role="alert">
-        <span className="state-code">403</span>
-        <p className="eyebrow">ACCESS RESTRICTED</p>
-        <h1>
+    <main className="grid min-h-dvh place-items-center p-4">
+      <AdminPanel className="max-w-xl gap-4" role="alert">
+        <h1>{inactive ? 'This account is inactive' : 'Administrator access required'}</h1>
+        <p className="text-sm text-muted-foreground">
           {inactive
-            ? 'This account is not active'
-            : 'Administrator access required'}
-        </h1>
-        <p>
-          {inactive
-            ? 'Your identity was verified, but its profile is missing or inactive. Contact the workspace administrator before trying again.'
-            : 'Your account is active, but it does not have permission to open farm administration. Contact the workspace administrator if you believe this is incorrect.'}
+            ? 'Contact your workspace administrator to activate your profile.'
+            : 'Contact your workspace administrator if you need access to farm administration.'}
         </p>
-        <div className="state-actions">
+        <div className="flex flex-wrap items-center gap-3">
           <SignOutButton />
-          <Link className="text-link" href="/login">
-            Return to sign in
-          </Link>
+          <Button asChild variant="ghost"><Link href="/login">Return to sign in</Link></Button>
         </div>
-      </section>
+      </AdminPanel>
     </main>
   );
 }
@@ -47,7 +46,7 @@ function ForbiddenState({ inactive }: { inactive: boolean }) {
 const navigation = [
   {
     href: '/dashboard',
-    label: 'Overview',
+    label: 'Dashboard',
     icon: (
       <path d="m4 10 8-6 8 6v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" />
     ),
@@ -181,42 +180,38 @@ const navigation = [
   },
 ];
 
+const navigationGroups = [
+  { label: 'Overview', links: ['/dashboard', '/reports'] },
+  { label: 'Farm', links: ['/flocks', '/egg-collections', '/egg-stock', '/egg-sales'] },
+  {
+    label: 'Feed and spending',
+    links: ['/feed-formulas', '/feed-production', '/feed-distribution', '/ingredient-purchases', '/other-purchases', '/expenses'],
+  },
+  { label: 'Administration', links: ['/farm-setup', '/users', '/roles', '/audit-events'] },
+];
+
 function AdministrationNavigation({ permissions }: { permissions: string[] }) {
   return (
-    <nav className="rail-nav" aria-label="Administration">
-      {navigation
-        .filter((item) => {
-          const required =
-            item.permissions ?? (item.permission ? [item.permission] : []);
-          return (
-            required.length === 0 ||
-            required.some((code) => permissions.includes(code))
-          );
-        })
-        .map((item) => (
-          <AdministrationLink
-            key={item.href}
-            href={item.href}
-            label={item.label}
-            icon={item.icon}
-          />
-        ))}
-      <button type="button" disabled title="Settings are not configured yet">
-        <span className="nav-icon" aria-hidden="true">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-          >
-            <path d="M4 7h16M4 17h16" />
-            <circle cx="9" cy="7" r="2" fill="var(--paper)" />
-            <circle cx="15" cy="17" r="2" fill="var(--paper)" />
-          </svg>
-        </span>
-        Settings
-        <span className="nav-note">Not configured</span>
-      </button>
+    <nav className="grid gap-4 overflow-y-auto p-1" aria-label="Administration">
+      {navigationGroups.map(({ label, links }) => {
+        const visible = links.flatMap((href) => {
+          const item = navigation.find((entry) => entry.href === href);
+          if (!item) return [];
+          const required = item.permissions ?? (item.permission ? [item.permission] : []);
+          return required.length === 0 || required.some((code) => permissions.includes(code))
+            ? [item]
+            : [];
+        });
+        if (!visible.length) return null;
+        return (
+          <div key={label} className="grid gap-1">
+            <p className="px-2 text-xs font-semibold text-muted-foreground">{label}</p>
+            {visible.map((item) => (
+              <AdministrationLink key={item.href} href={item.href} label={item.label} icon={item.icon} />
+            ))}
+          </div>
+        );
+      })}
     </nav>
   );
 }
@@ -245,26 +240,38 @@ export default async function ProtectedLayout({
   }
 
   return (
-    <div className="admin-shell">
-      <aside className="side-rail">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <a href="#main-content" className="sr-only z-50 rounded-md bg-card p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
+      <aside className="relative flex flex-col gap-4 border-b bg-card p-4 lg:sticky lg:top-0 lg:h-dvh lg:border-r lg:border-b-0">
         <Link
-          className="brand-lockup"
+          className="w-fit rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
           href="/dashboard"
-          aria-label="Fieldbook overview"
+          aria-label="Gera-G Eggs dashboard"
         >
-          <span className="brand-mark" aria-hidden="true">
-            F
-          </span>
-          <span>Fieldbook</span>
+          <BrandLogo />
+          <NavigationNotice label="Dashboard" />
         </Link>
-        <p className="rail-label">FARM ADMINISTRATION</p>
+        <AdministrationMenu>
         <AdministrationNavigation permissions={result.session.permissions} />
-        <div className="rail-footer">
-          <p>Signed in securely</p>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+          <AdministrationLink
+            href="/account"
+            label="Account"
+            icon={
+              <>
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21a8 8 0 0 1 16 0" />
+              </>
+            }
+          />
           <SignOutButton />
         </div>
+        </AdministrationMenu>
       </aside>
-      <main className="admin-main">{children}</main>
+      <main id="main-content" className="mx-auto w-full min-w-0 max-w-[1310px] p-4 sm:p-6 xl:p-10">
+        <div id="admin-navigation-status" role="status" aria-atomic="true" />
+        {children}
+      </main>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 'use client';
+import { Input } from '@/components/ui/input';
 
 import {
   feedDistributionRequestSchema,
@@ -91,9 +92,9 @@ export function FeedSaleForm({
       <DateField name="soldOn" label="Sale date" today={today} />
       <DecimalField name="quantity" label="Sale weight (kg)" />
       <DecimalField name="price" label="Price per kg (₹)" />
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Payment terms
-        <input name="terms" required maxLength={120} />
+        <Input name="terms" required maxLength={120} />
       </label>
       <DateField name="dueOn" label="Due date" />
     </OperationForm>

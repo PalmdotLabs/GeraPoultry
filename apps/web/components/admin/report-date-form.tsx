@@ -1,14 +1,16 @@
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 export function ReportDateForm({ date }: { date?: string }) {
   return (
-    <form className="admin-form" method="get">
-      <div className="flock-fields">
-        <label className="field">
+    <form className="grid min-w-0 gap-4" method="get">
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">
+        <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
           Report date{' '}
-          <input type="date" name="date" defaultValue={date} required />
+          <Input type="date" name="date" defaultValue={date} required />
         </label>
-        <button className="button button-secondary" type="submit">
+        <Button variant="outline"  type="submit">
           View date
-        </button>
+        </Button>
       </div>
     </form>
   );

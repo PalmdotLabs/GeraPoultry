@@ -12,6 +12,7 @@ Use **Fieldbook** as the visual direction for both products: a warm, calm, pract
 - Employee app: Expo + React Native, primarily used on Android phones during daily farm operations.
 - Admin dashboard: separate Next.js web app for setup, configuration, oversight and reporting.
 - Keep component implementation platform-appropriate. Share tokens and domain vocabulary where useful; do not force identical navigation or layouts across mobile and web.
+- Use shadcn/ui for admin page redesigns, starting with Flocks and Register flock. The web primitives live in `apps/web/components/ui` and use the Fieldbook color tokens in both light and dark mode.
 
 ## Design boundaries
 

@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
 import { getAdminAccess } from '@/components/admin/server-access';
 
-export const metadata: Metadata = { title: 'Audit events | Fieldbook' };
+export const metadata: Metadata = { title: 'Audit events' };
 
 export default async function AuditEventsPage() {
   const access = await getAdminAccess('audit.read', '/audit-events');

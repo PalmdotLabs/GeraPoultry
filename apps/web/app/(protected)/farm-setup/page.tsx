@@ -4,7 +4,7 @@ import { FarmSetupScreen } from '@/components/admin/farm-setup-screen';
 import { PageHeader } from '@/components/admin/page-header';
 import { getAdminAccess } from '@/components/admin/server-access';
 
-export const metadata: Metadata = { title: 'Farm setup | Fieldbook' };
+export const metadata: Metadata = { title: 'Farm setup' };
 
 export default async function FarmSetupPage() {
   const access = await getAdminAccess('farm.setup.read', '/farm-setup');

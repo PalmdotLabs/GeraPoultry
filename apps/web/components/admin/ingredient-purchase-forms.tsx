@@ -1,4 +1,8 @@
 'use client';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 
 import {
   ingredientPurchaseRequestSchema,
@@ -14,8 +18,8 @@ const submit = adminApi.recordIngredientPurchase;
 export function IngredientPurchaseSetup() {
   return (
     <>
-      <section className="admin-panel admin-form-panel">
-        <h2>Supplier setup</h2>
+      <AdminPanel >
+        <h2 className="text-lg font-semibold tracking-tight">Supplier setup</h2>
         <OperationForm<IngredientPurchaseRequest>
           label="Add supplier"
           schema={schema}
@@ -25,13 +29,13 @@ export function IngredientPurchaseSetup() {
             name: String(fields.get('name')),
           })}
         >
-          <label className="field">
-            Supplier name <input name="name" required maxLength={120} />
+          <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+            Supplier name <Input name="name" required maxLength={120} />
           </label>
         </OperationForm>
-      </section>
-      <section className="admin-panel admin-form-panel">
-        <h2>Ingredient setup</h2>
+      </AdminPanel>
+      <AdminPanel >
+        <h2 className="text-lg font-semibold tracking-tight">Ingredient setup</h2>
         <OperationForm<IngredientPurchaseRequest>
           label="Save ingredient"
           schema={schema}
@@ -42,12 +46,12 @@ export function IngredientPurchaseSetup() {
             thresholdKg: String(fields.get('thresholdKg')).trim() || undefined,
           })}
         >
-          <label className="field">
-            Ingredient name <input name="name" required maxLength={120} />
+          <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+            Ingredient name <Input name="name" required maxLength={120} />
           </label>
-          <label className="field">
+          <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
             Low stock threshold (kg)
-            <input
+            <Input
               name="thresholdKg"
               inputMode="decimal"
               pattern="[0-9]+(\.[0-9]+)?"
@@ -59,7 +63,7 @@ export function IngredientPurchaseSetup() {
             threshold turns off the indicator.
           </p>
         </OperationForm>
-      </section>
+      </AdminPanel>
     </>
   );
 }
@@ -91,44 +95,44 @@ export function IngredientPurchaseForm({
         purchaseCost: String(fields.get('purchaseCost')),
       })}
     >
-      <div className="field">
-        <label htmlFor="purchase-ingredientId">Ingredient</label>
-        <select
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="purchase-ingredientId">Ingredient</Label>
+        <NativeSelect
           id="purchase-ingredientId"
           name="ingredientId"
           required
           defaultValue=""
         >
-          <option value="">Choose an ingredient</option>
+          <NativeSelectOption value="">Choose an ingredient</NativeSelectOption>
           {ingredients.map(({ id, name }) => (
-            <option key={id} value={id}>
+            <NativeSelectOption key={id} value={id}>
               {name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>{' '}
+        </NativeSelect>{' '}
       </div>
-      <div className="field">
-        <label htmlFor="purchase-supplierId">Supplier</label>
-        <select
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="purchase-supplierId">Supplier</Label>
+        <NativeSelect
           id="purchase-supplierId"
           name="supplierId"
           required
           defaultValue=""
         >
-          <option value="">Choose a supplier</option>
+          <NativeSelectOption value="">Choose a supplier</NativeSelectOption>
           {suppliers.map(({ id, name }) => (
-            <option key={id} value={id}>
+            <NativeSelectOption key={id} value={id}>
               {name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>{' '}
+        </NativeSelect>{' '}
       </div>
-      <label className="field">
-        Purchase date <input name="purchasedOn" type="date" required />
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+        Purchase date <Input name="purchasedOn" type="date" required />
       </label>
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Quantity (kg)
-        <input
+        <Input
           name="quantityKg"
           inputMode="decimal"
           pattern="[0-9]+(\.[0-9]+)?"
@@ -136,9 +140,9 @@ export function IngredientPurchaseForm({
           maxLength={40}
         />
       </label>
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Total purchase cost (₹)
-        <input
+        <Input
           name="purchaseCost"
           inputMode="decimal"
           pattern="[0-9]+(\.[0-9]+)?"

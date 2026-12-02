@@ -3,7 +3,7 @@ import { requireRoleReadAccess } from '../../role-access';
 import { RoleEditorScreen } from '../../role-editor-screen';
 import { RoleForbiddenState, RolePageHeader } from '../../role-ui';
 
-export const metadata: Metadata = { title: 'Role details | Fieldbook' };
+export const metadata: Metadata = { title: 'Role details' };
 
 export default async function EditRolePage({
   params,

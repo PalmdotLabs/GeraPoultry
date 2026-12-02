@@ -1,13 +1,27 @@
+import { Button } from '@/components/ui/button';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AdminForbiddenState } from '@/components/admin/admin-states';
+import {
+  AdminForbiddenState,
+  AdminLoadingState,
+} from '@/components/admin/admin-states';
 import { EggCollectionListScreen } from '@/components/admin/egg-collection-list';
 import { PageHeader } from '@/components/admin/page-header';
 import { getAdminAccess } from '@/components/admin/server-access';
 
-export const metadata: Metadata = { title: 'Egg collection | Fieldbook' };
+import { farmListPage } from '@/lib/server/farm-lists';
 
-export default async function EggCollectionsPage() {
+export const metadata: Metadata = { title: 'Egg collection' };
+
+export default async function EggCollectionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string | string[] }>;
+}) {
+  const page = farmListPage((await searchParams).page);
   const access = await getAdminAccess(
     ['eggs.collection.read', 'eggs.collection.create'],
     '/egg-collections',
@@ -25,37 +39,47 @@ export default async function EggCollectionsPage() {
         actions={
           <>
             {canReadSetup && permissions.includes('eggs.collection.read') && (
-              <Link
-                className="button button-secondary"
+              <Button asChild variant="outline"><Link
+                
                 href="/reports/egg-production"
               >
                 Daily production report
-              </Link>
+              </Link></Button>
             )}
             {canRecord && canReadSetup && (
-              <Link
-                className="button button-primary"
+              <Button asChild><Link
+                
                 href="/egg-collections/new"
               >
                 Record collection
-              </Link>
+              </Link></Button>
             )}
           </>
         }
       />
       {canRecord && !canReadSetup && (
-        <p className="form-message form-error" role="alert">
+        <FormFeedback tone="error"  role="alert">
           Recording collections requires access to shed and egg grade setup.
-        </p>
+        </FormFeedback>
       )}
-      {permissions.includes('eggs.collection.read') ? (
-        <EggCollectionListScreen canReadSetup={canReadSetup} />
+      {access.status === 'allowed' &&
+      permissions.includes('eggs.collection.read') ? (
+        <Suspense
+          key={page}
+          fallback={<AdminLoadingState title="Loading egg collections" />}
+        >
+          <EggCollectionListScreen
+            supabase={access.supabase}
+            canReadSetup={canReadSetup}
+            page={page}
+          />
+        </Suspense>
       ) : access.status === 'forbidden' ? (
         <AdminForbiddenState />
       ) : (
-        <p className="admin-empty">
+        <EmptyRecords >
           Viewing collections requires collection read access.
-        </p>
+        </EmptyRecords>
       )}
     </>
   );

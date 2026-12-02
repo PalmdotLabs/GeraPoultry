@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button';
+import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -9,7 +11,7 @@ import {
 } from '@/components/admin/vaccination-settings-forms';
 import { getCookieSession } from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Vaccination settings | Fieldbook' };
+export const metadata: Metadata = { title: 'Vaccination settings' };
 
 export default async function VaccinationSettingsPage() {
   const access = await getCookieSession();
@@ -20,9 +22,9 @@ export default async function VaccinationSettingsPage() {
       title="Vaccination settings"
       description="Manage scheduled doses and in-app reminders."
       actions={
-        <Link className="button button-secondary" href="/flocks">
+        <Button asChild variant="outline"><Link  href="/flocks">
           Back to flocks
-        </Link>
+        </Link></Button>
       }
     />
   );
@@ -70,14 +72,14 @@ export default async function VaccinationSettingsPage() {
   return (
     <>
       {header}
-      <div className="admin-detail-stack">
+      <div className="grid min-w-0 gap-4">
         <VaccineSettingsForms vaccines={vaccines.data} />
         {schedules.data.length > 0 && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Scheduled doses and reminders</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Scheduled doses and reminders</h2>
             {schedules.data.map((dose) => (
               <div key={dose.id}>
-                <h3>
+                <h3 className="text-sm font-semibold">
                   {vaccineNames.get(dose.vaccine_id)} · {dose.dose_label}
                 </h3>
                 <p>Due at {dose.age_days} days of age.</p>
@@ -91,7 +93,7 @@ export default async function VaccinationSettingsPage() {
                 />
               </div>
             ))}
-          </section>
+          </AdminPanel>
         )}
       </div>
     </>

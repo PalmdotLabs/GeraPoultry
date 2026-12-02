@@ -1,4 +1,7 @@
 'use client';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 
 import { expenseRequestSchema, type ExpenseRequest } from '@poultry/validation';
 import { adminApi } from './admin-api';
@@ -18,8 +21,8 @@ export function ExpenseCategoryForm() {
         name: String(fields.get('name')),
       })}
     >
-      <label className="field">
-        Category name <input name="name" required maxLength={120} />
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+        Category name <Input name="name" required maxLength={120} />
       </label>
     </OperationForm>
   );
@@ -47,25 +50,25 @@ export function ExpenseForm({
         remarks: String(fields.get('remarks')),
       })}
     >
-      <div className="field">
-        <label htmlFor="expense-category">Category</label>
-        <select
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="expense-category">Category</Label>
+        <NativeSelect
           id="expense-category"
           name="categoryId"
           required
           defaultValue=""
         >
-          <option value="">Choose a category</option>
+          <NativeSelectOption value="">Choose a category</NativeSelectOption>
           {categories.map(({ id, name }) => (
-            <option key={id} value={id}>
+            <NativeSelectOption key={id} value={id}>
               {name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </div>
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Amount (₹)
-        <input
+        <Input
           name="amount"
           inputMode="decimal"
           pattern="[0-9]+(\.[0-9]+)?"
@@ -73,14 +76,14 @@ export function ExpenseForm({
           required
         />
       </label>
-      <label className="field">
-        Expense date <input name="date" type="date" required />
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+        Expense date <Input name="date" type="date" required />
       </label>
-      <label className="field">
-        Payment method <input name="paymentMethod" required maxLength={120} />
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+        Payment method <Input name="paymentMethod" required maxLength={120} />
       </label>
-      <label className="field">
-        Remarks (optional) <input name="remarks" maxLength={500} />
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+        Remarks (optional) <Input name="remarks" maxLength={500} />
       </label>
     </OperationForm>
   );

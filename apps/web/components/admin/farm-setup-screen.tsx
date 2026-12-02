@@ -1,4 +1,10 @@
 'use client';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { Button } from '@/components/ui/button';
 
 import { useCallback, useState, type FormEvent } from 'react';
 import { ApiClientError } from '@poultry/api-client';
@@ -81,9 +87,9 @@ function FarmSetupPanel({
   const errorId = `${inputId}-error`;
 
   return (
-    <section className="admin-panel" aria-labelledby={`${kind}-heading`}>
-      <div className="admin-panel-heading">
-        <h2 id={`${kind}-heading`}>{label.list}</h2>
+    <AdminPanel  aria-labelledby={`${kind}-heading`}>
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
+        <h2 className="text-lg font-semibold tracking-tight" id={`${kind}-heading`}>{label.list}</h2>
       </div>
 
       {terminalStatus === 'forbidden' && (
@@ -111,26 +117,26 @@ function FarmSetupPanel({
           {data && (
             <div aria-busy={loading}>
               {data.length > 0 ? (
-                <ul className="farm-setup-list" aria-label={label.list}>
+                <ul className="grid list-none divide-y border-y p-0 text-sm [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:justify-between [&>li]:gap-2 [&>li]:py-2.5" aria-label={label.list}>
                   {data.map((record) => (
                     <li key={record.id}>{record.name}</li>
                   ))}
                 </ul>
               ) : (
-                <p className="admin-empty">No {kind} added yet.</p>
+                <EmptyRecords >No {kind} added yet.</EmptyRecords>
               )}
             </div>
           )}
 
           {canCreate && (data !== null || savedName !== null) && (
             <form
-              className="admin-form farm-setup-form"
+              className="grid min-w-0 gap-4 border-t pt-4"
               method="post"
               onSubmit={createRecord}
             >
-              <div className="field">
-                <label htmlFor={inputId}>{label.input}</label>
-                <input
+              <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+                <Label htmlFor={inputId}>{label.input}</Label>
+                <Input
                   id={inputId}
                   name="name"
                   type="text"
@@ -150,33 +156,33 @@ function FarmSetupPanel({
                 />
               </div>
               {formError && (
-                <p
+                <FormFeedback tone="error"
                   id={errorId}
-                  className="form-message form-error"
+                  
                   role="alert"
                 >
                   {formError}
-                </p>
+                </FormFeedback>
               )}
               {savedName && (
-                <p className="form-message form-success" role="status">
+                <FormFeedback tone="success"  role="status">
                   Added {savedName}.
-                </p>
+                </FormFeedback>
               )}
-              <div className="admin-form-actions">
-                <button
-                  className="button button-primary"
+              <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+                <Button
+                  
                   type="submit"
                   disabled={pending || loading || data === null}
                 >
                   {pending ? 'Adding…' : `Add ${label.record}`}
-                </button>
+                </Button>
               </div>
             </form>
           )}
         </>
       )}
-    </section>
+    </AdminPanel>
   );
 }
 
@@ -188,7 +194,7 @@ export function FarmSetupScreen({
   showEggGrades: boolean;
 }) {
   return (
-    <div className="farm-setup-grid">
+    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
       <FarmSetupPanel kind="sheds" canCreate={canCreate} />
       <FarmSetupPanel kind="breeds" canCreate={canCreate} />
       {showEggGrades && (

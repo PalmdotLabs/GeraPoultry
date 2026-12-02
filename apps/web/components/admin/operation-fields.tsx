@@ -1,4 +1,7 @@
 'use client';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Input } from '@/components/ui/input';
 
 import { useId } from 'react';
 
@@ -15,16 +18,16 @@ export function Choose({
 }) {
   const id = useId();
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <select id={id} name={name} required defaultValue="">
-        <option value="">Choose {label.toLowerCase()}</option>
+    <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+      <Label htmlFor={id}>{label}</Label>
+      <NativeSelect id={id} name={name} required defaultValue="">
+        <NativeSelectOption value="">Choose {label.toLowerCase()}</NativeSelectOption>
         {choices.map((choice) => (
-          <option key={choice.id} value={choice.id}>
+          <NativeSelectOption key={choice.id} value={choice.id}>
             {choice.name}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </div>
   );
 }
@@ -39,9 +42,9 @@ export function DateField({
   today?: string;
 }) {
   return (
-    <label className="field">
+    <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
       {label}
-      <input type="date" name={name} defaultValue={today} required />
+      <Input type="date" name={name} defaultValue={today} required />
     </label>
   );
 }
@@ -56,9 +59,9 @@ export function DecimalField({
   cents?: boolean;
 }) {
   return (
-    <label className="field">
+    <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
       {label}
-      <input
+      <Input
         name={name}
         inputMode="decimal"
         pattern={cents ? '[0-9]+(\\.[0-9]{1,2})?' : '[0-9]+(\\.[0-9]+)?'}

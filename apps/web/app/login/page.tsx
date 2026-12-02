@@ -1,9 +1,10 @@
+import { FormFeedback } from '@/components/admin/form-feedback';
 import type { Metadata } from 'next';
 import { AuthLayout } from '@/components/auth/auth-layout';
 import { SignInForm } from '@/components/auth/sign-in-form';
 import { safeLocalDestination } from '@/lib/navigation';
 
-export const metadata: Metadata = { title: 'Sign in | Fieldbook' };
+export const metadata: Metadata = { title: 'Sign in' };
 
 type LoginSearchParams = {
   next?: string | string[];
@@ -23,19 +24,18 @@ export default async function LoginPage({
 
   return (
     <AuthLayout
-      eyebrow="WELCOME BACK"
-      title="Sign in to Fieldbook"
+      title="Sign in to Gera-G Eggs"
       description="Use your administrator email and password to continue."
     >
       {params.reset === 'success' ? (
-        <p className="form-message form-success" role="status">
+        <FormFeedback tone="success"  role="status">
           Your password has been updated. Sign in with the new password.
-        </p>
+        </FormFeedback>
       ) : null}
       {params.signedOut === '1' ? (
-        <p className="form-message form-success" role="status">
+        <FormFeedback tone="success"  role="status">
           You have signed out.
-        </p>
+        </FormFeedback>
       ) : null}
       <SignInForm next={next} />
     </AuthLayout>

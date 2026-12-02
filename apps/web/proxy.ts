@@ -46,9 +46,9 @@ export const proxy: NextProxy = async (request) => {
     },
   });
 
-  // Refresh browser cookies as needed. Protected routes still verify the user
-  // with Auth and read current permissions before granting access.
-  await supabase.auth.getClaims();
+  // The proxy only persists refreshed cookies. Every protected render and API
+  // verifies the user with Auth and fetches permissions in session-context.
+  await supabase.auth.getSession();
   response.headers.set('Cache-Control', 'private, no-store');
   return response;
 };

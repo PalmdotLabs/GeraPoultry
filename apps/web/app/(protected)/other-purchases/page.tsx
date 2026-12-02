@@ -1,3 +1,5 @@
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -12,7 +14,7 @@ import { currentFarmDate } from '@/lib/server/report-date';
 import { getCookieSession } from '@/lib/server/session-context';
 
 export const metadata: Metadata = {
-  title: 'Medicine and chick purchases | Fieldbook',
+  title: 'Medicine and chick purchases',
 };
 
 export default async function OtherPurchasesPage() {
@@ -100,21 +102,21 @@ export default async function OtherPurchasesPage() {
   return (
     <>
       {header}
-      <div className="admin-detail-stack">
+      <div className="grid min-w-0 gap-4">
         {canCreate && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Purchase medicine or vaccines</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Purchase medicine or vaccines</h2>
             <MedicinePurchaseForm
               medicines={medicines?.data ?? []}
               vaccines={vaccines?.data ?? []}
               suppliers={suppliers?.data ?? []}
               today={today}
             />
-          </section>
+          </AdminPanel>
         )}
         {medicineHistory?.data && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Recent medicine and vaccine purchases</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Recent medicine and vaccine purchases</h2>
             {!medicineHistory.data.length ? (
               <p>No medicine or vaccine purchases recorded.</p>
             ) : (
@@ -129,11 +131,11 @@ export default async function OtherPurchasesPage() {
                 ))}
               </ul>
             )}
-          </section>
+          </AdminPanel>
         )}
         {(canLink || canRegister) && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Chick purchase</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Chick purchase</h2>
             {canLink && (
               <LinkChickPurchaseForm
                 flocks={
@@ -147,15 +149,15 @@ export default async function OtherPurchasesPage() {
               />
             )}
             {canRegister && (
-              <Link className="button button-secondary" href="/flocks/new">
+              <Button asChild variant="outline"><Link  href="/flocks/new">
                 Register a new flock arrival
-              </Link>
+              </Link></Button>
             )}
-          </section>
+          </AdminPanel>
         )}
         {chickHistory?.data && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Recent chick purchases</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Recent chick purchases</h2>
             {!chickHistory.data.length ? (
               <p>No chick purchases recorded.</p>
             ) : (
@@ -168,13 +170,13 @@ export default async function OtherPurchasesPage() {
                 ))}
               </ul>
             )}
-          </section>
+          </AdminPanel>
         )}
         {isAdmin && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Medicine setup</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Medicine setup</h2>
             <MedicineSetupForm />
-          </section>
+          </AdminPanel>
         )}
       </div>
     </>

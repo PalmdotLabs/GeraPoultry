@@ -110,17 +110,25 @@ button:disabled {
   text-decoration: none;
 }
 
-.brand-mark {
-  display: inline-grid;
-  width: 40px;
-  height: 40px;
+.brand-logo {
+  position: relative;
+  display: inline-block;
+  width: 152px;
+  aspect-ratio: 248 / 124;
   flex: none;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--forest);
-  color: var(--forest-on);
-  font-size: 1.15rem;
-  font-weight: 800;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f0f0ec;
+}
+
+/* Frame the original wordmark inside the packaging artwork. */
+.brand-logo img {
+  position: absolute;
+  top: -104.84%;
+  left: -37.1%;
+  width: 169.35%;
+  max-width: none;
+  height: auto;
 }
 
 .button {
@@ -381,12 +389,6 @@ button:disabled {
   height: 20px;
 }
 
-.nav-icon .loading-indicator {
-  width: 16px;
-  height: 16px;
-  border-width: 2px;
-}
-
 .nav-note {
   margin-left: auto;
   font-size: 0.65rem;
@@ -399,10 +401,21 @@ button:disabled {
   border-top: 1px solid var(--line);
 }
 
-.rail-footer p {
-  margin-bottom: 12px;
+.rail-footer > a {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.rail-footer > a[aria-current='page'],
+.rail-footer > a:hover {
+  color: var(--forest-strong);
 }
 
 .rail-footer .button {
@@ -414,6 +427,24 @@ button:disabled {
   max-width: 1440px;
   margin-left: 264px;
   padding: clamp(32px, 5vw, 64px);
+}
+
+.navigation-notice {
+  position: fixed;
+  z-index: 2;
+  right: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border: 1px solid var(--sage-strong);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--forest-strong);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 12%);
+  font-weight: 650;
+  pointer-events: none;
 }
 
 .page-header {
@@ -439,8 +470,41 @@ button:disabled {
   gap: 24px;
 }
 
+.insight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 20px;
+}
+
+.insight-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.insight-card h2 {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.insight-value {
+  margin-bottom: 8px;
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.insight-detail {
+  margin-bottom: 20px;
+  color: var(--muted);
+}
+
+.insight-card .text-link {
+  margin-top: auto;
+}
+
 .identity-card,
-.setup-card,
 .session-state {
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -545,37 +609,6 @@ button:disabled {
 .role-list code {
   color: var(--muted);
   font-size: 0.7rem;
-}
-
-.setup-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 18px;
-  padding: clamp(22px, 4vw, 32px);
-  box-shadow: none;
-}
-
-.setup-card p:last-child {
-  max-width: 720px;
-  margin-bottom: 0;
-  color: var(--muted);
-  line-height: 1.65;
-}
-
-.setup-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--sage);
-  color: var(--success);
-}
-
-.setup-icon svg {
-  width: 20px;
-  height: 20px;
 }
 
 .session-state {
@@ -1280,15 +1313,25 @@ button:disabled {
 
   .rail-footer {
     position: absolute;
-    top: 16px;
+    top: 26px;
     right: 24px;
+    display: flex;
+    gap: 12px;
     margin: 0;
     padding: 0;
     border: 0;
   }
 
-  .rail-footer p {
+  .rail-footer > a {
+    margin-bottom: 0;
+  }
+
+  .rail-footer .nav-icon {
     display: none;
+  }
+
+  .side-rail .brand-logo {
+    width: 128px;
   }
 
   .rail-footer .button {
@@ -1323,7 +1366,12 @@ button:disabled {
   }
 
   .rail-footer {
+    top: 22px;
     right: 16px;
+  }
+
+  .side-rail .brand-logo {
+    width: 110px;
   }
 
   .nav-note {

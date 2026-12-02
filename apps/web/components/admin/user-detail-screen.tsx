@@ -1,4 +1,9 @@
 'use client';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { Button } from '@/components/ui/button';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { Badge } from '@/components/ui/badge';
+import { EmptyRecords } from '@/components/admin/empty-records';
 
 import { useCallback, useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -38,7 +43,7 @@ function MutationMessage({
   return (
     <>
       {error ? (
-        <div className="form-message form-error" role="alert">
+        <FormFeedback tone="error"  role="alert">
           <p>{error}</p>
           {conflict ? (
             <>
@@ -47,21 +52,21 @@ function MutationMessage({
                 trying again; final-admin and other integrity safeguards remain
                 authoritative.
               </p>
-              <button
-                className="text-link admin-inline-button"
+              <Button variant="link"
+                className="justify-self-start px-0"
                 type="button"
                 onClick={onReload}
               >
                 Reload current user
-              </button>
+              </Button>
             </>
           ) : null}
-        </div>
+        </FormFeedback>
       ) : null}
       {success ? (
-        <p className="form-message form-success" role="status">
+        <FormFeedback tone="success"  role="status">
           {success}
-        </p>
+        </FormFeedback>
       ) : null}
     </>
   );
@@ -213,9 +218,9 @@ export function UserDetailScreen({
         title={data?.user.displayName ?? 'User details'}
         description="Inspect Auth and profile state, then save activation and role assignments independently."
         actions={
-          <Link className="button button-secondary" href="/users">
+          <Button asChild variant="outline"><Link  href="/users">
             Back to users
-          </Link>
+          </Link></Button>
         }
       />
 
@@ -241,27 +246,26 @@ export function UserDetailScreen({
       ) : null}
 
       {terminalStatus === null && !loading && data ? (
-        <div className="admin-detail-stack">
-          <section
-            className="identity-card"
+        <div className="grid min-w-0 gap-4">
+          <AdminPanel
+            
             aria-labelledby="user-identity-heading"
           >
-            <div className="identity-heading">
-              <div className="avatar" aria-hidden="true">
+            <div className="flex min-w-0 flex-wrap items-start gap-3 [&_p]:wrap-anywhere [&_p]:text-sm [&_p]:text-muted-foreground">
+              <div className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-lg font-semibold text-primary" aria-hidden="true">
                 {data.user.displayName.trim().charAt(0).toUpperCase()}
               </div>
               <div>
-                <p className="eyebrow">USER IDENTITY</p>
-                <h2 id="user-identity-heading">{data.user.displayName}</h2>
+                <h2 className="text-lg font-semibold tracking-tight" id="user-identity-heading">{data.user.displayName}</h2>
                 <p>{data.user.email ?? 'No email recorded'}</p>
               </div>
-              <span
-                className={`admin-badge ${data.user.isActive ? 'admin-badge-active' : 'admin-badge-inactive'}`}
+              <Badge
+                variant={data.user.isActive ? 'secondary' : 'outline'}
               >
                 {data.user.isActive ? 'Active' : 'Inactive'}
-              </span>
+              </Badge>
             </div>
-            <dl className="admin-detail-grid">
+            <dl className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 [&_dd]:m-0 [&_dd]:wrap-anywhere [&_dd]:font-medium [&_dt]:text-sm [&_dt]:text-muted-foreground [&>div]:min-w-0 [&>div]:rounded-md [&>div]:bg-muted/45 [&>div]:p-3">
               <div>
                 <dt>User ID</dt>
                 <dd>
@@ -305,15 +309,15 @@ export function UserDetailScreen({
                 </dd>
               </div>
             </dl>
-          </section>
+          </AdminPanel>
 
-          <section
-            className="admin-panel"
+          <AdminPanel
+            
             aria-labelledby="profile-status-heading"
           >
-            <div className="admin-panel-heading">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
               <div>
-                <h2 id="profile-status-heading">Profile activation</h2>
+                <h2 className="text-lg font-semibold tracking-tight" id="profile-status-heading">Profile activation</h2>
                 <p>
                   Activation is separate from role assignment. Inactive users
                   can be reactivated.
@@ -322,12 +326,12 @@ export function UserDetailScreen({
             </div>
             {canManageUsers ? (
               <form
-                className="admin-form"
+                className="grid min-w-0 gap-4"
                 method="post"
                 onSubmit={submitActive}
               >
-                <label className="admin-checkbox">
-                  <input
+                <label className="flex min-w-0 items-start gap-3 rounded-md border p-3 text-sm [&_small]:block [&_small]:text-muted-foreground">
+                  <input className="mt-0.5 size-4 shrink-0 accent-primary"
                     type="checkbox"
                     checked={active}
                     disabled={pending !== null || confirmingDeactivation}
@@ -352,16 +356,16 @@ export function UserDetailScreen({
                   onReload={reloadDetails}
                 />
                 {confirmingDeactivation ? (
-                  <div className="admin-confirmation" role="alert">
-                    <h3>Deactivate this user?</h3>
+                  <div className="grid gap-3 rounded-lg border border-destructive/40 bg-[var(--danger-wash)] p-4" role="alert">
+                    <h3 className="text-sm font-semibold">Deactivate this user?</h3>
                     <p>
                       This changes profile access only; it does not delete Auth
                       data or role assignments. The server may refuse a
                       final-admin change.
                     </p>
-                    <div className="admin-form-actions">
-                      <button
-                        className="button button-danger"
+                    <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+                      <Button variant="destructive"
+                        
                         type="button"
                         disabled={pending !== null}
                         onClick={() => void saveActive()}
@@ -369,30 +373,30 @@ export function UserDetailScreen({
                         {pending === 'active'
                           ? 'Deactivating…'
                           : 'Confirm deactivation'}
-                      </button>
-                      <button
-                        className="button button-secondary"
+                      </Button>
+                      <Button variant="outline"
+                        
                         type="button"
                         disabled={pending !== null}
                         onClick={() => setConfirmingDeactivation(false)}
                       >
                         Cancel
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ) : (
-                  <div className="admin-form-actions">
-                    <button
-                      className="button button-primary"
+                  <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+                    <Button
+                      
                       type="submit"
                       disabled={pending !== null || !activeDirty}
                     >
                       {pending === 'active'
                         ? 'Saving status…'
                         : 'Save active status'}
-                    </button>
+                    </Button>
                     {activeDirty ? (
-                      <span className="admin-secondary-text">
+                      <span className="text-sm text-muted-foreground">
                         Unsaved activation change
                       </span>
                     ) : null}
@@ -400,17 +404,17 @@ export function UserDetailScreen({
                 )}
               </form>
             ) : (
-              <p className="supporting-copy">
+              <p className="text-sm text-muted-foreground">
                 Profile activation is read-only because your account lacks
                 users.manage.
               </p>
             )}
-          </section>
+          </AdminPanel>
 
-          <section className="admin-panel" aria-labelledby="user-roles-heading">
-            <div className="admin-panel-heading">
+          <AdminPanel  aria-labelledby="user-roles-heading">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
               <div>
-                <h2 id="user-roles-heading">Assigned roles</h2>
+                <h2 className="text-lg font-semibold tracking-tight" id="user-roles-heading">Assigned roles</h2>
                 <p>
                   Role changes have their own save action and do not alter
                   activation.
@@ -418,17 +422,17 @@ export function UserDetailScreen({
               </div>
             </div>
             {canEditRoles && data.catalog ? (
-              <form className="admin-form" method="post" onSubmit={saveRoles}>
+              <form className="grid min-w-0 gap-4" method="post" onSubmit={saveRoles}>
                 {data.catalog.roles.length ? (
                   <fieldset
-                    className="admin-role-fieldset"
+                    className="grid min-w-0 gap-3 rounded-lg border p-3 sm:p-4 [&_legend]:px-1 [&_legend]:text-sm [&_legend]:font-semibold"
                     disabled={pending !== null}
                   >
                     <legend>Available roles</legend>
-                    <div className="admin-checkbox-grid">
+                    <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                       {data.catalog.roles.map((role) => (
-                        <label className="admin-checkbox" key={role.id}>
-                          <input
+                        <label className="flex min-w-0 items-start gap-3 rounded-md border p-3 text-sm [&_small]:block [&_small]:text-muted-foreground" key={role.id}>
+                          <input className="mt-0.5 size-4 shrink-0 accent-primary"
                             type="checkbox"
                             checked={selectedRoleIds.includes(role.id)}
                             onChange={(event) => {
@@ -457,10 +461,10 @@ export function UserDetailScreen({
                     </div>
                   </fieldset>
                 ) : (
-                  <p className="admin-empty">
+                  <EmptyRecords >
                     No roles exist yet. An authorized roles.manage administrator
                     must create a role before one can be assigned.
-                  </p>
+                  </EmptyRecords>
                 )}
                 <MutationMessage
                   error={rolesError}
@@ -468,18 +472,18 @@ export function UserDetailScreen({
                   success={rolesSuccess}
                   onReload={reloadDetails}
                 />
-                <div className="admin-form-actions">
-                  <button
-                    className="button button-primary"
+                <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+                  <Button
+                    
                     type="submit"
                     disabled={pending !== null || !rolesDirty}
                   >
                     {pending === 'roles'
                       ? 'Saving roles…'
                       : 'Save role assignments'}
-                  </button>
+                  </Button>
                   {rolesDirty ? (
-                    <span className="admin-secondary-text">
+                    <span className="text-sm text-muted-foreground">
                       Unsaved role change
                     </span>
                   ) : null}
@@ -489,7 +493,7 @@ export function UserDetailScreen({
               <>
                 {data.user.roles.length ? (
                   <ul
-                    className="role-list admin-role-list"
+                    className="flex list-none flex-wrap gap-2 p-0 [&>li]:flex [&>li]:min-w-0 [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-1.5 [&>li]:rounded-md [&>li]:bg-muted [&>li]:px-2 [&>li]:py-1 [&>li>code]:text-xs [&>li>code]:text-muted-foreground grid list-none gap-1 p-0 text-sm"
                     aria-label="Current assigned roles"
                   >
                     {data.user.roles.map((role) => (
@@ -500,18 +504,18 @@ export function UserDetailScreen({
                     ))}
                   </ul>
                 ) : (
-                  <p className="admin-empty">
+                  <EmptyRecords >
                     No roles are assigned to this user.
-                  </p>
+                  </EmptyRecords>
                 )}
-                <p className="supporting-copy">
+                <p className="text-sm text-muted-foreground">
                   {canManageUsers && !canReadRoles
                     ? 'Role editing also requires roles.read so the complete role catalog can be verified.'
                     : 'Role assignment is read-only because your account lacks users.manage.'}
                 </p>
               </>
             )}
-          </section>
+          </AdminPanel>
         </div>
       ) : null}
     </>

@@ -1,3 +1,4 @@
+import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -6,7 +7,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { reportLinks } from '@/lib/report-links';
 import { getCookieSession } from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Reports | Fieldbook' };
+export const metadata: Metadata = { title: 'Reports' };
 
 export default async function ReportsPage() {
   const access = await getCookieSession();
@@ -35,16 +36,16 @@ export default async function ReportsPage() {
     <>
       {header}
       {available.length ? (
-        <div className="farm-setup-grid">
+        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
           {available.map((link) => (
-            <section key={link.href} className="admin-panel admin-form-panel">
-              <h2>
-                <Link className="text-link" href={link.href}>
+            <AdminPanel key={link.href} >
+              <h2 className="text-lg font-semibold tracking-tight">
+                <Link className="font-medium text-primary underline underline-offset-4 hover:text-foreground" href={link.href}>
                   {link.title}
                 </Link>
               </h2>
               <p>{link.description}</p>
-            </section>
+            </AdminPanel>
           ))}
         </div>
       ) : (

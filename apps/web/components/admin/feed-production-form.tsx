@@ -1,4 +1,7 @@
 'use client';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Input } from '@/components/ui/input';
 
 import {
   feedProductionRequestSchema,
@@ -28,29 +31,29 @@ export function FeedProductionForm({
         submissionId,
       })}
     >
-      <div className="field">
-        <label htmlFor="feed-batch-recipe">Formula version</label>
-        <select
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="feed-batch-recipe">Formula version</Label>
+        <NativeSelect
           id="feed-batch-recipe"
           name="formulaVersionId"
           defaultValue=""
           required
         >
-          <option value="">Choose a formula version</option>
+          <NativeSelectOption value="">Choose a formula version</NativeSelectOption>
           {versions.map(({ id, name, version }) => (
-            <option key={id} value={id}>
+            <NativeSelectOption key={id} value={id}>
               {name} · Version {version}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </div>
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Production date
-        <input type="date" name="producedOn" defaultValue={date} required />
+        <Input type="date" name="producedOn" defaultValue={date} required />
       </label>
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Batch weight (kg)
-        <input
+        <Input
           name="producedKg"
           inputMode="decimal"
           pattern="[0-9]+(\.[0-9]+)?"

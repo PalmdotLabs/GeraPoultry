@@ -1,4 +1,6 @@
 'use client';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { Button } from '@/components/ui/button';
 
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -75,7 +77,7 @@ export function OperationForm<Input>({
 
   return (
     <form
-      className="admin-form"
+      className="grid min-w-0 gap-4"
       method="post"
       onSubmit={save}
       onChange={() => {
@@ -84,21 +86,21 @@ export function OperationForm<Input>({
       }}
     >
       {error && (
-        <p className="form-message form-error" role="alert">
+        <FormFeedback tone="error"  role="alert">
           {error}
-        </p>
+        </FormFeedback>
       )}
       {saved && (
-        <p className="form-message form-success" role="status">
+        <FormFeedback tone="success"  role="status">
           Saved.
-        </p>
+        </FormFeedback>
       )}
-      <fieldset className="flock-form-section" disabled={pending}>
+      <fieldset className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold" disabled={pending}>
         <legend className="sr-only">{label}</legend>
-        <div className="flock-fields">{children}</div>
-        <button className="button button-primary" type="submit">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-4">{children}</div>
+        <Button  type="submit">
           {pending ? 'Saving…' : label}
-        </button>
+        </Button>
       </fieldset>
     </form>
   );

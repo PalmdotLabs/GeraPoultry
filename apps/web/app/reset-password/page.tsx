@@ -3,7 +3,7 @@ import { AuthLayout } from '@/components/auth/auth-layout';
 import { ResetPasswordForm } from '@/components/auth/reset-password-form';
 
 export const metadata: Metadata = {
-  title: 'Choose a new password | Fieldbook',
+  title: 'Choose a new password',
 };
 
 export default async function ResetPasswordPage({
@@ -15,7 +15,6 @@ export default async function ResetPasswordPage({
 
   return (
     <AuthLayout
-      eyebrow="ACCOUNT RECOVERY"
       title="Choose a new password"
       description="Your reset link creates a short-lived recovery session. Choose a new password to finish."
     >

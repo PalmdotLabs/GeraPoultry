@@ -1,4 +1,8 @@
 'use client';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { FormFeedback } from '@/components/admin/form-feedback';
+import { Button } from '@/components/ui/button';
 
 import { useState, type FormEvent } from 'react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -35,10 +39,10 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form className="auth-form" method="post" onSubmit={requestRecovery}>
-      <div className="field">
-        <label htmlFor="email">Email address</label>
-        <input
+    <form className="grid min-w-0 gap-4" method="post" onSubmit={requestRecovery}>
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="email">Email address</Label>
+        <Input
           id="email"
           name="email"
           type="email"
@@ -50,22 +54,22 @@ export function ForgotPasswordForm() {
         />
       </div>
       {message ? (
-        <p className="form-message form-success" role="status">
+        <FormFeedback tone="success"  role="status">
           {message}
-        </p>
+        </FormFeedback>
       ) : null}
       {error ? (
-        <p className="form-message form-error" role="alert">
+        <FormFeedback tone="error"  role="alert">
           {error}
-        </p>
+        </FormFeedback>
       ) : null}
-      <button
-        className="button button-primary button-full"
+      <Button
+        className="w-full"
         type="submit"
         disabled={pending}
       >
         {pending ? 'Requesting reset link…' : 'Send reset link'}
-      </button>
+      </Button>
     </form>
   );
 }

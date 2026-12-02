@@ -12,6 +12,8 @@ import {
   requireAdministrativeAccess,
 } from '@/lib/server/admin-api';
 
+import { listFarmSetup } from '@/lib/server/farm-lists';
+
 export const dynamic = 'force-dynamic';
 
 type Context = { params: Promise<{ kind: string }> };
@@ -37,12 +39,7 @@ export async function GET(request: Request, context: Context) {
       { requestId },
     );
     const kind = await farmSetupKind(context);
-    const { data, error } = await supabase
-      .from(kind)
-      .select('id,name')
-      .order('name')
-      .order('id');
-    if (error) throw mapRpcError(error);
+    const data = await listFarmSetup(supabase, kind);
     return NextResponse.json(
       { data: { records: data } },
       { headers: adminResponseHeaders },

@@ -1,3 +1,5 @@
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { Button } from '@/components/ui/button';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -14,7 +16,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { currentFarmDate } from '@/lib/server/report-date';
 import { getCookieSession } from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Feed distribution | Fieldbook' };
+export const metadata: Metadata = { title: 'Feed distribution' };
 const reference = (id: string | null) => id?.slice(0, 8);
 
 export default async function FeedDistributionPage() {
@@ -136,10 +138,10 @@ export default async function FeedDistributionPage() {
   return (
     <>
       {header}
-      <div className="admin-detail-stack">
+      <div className="grid min-w-0 gap-4">
         {stock?.data && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Available at the mill</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Available at the mill</h2>
             {stock.data.length ? (
               <ul>
                 {stock.data.map((row) => (
@@ -151,21 +153,21 @@ export default async function FeedDistributionPage() {
             ) : (
               <p>No finished feed has been produced.</p>
             )}
-          </section>
+          </AdminPanel>
         )}
         {canMove && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Transfer or return feed</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Transfer or return feed</h2>
             <FeedShedMovementForm
               formulas={formulas?.data ?? []}
               sheds={sheds?.data ?? []}
               today={today}
             />
-          </section>
+          </AdminPanel>
         )}
         {summary?.data && movements?.data && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Shed feed movements</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Shed feed movements</h2>
             <p>
               Transferred feed is treated as consumed unless unused feed is
               returned.
@@ -185,7 +187,7 @@ export default async function FeedDistributionPage() {
             )}
             {!!movements.data.length && (
               <>
-                <h3>Recent movements</h3>
+                <h3 className="text-sm font-semibold">Recent movements</h3>
                 <ul>
                   {movements.data.map((row) => (
                     <li key={row.id}>
@@ -199,21 +201,21 @@ export default async function FeedDistributionPage() {
                 </ul>
               </>
             )}
-          </section>
+          </AdminPanel>
         )}
         {canSell && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Record an external feed sale</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Record an external feed sale</h2>
             <FeedSaleForm
               formulas={saleFormulas}
               customers={customers?.data ?? []}
               today={today}
             />
-          </section>
+          </AdminPanel>
         )}
         {sales?.data && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Recent feed sales</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Recent feed sales</h2>
             {sales.data.length ? (
               <ul>
                 {sales.data.map((row) => (
@@ -228,11 +230,11 @@ export default async function FeedDistributionPage() {
             ) : (
               <p>No external feed sales recorded.</p>
             )}
-          </section>
+          </AdminPanel>
         )}
         {(canPay || readFinance) && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Feed sale payments</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Feed sale payments</h2>
             {canPay && <SalePaymentForm sales={paymentOptions} today={today} />}
             {readFinance && (
               <>
@@ -250,21 +252,21 @@ export default async function FeedDistributionPage() {
                 ) : (
                   <p>No open feed sales.</p>
                 )}
-                <Link
-                  className="button button-secondary"
+                <Button asChild variant="outline"><Link
+                  
                   href="/egg-sales#customer-receivables"
                 >
                   All customer receivables
-                </Link>
+                </Link></Button>
               </>
             )}
-          </section>
+          </AdminPanel>
         )}
         {isAdmin && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Customer setup</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Customer setup</h2>
             <CustomerForm />
-          </section>
+          </AdminPanel>
         )}
       </div>
     </>

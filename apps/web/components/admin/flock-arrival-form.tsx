@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ApiClientError } from '@poultry/api-client';
 import {
@@ -9,25 +9,34 @@ import {
   type FarmSetupRecord,
 } from '@poultry/validation';
 import { adminApi } from './admin-api';
-import { PurchaseDetailsFields, purchaseDetails } from './other-purchase-forms';
 import type { Choice } from './operation-fields';
+import { CheckCircle2, CircleAlert, LoaderCircle, Plus, X } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
-  AdminErrorState,
-  AdminForbiddenState,
-  AdminLoadingState,
-} from './admin-states';
-import { useAdminApiErrors, useAdminData } from './use-admin-data';
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
+import { Progress } from '@/components/ui/progress';
+import { FlockLoading } from './flock-workspace';
+import { useAdminApiErrors } from './use-admin-data';
 
 const formPath = '/flocks/new';
 const maxBirdCount = 2_147_483_647;
 const emptyPlacement = { key: 0, shedId: '', birdCount: '' };
-
-function loadFarmSetup(signal: AbortSignal) {
-  return Promise.all([
-    adminApi.listFarmSetup('breeds', { signal }),
-    adminApi.listFarmSetup('sheds', { signal }),
-  ]);
-}
 
 function asNumber(value: FormDataEntryValue | string | null) {
   return typeof value === 'string' && value.trim() ? Number(value) : NaN;
@@ -36,67 +45,14 @@ function asNumber(value: FormDataEntryValue | string | null) {
 type PlacementDraft = typeof emptyPlacement;
 
 export function FlockArrivalForm({
-  canManageSetup,
-  purchaseSuppliers,
-}: {
-  canManageSetup: boolean;
-  purchaseSuppliers?: Choice[] | null;
-}) {
-  const { data, error, loading, reload, terminalStatus } = useAdminData(
-    loadFarmSetup,
-    formPath,
-  );
-
-  if (terminalStatus === 'forbidden')
-    return <AdminForbiddenState permission="farm.setup.read" />;
-  if (terminalStatus === 'redirecting')
-    return <AdminLoadingState title="Returning to sign in" redirecting />;
-  if (loading) return <AdminLoadingState title="Loading breeds and sheds" />;
-  if (error || !data) {
-    return (
-      <AdminErrorState
-        title="Could not load breeds and sheds"
-        message={error ?? 'Reload farm setup and try again.'}
-        onRetry={reload}
-      />
-    );
-  }
-
-  const [breeds, sheds] = data;
-  if (!breeds.length || !sheds.length) {
-    return (
-      <section className="admin-panel admin-form-panel">
-        <h2>Farm setup needed</h2>
-        <p>Add at least one breed and one shed before registering a flock.</p>
-        {canManageSetup ? (
-          <Link className="button button-primary" href="/farm-setup">
-            Go to farm setup
-          </Link>
-        ) : (
-          <p>Ask an administrator to complete farm setup.</p>
-        )}
-      </section>
-    );
-  }
-  return (
-    <ArrivalFields
-      breeds={breeds}
-      sheds={sheds}
-      purchaseSuppliers={purchaseSuppliers}
-    />
-  );
-}
-
-function ArrivalFields({
   breeds,
   sheds,
-  purchaseSuppliers,
+  children,
 }: {
   breeds: FarmSetupRecord[];
   sheds: FarmSetupRecord[];
-  purchaseSuppliers?: Choice[] | null;
+  children?: ReactNode;
 }) {
-  const [includePurchase, setIncludePurchase] = useState(false);
   const [birdsHoused, setBirdsHoused] = useState('');
   const [placements, setPlacements] = useState<PlacementDraft[]>([
     emptyPlacement,
@@ -112,6 +68,13 @@ function ArrivalFields({
     (sum, row) => sum + (Number(row.birdCount) || 0),
     0,
   );
+  const housed = Number(birdsHoused);
+  const remaining = housed - allocated;
+  const allocationStatus = !housed
+    ? 'Enter the number of birds housed'
+    : remaining === 0
+      ? 'Fully allocated'
+      : `${Math.abs(remaining).toLocaleString('en-IN')} ${remaining > 0 ? 'remaining' : 'over the housed count'}`;
   const selectedSheds = new Set(placements.map(({ shedId }) => shedId));
 
   function resetFeedback() {
@@ -146,7 +109,13 @@ function ArrivalFields({
         birdCount: asNumber(birdCount),
       })),
       submissionId: attempt.current?.id ?? crypto.randomUUID(),
-      purchase: includePurchase ? purchaseDetails(form) : undefined,
+      purchase: form.get('includePurchase')
+        ? {
+            supplierId: String(form.get('purchaseSupplier')),
+            purchasedOn: String(form.get('purchaseDate')),
+            purchaseCost: String(form.get('purchaseCost')),
+          }
+        : undefined,
     });
     if (!withAttemptId.success) {
       const issues = withAttemptId.error.issues;
@@ -205,257 +174,347 @@ function ArrivalFields({
   }
 
   if (terminalStatus === 'redirecting')
-    return <AdminLoadingState title="Returning to sign in" redirecting />;
+    return <FlockLoading label="Returning to sign in" />;
   if (saved) {
     return (
-      <section className="admin-panel admin-form-panel">
-        <p className="form-message form-success" role="status">
-          Registered batch {saved}.
-        </p>
-        <div className="admin-form-actions">
-          <Link className="button button-primary" href="/flocks">
-            Go to flocks
-          </Link>
-          <button
-            className="button button-secondary"
-            type="button"
-            onClick={() => {
-              attempt.current = null;
-              setBirdsHoused('');
-              setIncludePurchase(false);
-              setPlacements([emptyPlacement]);
-              setSaved(null);
-            }}
-          >
-            Register another flock
-          </button>
-        </div>
-      </section>
+      <Card className="max-w-3xl">
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <CheckCircle2 aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle role="status">Registered batch {saved}</EmptyTitle>
+            <EmptyDescription>
+              Saved the arrival and its initial shed placements.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent className="max-w-none flex-row flex-wrap justify-center">
+            <Button asChild>
+              <Link href="/flocks">Go to flocks</Link>
+            </Button>
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => {
+                attempt.current = null;
+                setBirdsHoused('');
+                setPlacements([emptyPlacement]);
+                setSaved(null);
+              }}
+            >
+              Register another flock
+            </Button>
+          </EmptyContent>
+        </Empty>
+      </Card>
     );
   }
 
   return (
-    <section className="admin-panel admin-form-panel">
-      <form
-        className="admin-form flock-arrival-form"
-        method="post"
-        onSubmit={save}
-        onChange={resetFeedback}
-      >
-        {error && (
-          <p className="form-message form-error" role="alert">
-            {error}
-          </p>
-        )}
-        <fieldset className="flock-form-section" disabled={pending}>
-          <legend>Batch details</legend>
-          <div className="flock-fields">
-            <div className="field">
-              <label htmlFor="flock-batch-code">Batch ID</label>
-              <input
-                id="flock-batch-code"
-                name="batchCode"
+    <form
+      className="grid max-w-4xl gap-4"
+      method="post"
+      onSubmit={save}
+      onChange={resetFeedback}
+    >
+      <FormSection title="Batch details" disabled={pending}>
+        <div className="grid gap-4 @min-[340px]:grid-cols-2 @min-[650px]:grid-cols-3">
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="flock-batch-code">Batch ID</Label>
+            <Input
+              id="flock-batch-code"
+              name="batchCode"
+              required
+              maxLength={120}
+              autoComplete="off"
+            />
+          </div>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="flock-breed">Breed</Label>
+            <NativeSelect
+              id="flock-breed"
+              name="breedId"
+              required
+              defaultValue=""
+            >
+              <NativeSelectOption value="" disabled>
+                Choose a breed
+              </NativeSelectOption>
+              {breeds.map(({ id, name }) => (
+                <NativeSelectOption key={id} value={id}>
+                  {name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="flock-arrival-date">Arrival date</Label>
+            <Input
+              id="flock-arrival-date"
+              name="arrivalDate"
+              type="date"
+              required
+            />
+          </div>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="flock-birds-housed">Birds housed</Label>
+            <Input
+              id="flock-birds-housed"
+              name="birdsHoused"
+              type="number"
+              min={1}
+              max={maxBirdCount}
+              required
+              value={birdsHoused}
+              onChange={(event) => setBirdsHoused(event.target.value)}
+            />
+          </div>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="flock-arrival-age">Age at arrival</Label>
+            <Input
+              id="flock-arrival-age"
+              name="ageAtArrival"
+              type="number"
+              min={0}
+              max={maxBirdCount}
+              required
+            />
+          </div>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="flock-age-unit">Age unit</Label>
+            <NativeSelect
+              id="flock-age-unit"
+              name="ageUnit"
+              defaultValue="days"
+            >
+              <NativeSelectOption value="days">Days</NativeSelectOption>
+              <NativeSelectOption value="weeks">Weeks</NativeSelectOption>
+            </NativeSelect>
+          </div>
+        </div>
+      </FormSection>
+
+      <FormSection title="Initial shed placement" disabled={pending}>
+        <div className="grid gap-3 rounded-lg bg-muted/55 p-4">
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 text-sm"
+            role="status"
+          >
+            <span className="font-medium tabular-nums">
+              {allocated.toLocaleString('en-IN')}
+              {housed > 0 ? ` of ${housed.toLocaleString('en-IN')}` : ''} birds
+              allocated
+            </span>
+            <Badge
+              variant={housed > 0 && remaining < 0 ? 'destructive' : 'outline'}
+            >
+              {allocationStatus}
+            </Badge>
+          </div>
+          <Progress
+            aria-label="Birds allocated to sheds"
+            value={
+              housed > 0
+                ? Math.min(100, Math.max(0, (100 * allocated) / housed))
+                : 0
+            }
+          />
+        </div>
+        {placements.map((row, index) => (
+          <div className="flex flex-wrap items-end gap-3" key={row.key}>
+            <div className="grid min-w-0 flex-[2_1_180px] gap-2">
+              <Label htmlFor={`flock-shed-${row.key}`}>Shed {index + 1}</Label>
+              <NativeSelect
+                id={`flock-shed-${row.key}`}
                 required
-                maxLength={120}
-                autoComplete="off"
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="flock-breed">Breed</label>
-              <select id="flock-breed" name="breedId" required defaultValue="">
-                <option value="" disabled>
-                  Choose a breed
-                </option>
-                {breeds.map(({ id, name }) => (
-                  <option key={id} value={id}>
+                value={row.shedId}
+                onChange={(event) =>
+                  updateRow(row.key, { shedId: event.target.value })
+                }
+              >
+                <NativeSelectOption value="" disabled>
+                  Choose a shed
+                </NativeSelectOption>
+                {sheds.map(({ id, name }) => (
+                  <NativeSelectOption
+                    key={id}
+                    value={id}
+                    disabled={id !== row.shedId && selectedSheds.has(id)}
+                  >
                     {name}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
-            <div className="field">
-              <label htmlFor="flock-arrival-date">Arrival date</label>
-              <input
-                id="flock-arrival-date"
-                name="arrivalDate"
-                type="date"
-                required
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="flock-birds-housed">Birds housed</label>
-              <input
-                id="flock-birds-housed"
-                name="birdsHoused"
+            <div className="grid min-w-0 flex-[1_1_140px] gap-2">
+              <Label htmlFor={`flock-count-${row.key}`}>
+                Birds in shed {index + 1}
+              </Label>
+              <Input
+                id={`flock-count-${row.key}`}
                 type="number"
                 min={1}
                 max={maxBirdCount}
-                step={1}
                 required
-                value={birdsHoused}
-                onChange={(event) => setBirdsHoused(event.target.value)}
+                value={row.birdCount}
+                onChange={(event) =>
+                  updateRow(row.key, { birdCount: event.target.value })
+                }
               />
             </div>
-            <div className="field">
-              <label htmlFor="flock-arrival-age">Age at arrival</label>
-              <input
-                id="flock-arrival-age"
-                name="ageAtArrival"
-                type="number"
-                min={0}
-                max={maxBirdCount}
-                step={1}
-                required
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="flock-age-unit">Age unit</label>
-              <select id="flock-age-unit" name="ageUnit" defaultValue="days">
-                <option value="days">Days</option>
-                <option value="weeks">Weeks</option>
-              </select>
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset
-          className="flock-form-section flock-placements"
-          disabled={pending}
-          aria-describedby="flock-allocation-total"
-        >
-          <legend>Initial shed placement</legend>
-          <p id="flock-allocation-total" className="field-hint" role="status">
-            {allocated.toLocaleString('en-IN')}
-            {birdsHoused &&
-              ` of ${Number(birdsHoused).toLocaleString('en-IN')}`}{' '}
-            birds allocated
-          </p>
-          {placements.map((row, index) => (
-            <div className="flock-placement-row" key={row.key}>
-              <div className="field">
-                <label htmlFor={`flock-shed-${row.key}`}>
-                  Shed {index + 1}
-                </label>
-                <select
-                  id={`flock-shed-${row.key}`}
-                  required
-                  value={row.shedId}
-                  onChange={(event) =>
-                    updateRow(row.key, { shedId: event.target.value })
-                  }
-                >
-                  <option value="" disabled>
-                    Choose a shed
-                  </option>
-                  {sheds.map(({ id, name }) => (
-                    <option
-                      key={id}
-                      value={id}
-                      disabled={id !== row.shedId && selectedSheds.has(id)}
-                    >
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor={`flock-count-${row.key}`}>
-                  Birds in shed {index + 1}
-                </label>
-                <input
-                  id={`flock-count-${row.key}`}
-                  type="number"
-                  min={1}
-                  max={maxBirdCount}
-                  step={1}
-                  required
-                  value={row.birdCount}
-                  onChange={(event) =>
-                    updateRow(row.key, { birdCount: event.target.value })
-                  }
-                />
-              </div>
-              {placements.length > 1 && (
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  aria-label={`Remove shed placement ${index + 1}`}
-                  onClick={() => {
-                    resetFeedback();
-                    setPlacements((rows) =>
-                      rows.filter(({ key }) => key !== row.key),
-                    );
-                  }}
-                >
-                  Remove
-                </button>
-              )}
-            </div>
-          ))}
-          {placementError && (
-            <p className="form-message form-error" role="alert">
-              {placementError}
-            </p>
-          )}
-          {placements.length < sheds.length && (
-            <button
-              className="button button-secondary"
-              type="button"
-              onClick={() => {
-                const key = nextKey.current++;
-                resetFeedback();
-                setPlacements((rows) => [
-                  ...rows,
-                  { key, shedId: '', birdCount: '' },
-                ]);
-              }}
-            >
-              Add a shed
-            </button>
-          )}
-        </fieldset>
-
-        {purchaseSuppliers !== undefined && (
-          <fieldset className="flock-form-section" disabled={pending}>
-            <legend>Chick purchase</legend>
-            {purchaseSuppliers === null ? (
-              <p role="status">
-                Suppliers could not be loaded. Reload to add purchase details.
-              </p>
-            ) : purchaseSuppliers.length === 0 ? (
-              <p>Add a supplier before recording purchase details.</p>
-            ) : (
-              <>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={includePurchase}
-                    onChange={(event) =>
-                      setIncludePurchase(event.target.checked)
-                    }
-                  />{' '}
-                  Record a chick purchase with this arrival
-                </label>
-                {includePurchase && (
-                  <div className="flock-fields">
-                    <PurchaseDetailsFields suppliers={purchaseSuppliers} />
-                  </div>
-                )}
-              </>
+            {placements.length > 1 && (
+              <Button
+                variant="outline"
+                size="icon"
+                type="button"
+                aria-label={`Remove shed placement ${index + 1}`}
+                onClick={() => {
+                  resetFeedback();
+                  setPlacements((rows) =>
+                    rows.filter(({ key }) => key !== row.key),
+                  );
+                }}
+              >
+                <X aria-hidden="true" />
+              </Button>
             )}
-          </fieldset>
+          </div>
+        ))}
+        {placementError && (
+          <FormError title="Check shed placement" message={placementError} />
         )}
-
-        <div className="admin-form-actions">
-          <button
-            className="button button-primary"
-            type="submit"
-            disabled={pending}
+        {placements.length < sheds.length && (
+          <Button
+            variant="outline"
+            type="button"
+            className="justify-self-start"
+            onClick={() => {
+              const key = nextKey.current++;
+              resetFeedback();
+              setPlacements((rows) => [
+                ...rows,
+                { key, shedId: '', birdCount: '' },
+              ]);
+            }}
           >
-            {pending ? 'Registering…' : 'Register flock'}
-          </button>
+            <Plus aria-hidden="true" /> Add a shed
+          </Button>
+        )}
+      </FormSection>
+
+      {children && (
+        <fieldset className="m-0 min-w-0 p-0" disabled={pending}>
+          {children}
+        </fieldset>
+      )}
+      {error && <FormError title="Could not register flock" message={error} />}
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+        <Button asChild variant="ghost">
+          <Link href="/flocks">Cancel</Link>
+        </Button>
+        <Button size="lg" type="submit" disabled={pending}>
+          {pending && (
+            <LoaderCircle
+              className="motion-safe:animate-spin"
+              aria-hidden="true"
+            />
+          )}
+          {pending ? 'Registering…' : 'Register flock'}
+        </Button>
+        <span role="status" className="sr-only">
+          {pending && 'Saving flock registration'}
+        </span>
+      </div>
+    </form>
+  );
+}
+
+function FormSection({
+  title,
+  disabled,
+  children,
+}: {
+  title: string;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="gap-0 p-4 sm:p-5">
+      <fieldset className="m-0 grid min-w-0 gap-4 p-0" disabled={disabled}>
+        <legend className="mb-4 p-0 text-base font-semibold">{title}</legend>
+        {children}
+      </fieldset>
+    </Card>
+  );
+}
+
+function FormError({ title, message }: { title: string; message: string }) {
+  return (
+    <Alert role="alert" variant="destructive">
+      <CircleAlert aria-hidden="true" />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  );
+}
+
+export function FlockPurchaseFields({ suppliers }: { suppliers: Choice[] }) {
+  const [includePurchase, setIncludePurchase] = useState(false);
+  return (
+    <FormSection title="Chick purchase">
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id="flock-purchase"
+          name="includePurchase"
+          checked={includePurchase}
+          onCheckedChange={(checked) => setIncludePurchase(checked === true)}
+        />
+        <Label htmlFor="flock-purchase">
+          Record a chick purchase with this arrival
+        </Label>
+      </div>
+      {includePurchase && (
+        <div className="grid gap-4 @min-[560px]:grid-cols-3">
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="flock-supplier">Supplier</Label>
+            <NativeSelect
+              id="flock-supplier"
+              name="purchaseSupplier"
+              required
+              defaultValue=""
+            >
+              <NativeSelectOption value="" disabled>
+                Choose supplier
+              </NativeSelectOption>
+              {suppliers.map(({ id, name }) => (
+                <NativeSelectOption key={id} value={id}>
+                  {name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="flock-purchase-date">Purchase date</Label>
+            <Input
+              id="flock-purchase-date"
+              name="purchaseDate"
+              type="date"
+              required
+            />
+          </div>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="flock-purchase-cost">Total purchase cost (₹)</Label>
+            <Input
+              id="flock-purchase-cost"
+              name="purchaseCost"
+              inputMode="decimal"
+              pattern={'[0-9]+(\\.[0-9]+)?'}
+              maxLength={40}
+              required
+            />
+          </div>
         </div>
-      </form>
-    </section>
+      )}
+    </FormSection>
   );
 }

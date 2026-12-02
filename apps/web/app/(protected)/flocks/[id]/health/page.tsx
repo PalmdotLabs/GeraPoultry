@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button';
+import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -10,7 +12,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { currentFarmDate } from '@/lib/server/report-date';
 import { getCookieSession } from '@/lib/server/session-context';
 
-export const metadata: Metadata = { title: 'Flock health | Fieldbook' };
+export const metadata: Metadata = { title: 'Flock health' };
 
 export default async function FlockHealthPage({
   params,
@@ -73,9 +75,9 @@ export default async function FlockHealthPage({
     ],
   );
   const back = (
-    <Link className="button button-secondary" href={`/flocks/${id}/mortality`}>
+    <Button asChild variant="outline"><Link  href={`/flocks/${id}/mortality`}>
       Back to live counts
-    </Link>
+    </Link></Button>
   );
   if (
     flock.error ||
@@ -115,10 +117,10 @@ export default async function FlockHealthPage({
         description={`Batch ${flock.data.batch_code}`}
         actions={back}
       />
-      <div className="admin-detail-stack">
+      <div className="grid min-w-0 gap-4">
         {reminders.length > 0 && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Your vaccination reminders</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Your vaccination reminders</h2>
             <ul>
               {reminders.map((dose) => (
                 <li key={dose.id}>
@@ -128,17 +130,17 @@ export default async function FlockHealthPage({
                 </li>
               ))}
             </ul>
-          </section>
+          </AdminPanel>
         )}
-        <section className="admin-panel admin-form-panel">
-          <h2>Current stage</h2>
+        <AdminPanel >
+          <h2 className="text-lg font-semibold tracking-tight">Current stage</h2>
           <p>{stages.data[0]?.stage ?? 'No stage recorded.'}</p>
           {session.permissions.includes('flocks.stage.create') && (
             <StageForm flockId={id} />
           )}
           {stages.data.length > 0 && (
             <>
-              <h3>Recent stage history</h3>
+              <h3 className="text-sm font-semibold">Recent stage history</h3>
               <ul>
                 {stages.data.map(({ id, stage, recorded_at }) => (
                   <li key={id}>
@@ -155,9 +157,9 @@ export default async function FlockHealthPage({
               </ul>
             </>
           )}
-        </section>
-        <section className="admin-panel admin-form-panel">
-          <h2>Vaccination schedule</h2>
+        </AdminPanel>
+        <AdminPanel >
+          <h2 className="text-lg font-semibold tracking-tight">Vaccination schedule</h2>
           {schedule.data.length === 0 ? (
             <p>No vaccine doses have been configured.</p>
           ) : (
@@ -176,10 +178,10 @@ export default async function FlockHealthPage({
               ))}
             </ul>
           )}
-        </section>
+        </AdminPanel>
         {session.permissions.includes('flocks.vaccination.create') && (
-          <section className="admin-panel admin-form-panel">
-            <h2>Record a vaccination</h2>
+          <AdminPanel >
+            <h2 className="text-lg font-semibold tracking-tight">Record a vaccination</h2>
             {vaccines.data.length === 0 ? (
               <p>An administrator needs to add a vaccine first.</p>
             ) : (
@@ -192,10 +194,10 @@ export default async function FlockHealthPage({
                 )}
               />
             )}
-          </section>
+          </AdminPanel>
         )}
-        <section className="admin-panel admin-form-panel">
-          <h2>Recent vaccinations</h2>
+        <AdminPanel >
+          <h2 className="text-lg font-semibold tracking-tight">Recent vaccinations</h2>
           {history.data.length === 0 ? (
             <p>No vaccinations recorded.</p>
           ) : (
@@ -211,7 +213,7 @@ export default async function FlockHealthPage({
               ))}
             </ul>
           )}
-        </section>
+        </AdminPanel>
       </div>
     </>
   );

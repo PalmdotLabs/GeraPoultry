@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
 import { getAdminAccess } from '@/components/admin/server-access';
 
-export const metadata: Metadata = { title: 'User details | Fieldbook' };
+export const metadata: Metadata = { title: 'User details' };
 
 export default async function UserDetailPage({
   params,

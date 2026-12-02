@@ -1,4 +1,5 @@
 'use client';
+import { Input } from '@/components/ui/input';
 
 import {
   feedFormulaRequestSchema,
@@ -31,12 +32,12 @@ export function FeedFormulaForm({
         }),
       })}
     >
-      <label className="field">
-        Formula name <input name="name" maxLength={120} required />
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+        Formula name <Input name="name" maxLength={120} required />
       </label>
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Recipe basis (kg)
-        <input
+        <Input
           name="basisKg"
           inputMode="decimal"
           pattern="[0-9]+(\.[0-9]+)?"
@@ -44,16 +45,16 @@ export function FeedFormulaForm({
           maxLength={40}
         />
       </label>
-      <fieldset className="flock-form-section">
+      <fieldset className="m-0 grid min-w-0 gap-4 p-0 [&>legend]:mb-2 [&>legend]:text-sm [&>legend]:font-semibold">
         <legend>Ingredient weights (kg)</legend>
         <p>
           Leave unused ingredients blank. The weights must add up to the recipe
           basis.
         </p>
         {ingredients.map(({ id, name }) => (
-          <label key={id} className="field">
+          <label key={id} className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
             {name}
-            <input
+            <Input
               name={id}
               inputMode="decimal"
               pattern="[0-9]+(\.[0-9]+)?"

@@ -1,4 +1,7 @@
 'use client';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Input } from '@/components/ui/input';
 
 import { useState, type ComponentProps } from 'react';
 import {
@@ -53,68 +56,68 @@ export function VaccinationForm({
         remarks: String(fields.get('remarks')),
       })}
     >
-      <div className="field">
-        <label htmlFor="health-vaccineId">Vaccine</label>
-        <select
+      <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+        <Label htmlFor="health-vaccineId">Vaccine</Label>
+        <NativeSelect
           id="health-vaccineId"
           name="vaccineId"
           required
           value={vaccineId}
           onChange={(event) => setVaccineId(event.target.value)}
         >
-          <option value="">Choose a vaccine</option>
+          <NativeSelectOption value="">Choose a vaccine</NativeSelectOption>
           {vaccines.map(({ id, name }) => (
-            <option key={id} value={id}>
+            <NativeSelectOption key={id} value={id}>
               {name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>{' '}
+        </NativeSelect>{' '}
       </div>
       {flockId && (
-        <div className="field">
-          <label htmlFor="health-scheduleId">Scheduled dose</label>
-          <select
+        <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+          <Label htmlFor="health-scheduleId">Scheduled dose</Label>
+          <NativeSelect
             id="health-scheduleId"
             name="scheduleId"
             key={vaccineId}
             defaultValue=""
           >
-            <option value="">Unscheduled vaccination</option>
+            <NativeSelectOption value="">Unscheduled vaccination</NativeSelectOption>
             {schedules
               .filter((schedule) => schedule.vaccine_id === vaccineId)
               .map((schedule) => (
-                <option key={schedule.id} value={schedule.id}>
+                <NativeSelectOption key={schedule.id} value={schedule.id}>
                   {schedule.dose_label}
-                </option>
+                </NativeSelectOption>
               ))}
-          </select>{' '}
+          </NativeSelect>{' '}
         </div>
       )}
       {(!flockId || sheds.length > 0) && (
-        <div className="field">
-          <label htmlFor="health-shedId">Shed {flockId && '(optional)'}</label>
-          <select
+        <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+          <Label htmlFor="health-shedId">Shed {flockId && '(optional)'}</Label>
+          <NativeSelect
             id="health-shedId"
             name="shedId"
             defaultValue=""
             required={!flockId}
           >
-            <option value="">
+            <NativeSelectOption value="">
               {flockId ? 'Whole flock' : 'Choose a shed'}
-            </option>
+            </NativeSelectOption>
             {sheds.map(({ id, name }) => (
-              <option key={id} value={id}>
+              <NativeSelectOption key={id} value={id}>
                 {name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>{' '}
+          </NativeSelect>{' '}
         </div>
       )}
-      <label className="field">
-        Vaccination date <input name="date" type="date" required />
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+        Vaccination date <Input name="date" type="date" required />
       </label>
-      <label className="field">
-        Remarks (optional) <input name="remarks" maxLength={500} />
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+        Remarks (optional) <Input name="remarks" maxLength={500} />
       </label>
     </FlockHealthForm>
   );
@@ -131,18 +134,18 @@ export function StageForm({ flockId }: { flockId: string }) {
         submissionId,
       })}
     >
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         New stage
-        <input
+        <Input
           name="stage"
           list="flock-stage-examples"
           required
           maxLength={120}
         />
         <datalist id="flock-stage-examples">
-          <option>Chicks</option>
-          <option>Growers</option>
-          <option>Layers</option>
+          <NativeSelectOption>Chicks</NativeSelectOption>
+          <NativeSelectOption>Growers</NativeSelectOption>
+          <NativeSelectOption>Layers</NativeSelectOption>
         </datalist>
       </label>
     </FlockHealthForm>

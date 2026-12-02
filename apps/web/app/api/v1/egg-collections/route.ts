@@ -1,11 +1,9 @@
 import { NextResponse } from 'next/server';
 import {
   countCollectedEggs,
-  eggCollectionListSchema,
   recordEggCollectionRequestSchema,
 } from '@poultry/validation';
 import {
-  AdministrativeHttpError,
   adminResponseHeaders,
   handleApiError,
   mapRpcError,
@@ -13,6 +11,8 @@ import {
   parsePagination,
   requireAdministrativeAccess,
 } from '@/lib/server/admin-api';
+
+import { listEggCollections } from '@/lib/server/farm-lists';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,39 +25,7 @@ export async function GET(request: Request) {
       { requestId },
     );
     const { page, perPage } = parsePagination(request);
-    const start = (page - 1) * perPage;
-    const end = start + perPage - 1;
-    if (!Number.isSafeInteger(end)) {
-      throw new AdministrativeHttpError(
-        400,
-        'VALIDATION_ERROR',
-        'The page is out of range.',
-      );
-    }
-    const { data, count, error } = await supabase
-      .from('egg_collections')
-      .select(
-        'id,collectionDate:collection_date,shedId:shed_id,flockId:flock_id,shift,gradeId:grade_id,goodEggCount:good_egg_count,crackedEggCount:cracked_egg_count,dirtyEggCount:dirty_egg_count,totalEggCount:total_egg_count',
-        { count: 'exact' },
-      )
-      .order('collection_date', { ascending: false })
-      .order('id')
-      .range(start, end);
-    let total = count;
-    if (error) {
-      if (error.code !== 'PGRST103') throw mapRpcError(error);
-      const remaining = await supabase
-        .from('egg_collections')
-        .select('id', { count: 'exact', head: true });
-      if (remaining.error) throw mapRpcError(remaining.error);
-      total = remaining.count;
-    }
-    const result = eggCollectionListSchema.parse({
-      collections: data ?? [],
-      page,
-      perPage,
-      total,
-    });
+    const result = await listEggCollections(supabase, { page, perPage });
     return NextResponse.json(
       { data: result },
       { headers: adminResponseHeaders },

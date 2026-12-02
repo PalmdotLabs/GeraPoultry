@@ -1,4 +1,9 @@
 'use client';
+import { Button } from '@/components/ui/button';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
 
 import Link from 'next/link';
 import { useMemo } from 'react';
@@ -30,9 +35,9 @@ export function RolesScreen({ canManage }: { canManage: boolean }) {
         description="Review role definitions and their assigned permissions."
         actions={
           canManage ? (
-            <Link className="button button-primary" href="/roles/new">
+            <Button asChild><Link  href="/roles/new">
               Create role
-            </Link>
+            </Link></Button>
           ) : undefined
         }
       />
@@ -55,11 +60,11 @@ export function RolesScreen({ canManage }: { canManage: boolean }) {
       ) : null}
 
       {terminalStatus === null && !loading && data ? (
-        <div className="dashboard-stack">
-          <section className="admin-panel" aria-labelledby="role-list-heading">
-            <div className="admin-panel-heading">
+        <div className="grid min-w-0 gap-4">
+          <AdminPanel  aria-labelledby="role-list-heading">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
               <div>
-                <h2 id="role-list-heading">Role directory</h2>
+                <h2 className="text-lg font-semibold tracking-tight" id="role-list-heading">Role directory</h2>
                 <p>
                   {data.roles.length}{' '}
                   {data.roles.length === 1 ? 'role' : 'roles'} returned by the
@@ -69,8 +74,8 @@ export function RolesScreen({ canManage }: { canManage: boolean }) {
             </div>
 
             {data.roles.length === 0 ? (
-              <div className="admin-empty" role="status">
-                <h3>No roles found</h3>
+              <EmptyRecords  role="status">
+                <h3 className="text-sm font-semibold">No roles found</h3>
                 <p>
                   No roles have been recorded.{' '}
                   {canManage
@@ -78,52 +83,52 @@ export function RolesScreen({ canManage }: { canManage: boolean }) {
                     : 'Contact an administrator if you expected to see a role.'}
                 </p>
                 {canManage ? (
-                  <Link className="button button-primary" href="/roles/new">
+                  <Button asChild><Link  href="/roles/new">
                     Create role
-                  </Link>
+                  </Link></Button>
                 ) : null}
-              </div>
+              </EmptyRecords>
             ) : (
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <caption className="sr-only">Custom and system roles</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Role</th>
-                      <th scope="col">Description</th>
-                      <th scope="col">Permissions</th>
-                      <th scope="col">
+              <div className="min-w-0 overflow-hidden rounded-lg border">
+                <Table className="bg-card [&_thead]:bg-muted/50 min-w-full [&_td]:max-w-72">
+                  <TableCaption className="sr-only">Custom and system roles</TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Role</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Description</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Permissions</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">
                         <span className="sr-only">Actions</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {data.roles.map((role) => {
                       const action = getRoleDirectoryAction(role, canManage);
                       return (
-                        <tr key={role.id}>
-                          <th scope="row">
+                        <TableRow key={role.id}>
+                          <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="row">
                             {role.name}
-                            <span className="admin-secondary-text">
+                            <span className="text-sm text-muted-foreground">
                               <code>{role.code}</code>
                             </span>
                             {role.isSystem ? (
-                              <span className="admin-badge admin-badge-inactive">
+                              <Badge variant="outline" >
                                 System · read-only
-                              </span>
+                              </Badge>
                             ) : null}
-                          </th>
-                          <td>
+                          </TableHead>
+                          <TableCell className="px-3 whitespace-normal wrap-anywhere">
                             {role.description || (
-                              <span className="admin-secondary-text">
+                              <span className="text-sm text-muted-foreground">
                                 No description provided
                               </span>
                             )}
-                          </td>
-                          <td>
+                          </TableCell>
+                          <TableCell className="px-3 whitespace-normal wrap-anywhere">
                             {role.permissionIds.length ? (
                               <ul
-                                className="permission-list"
+                                className="flex list-none flex-wrap gap-1.5 p-0 [&>li]:rounded-md [&>li]:bg-muted [&>li]:px-2 [&>li]:py-1 [&>li]:text-xs [&>li]:wrap-anywhere"
                                 aria-label={`Permissions assigned to ${role.name}`}
                               >
                                 {role.permissionIds.map((permissionId) => {
@@ -141,36 +146,36 @@ export function RolesScreen({ canManage }: { canManage: boolean }) {
                                 })}
                               </ul>
                             ) : (
-                              <span className="admin-secondary-text">
+                              <span className="text-sm text-muted-foreground">
                                 No permissions assigned
                               </span>
                             )}
-                          </td>
-                          <td>
+                          </TableCell>
+                          <TableCell className="px-3 whitespace-normal wrap-anywhere">
                             <Link
-                              className="text-link"
+                              className="font-medium text-primary underline underline-offset-4 hover:text-foreground"
                               href={action.href}
                               aria-label={action.ariaLabel}
                             >
                               {action.label}
                             </Link>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
-          </section>
+          </AdminPanel>
 
-          <section
-            className="admin-panel"
+          <AdminPanel
+            
             aria-labelledby="permission-catalog-heading"
           >
-            <div className="admin-panel-heading">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
               <div>
-                <h2 id="permission-catalog-heading">Permission catalog</h2>
+                <h2 className="text-lg font-semibold tracking-tight" id="permission-catalog-heading">Permission catalog</h2>
                 <p>
                   Read-only permission definitions available for custom role
                   assignments.
@@ -178,44 +183,44 @@ export function RolesScreen({ canManage }: { canManage: boolean }) {
               </div>
             </div>
             {data.permissions.length === 0 ? (
-              <div className="admin-empty" role="status">
-                <h3>No permissions available</h3>
+              <EmptyRecords  role="status">
+                <h3 className="text-sm font-semibold">No permissions available</h3>
                 <p>The server returned an empty permission catalog.</p>
-              </div>
+              </EmptyRecords>
             ) : (
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <caption className="sr-only">
+              <div className="min-w-0 overflow-hidden rounded-lg border">
+                <Table className="bg-card [&_thead]:bg-muted/50 min-w-full [&_td]:max-w-72">
+                  <TableCaption className="sr-only">
                     Available role permissions
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Permission</th>
-                      <th scope="col">Code</th>
-                      <th scope="col">Description</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Permission</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Code</TableHead>
+                      <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="col">Description</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {data.permissions.map((permission) => (
-                      <tr key={permission.id}>
-                        <th scope="row">{permission.name}</th>
-                        <td>
+                      <TableRow key={permission.id}>
+                        <TableHead className="px-3 whitespace-normal wrap-anywhere" scope="row">{permission.name}</TableHead>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
                           <code>{permission.code}</code>
-                        </td>
-                        <td>
+                        </TableCell>
+                        <TableCell className="px-3 whitespace-normal wrap-anywhere">
                           {permission.description || (
-                            <span className="admin-secondary-text">
+                            <span className="text-sm text-muted-foreground">
                               No description provided
                             </span>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
-          </section>
+          </AdminPanel>
         </div>
       ) : null}
     </>

@@ -1,4 +1,8 @@
 'use client';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 
 import { FlockHealthForm, type NamedRecord } from './flock-health-form';
 
@@ -9,8 +13,8 @@ export function VaccineSettingsForms({
 }) {
   return (
     <>
-      <section className="admin-panel admin-form-panel">
-        <h2>Add a vaccine</h2>
+      <AdminPanel >
+        <h2 className="text-lg font-semibold tracking-tight">Add a vaccine</h2>
         <FlockHealthForm
           label="Add vaccine"
           makeRequest={(fields) => ({
@@ -18,8 +22,8 @@ export function VaccineSettingsForms({
             name: String(fields.get('name')),
           })}
         >
-          <label className="field">
-            Vaccine name <input name="name" maxLength={120} required />
+          <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+            Vaccine name <Input name="name" maxLength={120} required />
           </label>
         </FlockHealthForm>
         {vaccines.length > 0 && (
@@ -29,9 +33,9 @@ export function VaccineSettingsForms({
             ))}
           </ul>
         )}
-      </section>
-      <section className="admin-panel admin-form-panel">
-        <h2>Add a dose to the schedule</h2>
+      </AdminPanel>
+      <AdminPanel >
+        <h2 className="text-lg font-semibold tracking-tight">Add a dose to the schedule</h2>
         {vaccines.length === 0 ? (
           <p>Add a vaccine first.</p>
         ) : (
@@ -44,32 +48,32 @@ export function VaccineSettingsForms({
               ageDays: Number(fields.get('ageDays')),
             })}
           >
-            <div className="field">
-              <label htmlFor="vaccination-settings-vaccineId">Vaccine</label>
-              <select
+            <div className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+              <Label htmlFor="vaccination-settings-vaccineId">Vaccine</Label>
+              <NativeSelect
                 id="vaccination-settings-vaccineId"
                 name="vaccineId"
                 required
                 defaultValue=""
               >
-                <option value="">Choose a vaccine</option>
+                <NativeSelectOption value="">Choose a vaccine</NativeSelectOption>
                 {vaccines.map(({ id, name }) => (
-                  <option key={id} value={id}>
+                  <NativeSelectOption key={id} value={id}>
                     {name}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>{' '}
+              </NativeSelect>{' '}
             </div>
-            <label className="field">
-              Dose label <input name="doseLabel" required maxLength={120} />
+            <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
+              Dose label <Input name="doseLabel" required maxLength={120} />
             </label>
-            <label className="field">
+            <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
               Age at dose (days){' '}
-              <input name="ageDays" type="number" min={0} step={1} required />
+              <Input name="ageDays" type="number" min={0} step={1} required />
             </label>
           </FlockHealthForm>
         )}
-      </section>
+      </AdminPanel>
     </>
   );
 }
@@ -97,9 +101,9 @@ export function VaccineReminderForm({
         recipientIds: fields.getAll('recipients').map(String),
       })}
     >
-      <label className="field">
+      <label className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full has-disabled:opacity-65">
         Days before due
-        <input
+        <Input
           name="days"
           type="number"
           step={1}
@@ -107,13 +111,13 @@ export function VaccineReminderForm({
           defaultValue={days ?? ''}
         />
       </label>
-      <fieldset className="field">
+      <fieldset className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
         <legend>In-app recipients</legend>
         {profiles
           .filter(({ id, is_active }) => is_active || recipients.includes(id))
           .map(({ id, display_name, is_active }) => (
             <label key={id}>
-              <input
+              <input className="mt-0.5 size-4 shrink-0 accent-primary"
                 name="recipients"
                 type="checkbox"
                 value={id}
