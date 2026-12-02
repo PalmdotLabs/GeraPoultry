@@ -1,3 +1,4 @@
+import { FlockRecordHeading } from '@/components/admin/flock-record-heading';
 import { readFlockLiveCounts } from '@/lib/server/flock-details';
 import { readAdminData } from '@/lib/server/admin-read';
 import { listFarmSetup } from '@/lib/server/farm-lists';
@@ -76,25 +77,13 @@ export default async function FlockMortalityPage({
 
   return (
     <>
-      <PageHeader
-        title={`Batch ${data.batch_code}`}
-        description="Review live bird counts and record losses by shed."
-        actions={
-          <>
-            {access.session.permissions.includes('eggs.collection.read') && (
-              <Button asChild>
-                <Link href={`/flocks/${id}/hen-day`}>Hen-day production</Link>
-              </Button>
-            )}
-            <Button asChild variant="outline">
-              <Link href={`/flocks/${id}/movements`}>Shed movements</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/flocks/${id}/health`}>Flock health</Link>
-            </Button>
-            {back}
-          </>
-        }
+      <FlockRecordHeading
+        flockId={id}
+        batch={data.batch_code}
+        section="mortality"
+        canReadHenDay={access.session.permissions.includes(
+          'eggs.collection.read',
+        )}
       />
       <FlockMortalityScreen
         key={id}

@@ -1,3 +1,4 @@
+import { FlockRecordHeading } from '@/components/admin/flock-record-heading';
 import { readFlockLiveCounts } from '@/lib/server/flock-details';
 import { readAdminData } from '@/lib/server/admin-read';
 import { listFarmSetup } from '@/lib/server/farm-lists';
@@ -74,10 +75,13 @@ export default async function HenDayPage({
 
   return (
     <>
-      <PageHeader
-        title="Hen-day production"
-        description={`Batch ${data.batch_code}`}
-        actions={back}
+      <FlockRecordHeading
+        flockId={id}
+        batch={data.batch_code}
+        section="hen-day"
+        canReadHenDay={session.session.permissions.includes(
+          'eggs.collection.read',
+        )}
       />
       <HenDayScreen
         key={id}

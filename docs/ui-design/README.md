@@ -5,7 +5,7 @@
 Use **Fieldbook** as the visual direction for both products: a warm, calm, practical interface grounded in farm work. The design mockup is a reference, not a specification of workflow behavior.
 
 - [Fieldbook design language](fieldbook-design-language.md): palette, typography, components and accessibility guidance.
-- [Screen and interaction patterns](screen-patterns.md): employee mobile app and admin web dashboard patterns.
+- [Screen and interaction patterns](screen-patterns.md): admin and employee interaction guidance. See the [Android implementation plan](screen-patterns.md#android-implementation-plan) for the screen map, task flows, and build sequence.
 
 ## Product split
 
@@ -25,13 +25,15 @@ Use **Fieldbook** as the visual direction for both products: a warm, calm, pract
 
 The protected layout supplies the permission-filtered administration menu, account access, and navigation feedback. Each page uses the Fieldbook theme in light and dark mode.
 
-| Area                           | Pages                                                                                                                                                                                    |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Entry and account              | `/` (redirect), `/login`, `/forgot-password`, `/reset-password`, `/account`                                                                                                              |
-| Overview and reports           | `/dashboard`, `/reports`, `/reports/egg-production`, `/reports/spending`, `/reports/spending/[kind]/[id]`                                                                                |
-| Flocks                         | `/flocks`, `/flocks/new`, `/flocks/[id]/mortality`, `/flocks/[id]/movements`, `/flocks/[id]/hen-day`, `/flocks/[id]/health`, `/flocks/shed-vaccinations`, `/flocks/vaccination-settings` |
-| Eggs, sales, and trays         | `/egg-collections`, `/egg-collections/new`, `/egg-stock`, `/egg-sales`                                                                                                                   |
-| Feed, purchasing, and expenses | `/feed-formulas`, `/feed-production`, `/feed-distribution`, `/ingredient-purchases`, `/other-purchases`, `/expenses`                                                                     |
-| Setup and administration       | `/farm-setup`, `/users`, `/users/invite`, `/users/[id]`, `/roles`, `/roles/new`, `/roles/[id]/edit`, `/audit-events`                                                                     |
+| Area                  | Pages                                                                                                                                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry and account     | `/` (redirect), `/login`, `/forgot-password`, `/reset-password`, `/account`                                                                                                                              |
+| Dashboard and reports | `/dashboard`, `/reports`, `/reports/egg-production`, `/reports/spending`, `/reports/spending/[kind]/[id]`                                                                                                |
+| Farm                  | `/flocks`, `/flocks/new`, `/flocks/[id]/mortality`, `/flocks/[id]/movements`, `/flocks/[id]/hen-day`, `/flocks/[id]/health`, `/flocks/shed-vaccinations`                                                 |
+| Eggs                  | `/egg-collections`, `/egg-collections/new`, `/egg-stock`, `/egg-sales`, `/tray-ledger`                                                                                                                   |
+| Feed Mill             | `/ingredient-stock`, `/feed-formulas`, `/feed-production`, `/feed-distribution`, `/feed-sales`                                                                                                           |
+| Purchases             | `/ingredient-purchases`, `/medicine-purchases`, `/chick-purchases`, `/egg-purchases`, `/paper-tray-purchases`. The original `/other-purchases` URL is a purchase directory.                              |
+| Finance               | `/expenses`, `/receivables`                                                                                                                                                                              |
+| Settings and access   | `/settings`, `/settings/[section]`, `/settings/vaccinations`, `/farm-setup`, `/farm-setup/[kind]`, `/users`, `/users/invite`, `/users/[id]`, `/roles`, `/roles/new`, `/roles/[id]/edit`, `/audit-events` |
 
 The authentication callback and sign-out are route handlers. The admin permission checks and initial data reads run on the server. Web forms continue to submit changes through the shared API client.

@@ -73,10 +73,10 @@ export const spendingSources: Record<
   string
 > = {
   ingredient: '/ingredient-purchases',
-  medicine: '/other-purchases',
-  vaccine: '/other-purchases',
-  chick: '/other-purchases',
-  egg: '/egg-stock',
-  paper: '/egg-sales',
+  medicine: '/medicine-purchases',
+  vaccine: '/medicine-purchases',
+  chick: '/chick-purchases',
+  egg: '/egg-purchases',
+  paper: '/paper-tray-purchases',
   expense: '/expenses',
 };

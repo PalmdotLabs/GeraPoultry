@@ -1,7 +1,6 @@
 'use client';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
-import { AdminPanel } from '@/components/admin/admin-panel';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -20,67 +19,71 @@ type NamedRecord = { id: string; name: string };
 const schema = ingredientPurchaseRequestSchema;
 const submit = adminApi.recordIngredientPurchase;
 
-export function IngredientPurchaseSetup() {
+export function SupplierForm() {
   return (
-    <>
-      <AdminPanel>
-        <h2 className="text-lg font-semibold tracking-tight">Supplier setup</h2>
-        <OperationForm<IngredientPurchaseRequest>
-          label="Add supplier"
-          schema={schema}
-          submit={submit}
-          makeRequest={(fields) => ({
-            action: 'supplier',
-            name: String(fields.get('name')),
-          })}
-        >
-          <FormFieldLabel>
-            Supplier name <Input name="name" required maxLength={120} />
-          </FormFieldLabel>
-        </OperationForm>
-      </AdminPanel>
-      <AdminPanel>
-        <h2 className="text-lg font-semibold tracking-tight">
-          Ingredient setup
-        </h2>
-        <OperationForm<IngredientPurchaseRequest>
-          label="Save ingredient"
-          schema={schema}
-          submit={submit}
-          makeRequest={(fields) => ({
-            action: 'ingredient',
-            name: String(fields.get('name')),
-            thresholdKg: String(fields.get('thresholdKg')).trim() || undefined,
-          })}
-        >
-          <FormFieldLabel>
-            Ingredient name <Input name="name" required maxLength={120} />
-          </FormFieldLabel>
-          <FormFieldLabel>
-            Low stock threshold (kg)
-            <Input
-              name="thresholdKg"
-              inputMode="decimal"
-              pattern="[0-9]+(\.[0-9]+)?"
-              maxLength={40}
-            />
-          </FormFieldLabel>
-          <p>
-            To update a threshold, enter the existing ingredient name. A blank
-            threshold turns off the indicator.
-          </p>
-        </OperationForm>
-      </AdminPanel>
-    </>
+    <OperationForm<IngredientPurchaseRequest>
+      label="Add supplier"
+      schema={schema}
+      submit={submit}
+      makeRequest={(fields) => ({
+        action: 'supplier',
+        name: String(fields.get('name')),
+      })}
+    >
+      <FormFieldLabel>
+        Supplier name <Input name="name" required maxLength={120} />
+      </FormFieldLabel>
+    </OperationForm>
+  );
+}
+
+export function IngredientSetupForm({
+  ingredient,
+}: {
+  ingredient?: { name: string; low_stock_kg: number | null };
+}) {
+  return (
+    <OperationForm<IngredientPurchaseRequest>
+      label={ingredient ? 'Save threshold' : 'Add ingredient'}
+      reset={!ingredient}
+      schema={schema}
+      submit={submit}
+      makeRequest={(fields) => ({
+        action: 'ingredient',
+        name: ingredient?.name ?? String(fields.get('name')),
+        thresholdKg: String(fields.get('thresholdKg')).trim() || undefined,
+      })}
+    >
+      {!ingredient && (
+        <FormFieldLabel>
+          Ingredient name <Input name="name" required maxLength={120} />
+        </FormFieldLabel>
+      )}
+      <FormFieldLabel>
+        Low stock threshold (kg)
+        <Input
+          name="thresholdKg"
+          inputMode="decimal"
+          pattern="[0-9]+(\.[0-9]+)?"
+          maxLength={40}
+          defaultValue={ingredient?.low_stock_kg ?? ''}
+        />
+        <span className="text-muted-foreground">
+          Leave blank to turn off the low-stock indicator.
+        </span>
+      </FormFieldLabel>
+    </OperationForm>
   );
 }
 
 export function IngredientPurchaseForm({
   ingredients,
   suppliers,
+  selectedIngredient,
 }: {
   ingredients: NamedRecord[];
   suppliers: NamedRecord[];
+  selectedIngredient?: string;
 }) {
   if (ingredients.length === 0 || suppliers.length === 0)
     return (
@@ -110,7 +113,7 @@ export function IngredientPurchaseForm({
           id="purchase-ingredientId"
           name="ingredientId"
           required
-          defaultValue=""
+          defaultValue={selectedIngredient ?? ''}
         >
           <NativeSelectOption value="">Choose an ingredient</NativeSelectOption>
           {ingredients.map(({ id, name }) => (

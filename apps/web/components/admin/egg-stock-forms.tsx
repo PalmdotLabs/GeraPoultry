@@ -124,10 +124,14 @@ export function EggStorageForm({
   grades,
   includeDirty,
   today,
+  direction = 'store',
+  selectedGrade,
 }: {
   grades: Array<{ id: string; name: string }>;
   includeDirty: boolean;
   today: string;
+  direction?: 'store' | 'recover';
+  selectedGrade?: string;
 }) {
   if (!grades.length)
     return (
@@ -156,7 +160,7 @@ export function EggStorageForm({
         <NativeSelect
           id="egg-storage-direction"
           name="direction"
-          defaultValue="store"
+          defaultValue={direction}
         >
           <NativeSelectOption value="store">
             Move to cold storage
@@ -172,7 +176,7 @@ export function EggStorageForm({
           id="egg-storage-grade"
           name="gradeId"
           required
-          defaultValue=""
+          defaultValue={selectedGrade ?? ''}
         >
           <NativeSelectOption value="">Choose an egg grade</NativeSelectOption>
           {grades.map(({ id, name }) => (

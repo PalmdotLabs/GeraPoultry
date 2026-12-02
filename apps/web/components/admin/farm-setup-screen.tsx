@@ -34,14 +34,16 @@ export function FarmSetupPanel({
   kind,
   result,
   canCreate,
+  adding,
 }: {
   kind: keyof typeof labels;
   result: AdminRead<FarmSetupRecord[]>;
   canCreate: boolean;
+  adding: boolean;
 }) {
   const label = labels[kind];
   const { data, loading, error, terminalStatus, handleError, reload } =
-    useAdminData(result, '/farm-setup');
+    useAdminData(result, `/farm-setup/${kind}${adding ? '?entry=new' : ''}`);
   const [name, setName] = useState('');
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -88,13 +90,16 @@ export function FarmSetupPanel({
   const errorId = `${inputId}-error`;
 
   return (
-    <AdminPanel aria-labelledby={`${kind}-heading`}>
+    <AdminPanel
+      aria-labelledby={`${kind}-heading`}
+      className={adding ? 'max-w-xl' : undefined}
+    >
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
         <h2
           className="text-lg font-semibold tracking-tight"
           id={`${kind}-heading`}
         >
-          {label.list}
+          {adding ? label.input : label.list}
         </h2>
       </div>
 
@@ -120,7 +125,7 @@ export function FarmSetupPanel({
               onRetry={reload}
             />
           )}
-          {data && (
+          {!adding && data && (
             <div aria-busy={loading}>
               {data.length > 0 ? (
                 <ul
@@ -137,9 +142,9 @@ export function FarmSetupPanel({
             </div>
           )}
 
-          {canCreate && (data !== null || savedName !== null) && (
+          {adding && canCreate && (data !== null || savedName !== null) && (
             <form
-              className="grid min-w-0 gap-4 border-t pt-4"
+              className="grid min-w-0 gap-4 "
               method="post"
               onSubmit={createRecord}
             >
@@ -179,7 +184,7 @@ export function FarmSetupPanel({
                   Added {savedName}.
                 </FormFeedback>
               )}
-              <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+              <div className="flex flex-wrap items-center gap-3 ">
                 <Button
                   type="submit"
                   disabled={pending || loading || data === null}

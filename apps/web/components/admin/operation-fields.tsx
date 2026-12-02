@@ -15,16 +15,18 @@ export function Choose({
   name,
   label,
   choices,
+  selected,
 }: {
   name: string;
   label: string;
   choices: Choice[];
+  selected?: string;
 }) {
   const id = useId();
   return (
     <FormField>
       <Label htmlFor={id}>{label}</Label>
-      <NativeSelect id={id} name={name} required defaultValue="">
+      <NativeSelect id={id} name={name} required defaultValue={selected ?? ''}>
         <NativeSelectOption value="">
           Choose {label.toLowerCase()}
         </NativeSelectOption>

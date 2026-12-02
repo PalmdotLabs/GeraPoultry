@@ -35,8 +35,10 @@ export function ExpenseCategoryForm() {
 
 export function ExpenseForm({
   categories,
+  date,
 }: {
   categories: { id: string; name: string }[];
+  date?: string;
 }) {
   if (!categories.length)
     return (
@@ -86,7 +88,8 @@ export function ExpenseForm({
         />
       </FormFieldLabel>
       <FormFieldLabel>
-        Expense date <Input name="date" type="date" required />
+        Expense date{' '}
+        <Input name="date" type="date" defaultValue={date} required />
       </FormFieldLabel>
       <FormFieldLabel>
         Payment method <Input name="paymentMethod" required maxLength={120} />

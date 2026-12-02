@@ -98,7 +98,7 @@ export default async function FlocksPage({
             )}
             {canManageVaccinations && (
               <Button asChild variant="outline" size="sm">
-                <Link href="/flocks/vaccination-settings">
+                <Link href="/settings/vaccinations">
                   <Settings2 aria-hidden="true" /> Vaccination settings
                 </Link>
               </Button>

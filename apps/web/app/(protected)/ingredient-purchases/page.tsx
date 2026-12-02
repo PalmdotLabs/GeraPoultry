@@ -4,23 +4,45 @@ import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
+import { IngredientPurchaseForm } from '@/components/admin/ingredient-purchase-forms';
 import {
-  IngredientPurchaseForm,
-  IngredientPurchaseSetup,
-} from '@/components/admin/ingredient-purchase-forms';
+  SetupRequired,
+  WorkspaceAction,
+} from '@/components/admin/workspace-actions';
 import { PageHeader } from '@/components/admin/page-header';
 import { getCookieSession } from '@/lib/server/session-context';
 
 export const metadata: Metadata = { title: 'Ingredient purchases' };
 
-export default async function IngredientPurchasesPage() {
+export default async function IngredientPurchasesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ entry?: string; ingredient?: string }>;
+}) {
+  const query = await searchParams;
   const access = await getCookieSession();
   if (access.status === 'unauthenticated')
     redirect('/login?next=%2Fingredient-purchases');
+  const permissions =
+    access.status === 'authenticated' ? access.session.permissions : [];
+  const canRead = permissions.includes('purchases.read');
+  const canCreate = permissions.includes('purchases.create');
+  const entry = canCreate && (!canRead || query.entry === 'new');
   const header = (
     <PageHeader
-      title="Ingredient purchases"
-      description="Receive feed ingredients and view stock by ingredient."
+      title={entry ? 'Receive ingredients' : 'Ingredient purchases'}
+      description="Record feed ingredient deliveries and their purchase cost."
+      actions={
+        entry && canRead ? (
+          <WorkspaceAction href="/ingredient-purchases">
+            Back to purchases
+          </WorkspaceAction>
+        ) : !entry && canCreate ? (
+          <WorkspaceAction primary href="/ingredient-purchases?entry=new">
+            Receive ingredients
+          </WorkspaceAction>
+        ) : undefined
+      }
     />
   );
   if (access.status === 'forbidden')
@@ -32,8 +54,6 @@ export default async function IngredientPurchasesPage() {
     );
 
   const { session, supabase } = access;
-  const canRead = session.permissions.includes('purchases.read');
-  const canCreate = session.permissions.includes('purchases.create');
   const canManage = session.roles.some(({ code }) => code === 'admin');
   if (!canRead && !canCreate)
     return (
@@ -43,17 +63,12 @@ export default async function IngredientPurchasesPage() {
       </>
     );
 
-  const [ingredients, suppliers, stock, history] = await Promise.all([
-    canCreate
+  const [ingredients, suppliers, history] = await Promise.all([
+    entry
       ? supabase.from('feed_ingredients').select('id,name').order('name')
       : null,
-    canCreate
-      ? supabase.from('suppliers').select('id,name').order('name')
-      : null,
-    canRead
-      ? supabase.from('feed_ingredient_stock').select('*').order('name')
-      : null,
-    canRead
+    entry ? supabase.from('suppliers').select('id,name').order('name') : null,
+    canRead && !entry
       ? supabase
           .from('ingredient_purchase_history')
           .select('*')
@@ -62,12 +77,7 @@ export default async function IngredientPurchasesPage() {
           .limit(50)
       : null,
   ]);
-  if (
-    ingredients?.error ||
-    suppliers?.error ||
-    stock?.error ||
-    history?.error
-  ) {
+  if (ingredients?.error || suppliers?.error || history?.error) {
     return (
       <>
         {header}
@@ -82,41 +92,46 @@ export default async function IngredientPurchasesPage() {
     <>
       {header}
       <div className="grid min-w-0 gap-4">
-        {canCreate && (
-          <AdminPanel>
-            <h2 className="text-lg font-semibold tracking-tight">
-              Receive an ingredient
-            </h2>
-            <IngredientPurchaseForm
-              ingredients={ingredients?.data ?? []}
-              suppliers={suppliers?.data ?? []}
-            />
-          </AdminPanel>
-        )}
-        {canRead && (
-          <AdminPanel>
-            <h2 className="text-lg font-semibold tracking-tight">
-              Ingredient stock
-            </h2>
-            {!stock?.data?.length ? (
-              <EmptyRecords>No ingredients have been configured.</EmptyRecords>
+        {entry && (
+          <AdminPanel className="max-w-3xl">
+            {!ingredients?.data?.length || !suppliers?.data?.length ? (
+              <SetupRequired
+                canManage={canManage}
+                links={[
+                  ...(!ingredients?.data?.length
+                    ? [
+                        {
+                          href: '/settings/ingredients',
+                          label: 'Manage ingredients',
+                        },
+                      ]
+                    : []),
+                  ...(!suppliers?.data?.length
+                    ? [
+                        {
+                          href: '/settings/suppliers',
+                          label: 'Manage suppliers',
+                        },
+                      ]
+                    : []),
+                ]}
+              >
+                Add an ingredient and a supplier before recording a delivery.
+              </SetupRequired>
             ) : (
-              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
-                {stock.data.map(
-                  ({ id, name, quantity_kg, low_stock_kg, low_stock }) => (
-                    <li key={id}>
-                      <strong>{name}</strong> · {quantity_kg} kg
-                      {low_stock && ' · Low stock'}
-                      {low_stock_kg !== null &&
-                        ` · Threshold ${low_stock_kg} kg`}
-                    </li>
-                  ),
-                )}
-              </ul>
+              <IngredientPurchaseForm
+                ingredients={ingredients.data}
+                suppliers={suppliers.data}
+                selectedIngredient={
+                  ingredients.data.some(({ id }) => id === query.ingredient)
+                    ? query.ingredient
+                    : undefined
+                }
+              />
             )}
           </AdminPanel>
         )}
-        {canRead && (
+        {!entry && canRead && (
           <AdminPanel>
             <h2 className="text-lg font-semibold tracking-tight">
               Recent purchases
@@ -144,7 +159,6 @@ export default async function IngredientPurchasesPage() {
             )}
           </AdminPanel>
         )}
-        {canManage && <IngredientPurchaseSetup />}
       </div>
     </>
   );

@@ -1,75 +1,61 @@
-import { Suspense } from 'react';
-import type { AuthenticatedSession } from '@/lib/server/session-context';
-import { readAdminData } from '@/lib/server/admin-read';
-import { listFarmSetup } from '@/lib/server/farm-lists';
-import { AdminLoadingState } from '@/components/admin/admin-states';
-import type { Metadata } from 'next';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
-import { FarmSetupPanel } from '@/components/admin/farm-setup-screen';
+import { AdminPanel } from '@/components/admin/admin-panel';
 import { PageHeader } from '@/components/admin/page-header';
 import { getAdminAccess } from '@/components/admin/server-access';
+import { WorkspaceAction } from '@/components/admin/workspace-actions';
 
-async function SetupPanel({
-  kind,
-  supabase,
-  canCreate,
-}: {
-  kind: 'sheds' | 'breeds' | 'egg-grades';
-  supabase: AuthenticatedSession['supabase'];
-  canCreate: boolean;
-}) {
-  const result = await readAdminData(
-    () => listFarmSetup(supabase, kind === 'egg-grades' ? 'egg_grades' : kind),
-    'Try loading these records again.',
-  );
-  return <FarmSetupPanel kind={kind} canCreate={canCreate} result={result} />;
-}
-
-export const metadata: Metadata = { title: 'Farm setup' };
+export const metadata = { title: 'Farm setup' };
 
 export default async function FarmSetupPage() {
   const access = await getAdminAccess('farm.setup.read', '/farm-setup');
-
+  if (access.status !== 'allowed')
+    return <AdminForbiddenState permission="farm.setup.read" />;
+  const canSeeGrades = access.session.permissions.some(
+    (code) =>
+      code === 'eggs.collection.create' || code === 'eggs.collection.read',
+  );
   return (
     <>
       <PageHeader
         title="Farm setup"
-        description="Manage sheds, breeds, and egg grades used in farm records."
+        description="Manage the lists used in flock placement and egg recording."
+        actions={
+          <WorkspaceAction href="/settings">Back to settings</WorkspaceAction>
+        }
       />
-      {access.status === 'allowed' ? (
-        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
-          {(['sheds', 'breeds', 'egg-grades'] as const)
-            .filter(
-              (kind) =>
-                kind !== 'egg-grades' ||
-                access.session.permissions.some(
-                  (code) =>
-                    code === 'eggs.collection.create' ||
-                    code === 'eggs.collection.read',
-                ),
-            )
-            .map((kind) => (
-              <Suspense
-                key={kind}
-                fallback={
-                  <AdminLoadingState
-                    title={`Loading ${kind.replace('-', ' ')}`}
-                  />
-                }
-              >
-                <SetupPanel
-                  kind={kind}
-                  supabase={access.supabase}
-                  canCreate={access.session.roles.some(
-                    ({ code }) => code === 'admin',
-                  )}
-                />
-              </Suspense>
-            ))}
-        </div>
-      ) : (
-        <AdminForbiddenState permission="farm.setup.read" />
-      )}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {[
+          {
+            kind: 'sheds',
+            title: 'Sheds',
+            description: 'Locations for flocks and daily records.',
+          },
+          {
+            kind: 'breeds',
+            title: 'Breeds',
+            description: 'Breeds available when registering a flock.',
+          },
+          ...(canSeeGrades
+            ? [
+                {
+                  kind: 'egg-grades',
+                  title: 'Egg grades',
+                  description: 'Grades for egg collection and stock.',
+                },
+              ]
+            : []),
+        ].map(({ kind, title, description }) => (
+          <AdminPanel key={kind}>
+            <h2 className="text-lg font-semibold">{title}</h2>
+            <p className="text-sm text-muted-foreground">{description}</p>
+            <div>
+              <WorkspaceAction href={`/farm-setup/${kind}`}>
+                View {title.toLowerCase()}
+              </WorkspaceAction>
+            </div>
+          </AdminPanel>
+        ))}
+      </div>
     </>
   );
 }

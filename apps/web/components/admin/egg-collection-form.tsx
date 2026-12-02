@@ -1,5 +1,5 @@
 'use client';
-import { EmptyRecords } from '@/components/admin/empty-records';
+import { SetupRequired } from './workspace-actions';
 import {
   FormField,
   FormFields,
@@ -80,21 +80,19 @@ export function EggCollectionForm({
   const [sheds, grades] = setup.data;
   if (!sheds.length || !grades.length) {
     return (
-      <AdminPanel>
-        <h2 className="text-lg font-semibold tracking-tight">
-          Farm setup needed
-        </h2>
-        <EmptyRecords>
-          Add at least one shed and one egg grade before recording a collection.
-        </EmptyRecords>
-        {canManageSetup ? (
-          <Button asChild>
-            <Link href="/farm-setup">Go to farm setup</Link>
-          </Button>
-        ) : (
-          <p>Ask an administrator to complete farm setup.</p>
-        )}
-      </AdminPanel>
+      <SetupRequired
+        canManage={canManageSetup}
+        links={[
+          ...(!sheds.length
+            ? [{ href: '/farm-setup/sheds', label: 'Manage sheds' }]
+            : []),
+          ...(!grades.length
+            ? [{ href: '/farm-setup/egg-grades', label: 'Manage egg grades' }]
+            : []),
+        ]}
+      >
+        Add a shed and an egg grade before recording a collection.
+      </SetupRequired>
     );
   }
 

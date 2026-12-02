@@ -120,8 +120,10 @@ export function EggSaleForm({
 export function SalePaymentForm({
   sales,
   today,
+  selectedSale,
 }: {
   sales: Choice[];
+  selectedSale?: string;
   today: string;
 }) {
   if (!sales.length)
@@ -143,7 +145,12 @@ export function SalePaymentForm({
         amount: String(f.get('amount')),
       })}
     >
-      <Choose name="sale" label="Open sale" choices={sales} />
+      <Choose
+        name="sale"
+        label="Open sale"
+        choices={sales}
+        selected={selectedSale}
+      />
       <DateField name="paidOn" label="Payment date" today={today} />
       <DecimalField name="amount" label="Payment amount (₹)" cents />
     </OperationForm>
@@ -206,8 +213,7 @@ export function PaperTrayPurchaseForm({
   if (!suppliers.length)
     return (
       <EmptyRecords>
-        Add a supplier in Ingredient purchases before posting a paper tray
-        purchase.
+        Add a supplier before posting a paper tray purchase.
       </EmptyRecords>
     );
   return (

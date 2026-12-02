@@ -1,0 +1,291 @@
+import { EmptyRecords } from '@/components/admin/empty-records';
+import { FarmListRetry } from '@/components/admin/farm-list-controls';
+import { SetupRequired, WorkspaceAction } from './workspace-actions';
+import { AdminPanel } from '@/components/admin/admin-panel';
+import { redirect } from 'next/navigation';
+import { AdminForbiddenState } from '@/components/admin/admin-states';
+import {
+  FeedSaleForm,
+  FeedShedMovementForm,
+} from '@/components/admin/feed-distribution-forms';
+import { PageHeader } from '@/components/admin/page-header';
+import { currentFarmDate } from '@/lib/server/report-date';
+import { getCookieSession } from '@/lib/server/session-context';
+
+const reference = (id: string | null) => id?.slice(0, 8);
+
+export async function FeedDistributionWorkspace({
+  view,
+  searchParams,
+}: {
+  view: 'movements' | 'sales';
+  searchParams: Promise<{ entry?: string }>;
+}) {
+  const [access, query] = await Promise.all([getCookieSession(), searchParams]);
+  const salesView = view === 'sales';
+  const href = salesView ? '/feed-sales' : '/feed-distribution';
+  const title = salesView ? 'Feed sales' : 'Feed distribution';
+  const action = salesView ? 'Record feed sale' : 'Transfer or return feed';
+  if (access.status === 'unauthenticated')
+    redirect(`/login?next=${encodeURIComponent(href)}`);
+  const permissions =
+    access.status === 'authenticated' ? access.session.permissions : [];
+  const can = (code: string) => permissions.includes(code);
+  const canRead = can(salesView ? 'feed.sales.read' : 'feed.distribution.read');
+  const canCreate = can(
+    salesView ? 'feed.sales.create' : 'feed.distribution.create',
+  );
+  const entry = canCreate && (!canRead || query.entry === 'new');
+  const header = (
+    <PageHeader
+      title={entry ? action : title}
+      description={
+        salesView
+          ? 'Review external sales of finished feed.'
+          : 'Review mill stock and feed sent to or returned from sheds.'
+      }
+      actions={
+        <>
+          {entry && canRead && (
+            <WorkspaceAction href={href}>
+              Back to {title.toLowerCase()}
+            </WorkspaceAction>
+          )}
+          {!entry && canCreate && (
+            <WorkspaceAction primary href={`${href}?entry=new`}>
+              {action}
+            </WorkspaceAction>
+          )}
+          {salesView &&
+            !entry &&
+            (can('receivables.read') || can('payments.create')) && (
+              <WorkspaceAction href="/receivables?type=feed">
+                Feed receivables
+              </WorkspaceAction>
+            )}
+        </>
+      }
+    />
+  );
+  if (access.status === 'forbidden')
+    return (
+      <>
+        {header}
+        <AdminForbiddenState />
+      </>
+    );
+  const { supabase, session } = access;
+  const canMove = entry && !salesView;
+  const readMovements = canRead && !entry && !salesView;
+  const canSell = entry && salesView;
+  const readSales = canRead && !entry && salesView;
+  const isAdmin = session.roles.some(({ code }) => code === 'admin');
+  const canSeeStock = !salesView || canSell;
+  if (!canRead && !canCreate)
+    return (
+      <>
+        {header}
+        <AdminForbiddenState />
+      </>
+    );
+
+  const today = currentFarmDate();
+  const [stock, formulas, sheds, movements, summary, customers, sales] =
+    await Promise.all([
+      canSeeStock
+        ? supabase.from('finished_feed_stock').select('*').order('name')
+        : null,
+      canMove || canSell
+        ? supabase.from('feed_formulas').select('id,name').order('name')
+        : null,
+      canMove ? supabase.from('sheds').select('id,name').order('name') : null,
+      readMovements
+        ? supabase
+            .from('feed_shed_history')
+            .select('*')
+            .order('moved_on', { ascending: false })
+            .order('id')
+            .limit(50)
+        : null,
+      readMovements
+        ? supabase
+            .from('feed_shed_summary')
+            .select('*')
+            .order('shed_name')
+            .order('formula_name')
+        : null,
+      canSell
+        ? supabase.from('customers').select('id,name').order('name')
+        : null,
+      readSales
+        ? supabase
+            .from('feed_sale_history')
+            .select('*')
+            .order('sold_on', { ascending: false })
+            .order('id')
+            .limit(50)
+        : null,
+    ]);
+  if (
+    [stock, formulas, sheds, movements, summary, customers, sales].some(
+      (result) => result?.error,
+    )
+  )
+    return (
+      <>
+        {header}
+        <FarmListRetry
+          title="Could not load feed distribution records"
+          message="Try loading these records again."
+        />
+      </>
+    );
+
+  const stockByFormula = new Map(
+    stock?.data?.map(({ id, quantity_kg }) => [id, quantity_kg]),
+  );
+  const saleFormulas =
+    formulas?.data?.map(({ id, name }) => ({
+      id,
+      name: `${name} · ${stockByFormula.get(id) ?? '0'} kg at mill`,
+    })) ?? [];
+  return (
+    <>
+      {header}
+      <div className="grid min-w-0 gap-4">
+        {!salesView && stock?.data && (
+          <AdminPanel id="mill-stock" aria-labelledby="mill-stock-label">
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="mill-stock-label"
+            >
+              Available at the mill
+            </h2>
+            {stock.data.length ? (
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
+                {stock.data.map((row) => (
+                  <li key={row.id}>
+                    {row.name} · {row.quantity_kg} kg
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyRecords>No finished feed has been produced.</EmptyRecords>
+            )}
+          </AdminPanel>
+        )}
+        {canMove && (
+          <AdminPanel id="feed-transfer" aria-labelledby="feed-transfer-label">
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="feed-transfer-label"
+            >
+              Transfer or return feed
+            </h2>
+            <FeedShedMovementForm
+              formulas={formulas?.data ?? []}
+              sheds={sheds?.data ?? []}
+              today={today}
+            />
+          </AdminPanel>
+        )}
+        {summary?.data && movements?.data && (
+          <AdminPanel
+            id="feed-movements"
+            aria-labelledby="feed-movements-label"
+          >
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="feed-movements-label"
+            >
+              Shed feed movements
+            </h2>
+            <p>
+              Transferred feed is treated as consumed unless unused feed is
+              returned.
+            </p>
+            {summary.data.length ? (
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
+                {summary.data.map((row) => (
+                  <li key={`${row.shed_id}-${row.formula_id}`}>
+                    {row.shed_name} · {row.formula_name} · {row.transferred_kg}{' '}
+                    kg transferred · {row.returned_kg} kg returned ·{' '}
+                    {row.net_transferred_kg} kg net transferred
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyRecords>No shed feed movements recorded.</EmptyRecords>
+            )}
+            {!!movements.data.length && (
+              <>
+                <h3 className="text-sm font-semibold">Recent movements</h3>
+                <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
+                  {movements.data.map((row) => (
+                    <li key={row.id}>
+                      {row.moved_on} · {row.shed_name} · {row.formula_name} ·{' '}
+                      {row.quantity_kg} kg ·{' '}
+                      {row.direction === 'return'
+                        ? 'Returned to mill'
+                        : 'Transferred to shed'}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </AdminPanel>
+        )}
+        {canSell && (
+          <AdminPanel id="new-feed-sale" aria-labelledby="new-feed-sale-label">
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="new-feed-sale-label"
+            >
+              Record an external feed sale
+            </h2>
+            {!customers?.data?.length ? (
+              <SetupRequired
+                canManage={isAdmin}
+                links={[
+                  { href: '/settings/customers', label: 'Manage customers' },
+                ]}
+              >
+                Add a customer before recording a sale.
+              </SetupRequired>
+            ) : (
+              <FeedSaleForm
+                formulas={saleFormulas}
+                customers={customers?.data ?? []}
+                today={today}
+              />
+            )}
+          </AdminPanel>
+        )}
+        {sales?.data && (
+          <AdminPanel id="feed-sales" aria-labelledby="feed-sales-label">
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="feed-sales-label"
+            >
+              Recent feed sales
+            </h2>
+            {sales.data.length ? (
+              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
+                {sales.data.map((row) => (
+                  <li key={row.id}>
+                    #{reference(row.id)} · {row.customer_name} · {row.sold_on} ·{' '}
+                    {row.formula_name} · {row.quantity_kg} kg at ₹
+                    {row.unit_price}/kg · ₹{row.total_amount} ·{' '}
+                    {row.payment_terms} · Due {row.due_on}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyRecords>No external feed sales recorded.</EmptyRecords>
+            )}
+          </AdminPanel>
+        )}
+      </div>
+    </>
+  );
+}

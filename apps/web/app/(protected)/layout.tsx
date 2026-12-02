@@ -1,3 +1,18 @@
+import { AdministrationNavigation } from '@/components/admin/administration-navigation';
+import {
+  BarChart3,
+  Boxes,
+  ClipboardList,
+  Egg,
+  Factory,
+  House,
+  Settings,
+  ShoppingBasket,
+  Sprout,
+  Syringe,
+  UserRound,
+  Wallet,
+} from 'lucide-react';
 import { AdministrationMenu } from '@/components/admin/administration-menu';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { Button } from '@/components/ui/button';
@@ -49,199 +64,180 @@ function ForbiddenState({ inactive }: { inactive: boolean }) {
   );
 }
 
-const navigation = [
-  {
-    href: '/dashboard',
-    label: 'Dashboard',
-    icon: (
-      <path d="m4 10 8-6 8 6v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" />
-    ),
-  },
-  {
-    href: '/reports',
-    label: 'Reports',
-    permissions: reportPermissions,
-    icon: <path d="M4 18h16M7 15V9m5 6V5m5 10v-4" />,
-  },
-  {
-    href: '/flocks',
-    label: 'Flocks',
-    permissions: ['flocks.read', 'flocks.create'],
-    icon: <path d="M4 7h16M4 12h16M4 17h16M8 5v14m8-14v14" />,
-  },
-  {
-    href: '/egg-collections',
-    label: 'Egg collection',
-    permissions: ['eggs.collection.read', 'eggs.collection.create'],
-    icon: <path d="M18 14a6 6 0 0 1-12 0C6 10 9 4 12 4s6 6 6 10Z" />,
-  },
-  {
-    href: '/egg-stock',
-    label: 'Egg stock',
-    permissions: [
-      'eggs.stock.read',
-      'eggs.stock.move',
-      'purchases.read',
-      'purchases.create',
-    ],
-    icon: <path d="M4 11h16v8H4zM8 11V8m4 3V7m4 4V8" />,
-  },
-  {
-    href: '/egg-sales',
-    label: 'Egg sales',
-    permissions: [
-      'eggs.sales.create',
-      'eggs.sales.read',
-      'receivables.read',
-      'payments.create',
-      'trays.read',
-      'trays.create',
-      'purchases.read',
-      'purchases.create',
-    ],
-    icon: <path d="M4 7h16l-2 10H6L4 7zm4 4h8m-6 3h4" />,
-  },
-  {
-    href: '/ingredient-purchases',
-    label: 'Ingredient purchases',
-    permissions: ['purchases.read', 'purchases.create'],
-    icon: <path d="M4 7h16v13H4zM4 7l3-3h10l3 3M9 12h6" />,
-  },
-  {
-    href: '/other-purchases',
-    label: 'Medicine and chick purchases',
-    permissions: ['purchases.read', 'purchases.create'],
-    icon: <path d="M5 3h14v17H5zM8 7h8M8 11h8M8 15h5" />,
-  },
-  {
-    href: '/feed-formulas',
-    label: 'Feed formulas',
-    permissions: ['feed.formulas.read', 'feed.formulas.manage'],
-    icon: <path d="M4 6h16v12H4zM7 10h10m-10 4h7" />,
-  },
-  {
-    href: '/feed-production',
-    label: 'Feed production',
-    permissions: ['feed.production.read', 'feed.production.create'],
-    icon: <path d="M4 18h16M6 18v-8l4 2v-4l4 3V6h4v12" />,
-  },
-  {
-    href: '/feed-distribution',
-    label: 'Feed distribution',
-    permissions: [
-      'feed.distribution.create',
-      'feed.distribution.read',
-      'feed.sales.create',
-      'feed.sales.read',
-      'payments.create',
-      'receivables.read',
-    ],
-    icon: <path d="M3 12h17m-5-5 5 5-5 5M3 6h5m-5 12h5" />,
-  },
-  {
-    href: '/expenses',
-    label: 'Expenses',
-    permissions: ['expenses.read', 'expenses.create'],
-    icon: <path d="M5 4h14v16H5zM8 8h8M8 12h8m-8 4h4" />,
-  },
-  {
-    href: '/farm-setup',
-    label: 'Farm setup',
-    permission: 'farm.setup.read',
-    icon: <path d="M3 10l9-6 9 6M5 9v11h14V9M9 20v-7h6v7" />,
-  },
-  {
-    href: '/users',
-    label: 'Users',
-    permission: 'users.read',
-    icon: (
-      <>
-        <path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M19 8v6m3-3h-6" />
-      </>
-    ),
-  },
-  {
-    href: '/roles',
-    label: 'Roles',
-    permission: 'roles.read',
-    icon: (
-      <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21a8 8 0 0 1 16 0M8 8V5m8 3V5" />
-      </>
-    ),
-  },
-  {
-    href: '/audit-events',
-    label: 'Audit history',
-    permission: 'audit.read',
-    icon: (
-      <>
-        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-        <path d="M3 3v5h5m4-1v5l3 2" />
-      </>
-    ),
-  },
-];
-
-const navigationGroups = [
-  { label: 'Overview', links: ['/dashboard', '/reports'] },
-  {
-    label: 'Farm',
-    links: ['/flocks', '/egg-collections', '/egg-stock', '/egg-sales'],
-  },
-  {
-    label: 'Feed and spending',
-    links: [
-      '/feed-formulas',
-      '/feed-production',
-      '/feed-distribution',
-      '/ingredient-purchases',
-      '/other-purchases',
-      '/expenses',
-    ],
-  },
-  {
-    label: 'Administration',
-    links: ['/farm-setup', '/users', '/roles', '/audit-events'],
-  },
-];
-
-function AdministrationNavigation({ permissions }: { permissions: string[] }) {
-  return (
-    <nav className="grid gap-4 overflow-y-auto p-1" aria-label="Administration">
-      {navigationGroups.map(({ label, links }) => {
-        const visible = links.flatMap((href) => {
-          const item = navigation.find((entry) => entry.href === href);
-          if (!item) return [];
-          const required =
-            item.permissions ?? (item.permission ? [item.permission] : []);
-          return required.length === 0 ||
-            required.some((code) => permissions.includes(code))
-            ? [item]
-            : [];
-        });
-        if (!visible.length) return null;
-        return (
-          <div key={label} className="grid gap-1">
-            <p className="px-2 text-xs font-semibold text-muted-foreground">
-              {label}
-            </p>
-            {visible.map((item) => (
-              <AdministrationLink
-                key={item.href}
-                href={item.href}
-                label={item.label}
-                icon={item.icon}
-              />
-            ))}
-          </div>
-        );
-      })}
-    </nav>
-  );
+function WorkspaceNavigation({
+  permissions,
+  isAdmin,
+}: {
+  permissions: string[];
+  isAdmin: boolean;
+}) {
+  const can = (...codes: string[]) =>
+    codes.some((code) => permissions.includes(code));
+  const purchases = can('purchases.read', 'purchases.create');
+  const finances = can('payments.create', 'receivables.read');
+  const settings =
+    isAdmin || can('farm.setup.read', 'users.read', 'roles.read', 'audit.read');
+  const top = [{ href: '/dashboard', label: 'Dashboard', icon: <House /> }];
+  const groups = [
+    {
+      label: 'Farm',
+      links: [
+        can('flocks.read', 'flocks.create') && {
+          href: '/flocks',
+          label: 'Flocks',
+          icon: <Sprout />,
+        },
+        can('flocks.read') &&
+          can('farm.setup.read') && {
+            href: '/flocks/shed-vaccinations',
+            label: 'Shed vaccinations',
+            icon: <Syringe />,
+          },
+      ],
+    },
+    {
+      label: 'Eggs',
+      links: [
+        can('eggs.collection.read', 'eggs.collection.create') && {
+          href: '/egg-collections',
+          label: 'Egg collection',
+          icon: <Egg />,
+        },
+        can('eggs.stock.read', 'eggs.stock.move') && {
+          href: '/egg-stock',
+          label: 'Egg stock',
+          icon: <Boxes />,
+        },
+        can('eggs.sales.read', 'eggs.sales.create') && {
+          href: '/egg-sales',
+          label: 'Egg sales',
+          icon: <ShoppingBasket />,
+        },
+        can('trays.read', 'trays.create') && {
+          href: '/tray-ledger',
+          label: 'Tray ledger',
+          icon: <ClipboardList />,
+        },
+      ],
+    },
+    {
+      label: 'Feed Mill',
+      links: [
+        can('purchases.read') && {
+          href: '/ingredient-stock',
+          label: 'Ingredient stock',
+          icon: <Boxes />,
+        },
+        can('feed.formulas.read', 'feed.formulas.manage') && {
+          href: '/feed-formulas',
+          label: 'Formulas',
+          icon: <ClipboardList />,
+        },
+        can('feed.production.read', 'feed.production.create') && {
+          href: '/feed-production',
+          label: 'Production',
+          icon: <Factory />,
+        },
+        can('feed.distribution.read', 'feed.distribution.create') && {
+          href: '/feed-distribution',
+          label: 'Feed distribution',
+          icon: <Boxes />,
+        },
+        can('feed.sales.read', 'feed.sales.create') && {
+          href: '/feed-sales',
+          label: 'Feed sales',
+          icon: <ShoppingBasket />,
+        },
+      ],
+    },
+    {
+      label: 'Purchases',
+      links: [
+        purchases && {
+          href: '/ingredient-purchases',
+          label: 'Ingredients',
+          icon: <ShoppingBasket />,
+        },
+        purchases && {
+          href: '/medicine-purchases',
+          label: 'Medicines and vaccines',
+          icon: <Syringe />,
+        },
+        purchases && {
+          href: '/chick-purchases',
+          label: 'Chicks',
+          icon: <Sprout />,
+        },
+        purchases && { href: '/egg-purchases', label: 'Eggs', icon: <Egg /> },
+        purchases && {
+          href: '/paper-tray-purchases',
+          label: 'Paper trays',
+          icon: <Boxes />,
+        },
+      ],
+    },
+    {
+      label: 'Finance',
+      links: [
+        can('expenses.read', 'expenses.create') && {
+          href: '/expenses',
+          label: 'Expenses',
+          icon: <Wallet />,
+        },
+        finances && {
+          href: '/receivables',
+          label: 'Receivables',
+          icon: <ClipboardList />,
+        },
+      ],
+    },
+    {
+      label: 'Reporting',
+      links: [
+        can(...reportPermissions) && {
+          href: '/reports',
+          label: 'Reports',
+          icon: <BarChart3 />,
+        },
+      ],
+    },
+    {
+      label: 'Administration',
+      links: [
+        settings && {
+          href: '/settings',
+          label: 'Settings',
+          icon: <Settings />,
+        },
+        can('farm.setup.read') && {
+          href: '/farm-setup',
+          label: 'Farm setup',
+          icon: <Sprout />,
+        },
+        can('users.read') && {
+          href: '/users',
+          label: 'Users',
+          icon: <ClipboardList />,
+        },
+        can('roles.read') && {
+          href: '/roles',
+          label: 'Roles',
+          icon: <ClipboardList />,
+        },
+        can('audit.read') && {
+          href: '/audit-events',
+          label: 'Audit history',
+          icon: <ClipboardList />,
+        },
+      ],
+    },
+  ]
+    .map(({ label, links }) => ({
+      label,
+      links: links.filter((link) => link !== false),
+    }))
+    .filter(({ links }) => links.length);
+  return <AdministrationNavigation top={top} groups={groups} />;
 }
 
 export default async function ProtectedLayout({
@@ -285,17 +281,15 @@ export default async function ProtectedLayout({
           <NavigationNotice label="Dashboard" />
         </Link>
         <AdministrationMenu>
-          <AdministrationNavigation permissions={result.session.permissions} />
+          <WorkspaceNavigation
+            permissions={result.session.permissions}
+            isAdmin={result.session.roles.some(({ code }) => code === 'admin')}
+          />
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3">
             <AdministrationLink
               href="/account"
               label="Account"
-              icon={
-                <>
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M4 21a8 8 0 0 1 16 0" />
-                </>
-              }
+              icon={<UserRound />}
             />
             <SignOutButton />
           </div>

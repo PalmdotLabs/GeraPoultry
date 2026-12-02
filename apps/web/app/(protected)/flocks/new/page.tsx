@@ -1,7 +1,10 @@
+import {
+  SetupRequired,
+  WorkspaceAction,
+} from '@/components/admin/workspace-actions';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { CircleAlert, Warehouse } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 import {
   FlockArrivalForm,
   FlockPurchaseFields,
@@ -13,34 +16,37 @@ import {
 } from '@/components/admin/flock-workspace';
 import { getAdminAccess } from '@/components/admin/server-access';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty';
 import { AdministrativeHttpError } from '@/lib/server/admin-api';
 import { listFarmSetup } from '@/lib/server/farm-lists';
 import type { AuthenticatedSession } from '@/lib/server/session-context';
 
 export const metadata: Metadata = { title: 'Register flock' };
 
-export default function RegisterFlockPage() {
+export default function RegisterFlockPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ purchase?: string }>;
+}) {
   return (
     <div className="@container mx-auto w-full min-w-0 max-w-[1230px] [&_[data-slot=native-select-wrapper]]:w-full">
       <FlockPageHeading register />
       <Suspense fallback={<FlockLoading label="Loading breeds and sheds" />}>
-        <Registration />
+        <Registration searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Registration() {
-  const access = await getAdminAccess('flocks.create', '/flocks/new');
+async function Registration({
+  searchParams,
+}: {
+  searchParams: Promise<{ purchase?: string }>;
+}) {
+  const purchaseRequired = (await searchParams).purchase === 'chicks';
+  const access = await getAdminAccess(
+    'flocks.create',
+    purchaseRequired ? '/flocks/new?purchase=chicks' : '/flocks/new',
+  );
   if (access.status === 'forbidden')
     return <RegistrationAccessRequired permission="flocks.create" />;
   const { supabase, session } = access;
@@ -71,26 +77,57 @@ async function Registration() {
   const [breeds, sheds] = setup;
   if (!breeds.length || !sheds.length) {
     return (
-      <Card>
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Warehouse aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyTitle>Farm setup needed</EmptyTitle>
-            <EmptyDescription>
-              {canManageSetup
-                ? 'Add at least one breed and one shed before registering a flock.'
-                : 'Ask an administrator to add a breed and a shed before registering a flock.'}
-            </EmptyDescription>
-          </EmptyHeader>
-          {canManageSetup && (
-            <Button asChild>
-              <Link href="/farm-setup">Go to farm setup</Link>
-            </Button>
-          )}
-        </Empty>
-      </Card>
+      <SetupRequired
+        canManage={canManageSetup}
+        links={[
+          ...(!breeds.length
+            ? [{ href: '/farm-setup/breeds', label: 'Manage breeds' }]
+            : []),
+          ...(!sheds.length
+            ? [{ href: '/farm-setup/sheds', label: 'Manage sheds' }]
+            : []),
+        ]}
+      >
+        Add a breed and a shed before registering a flock.
+      </SetupRequired>
+    );
+  }
+
+  if (purchaseRequired) {
+    if (!suppliers)
+      return (
+        <SetupRequired canManage={false} links={[]}>
+          This account cannot record chick purchases.
+        </SetupRequired>
+      );
+    const purchaseSuppliers = await suppliers;
+    if (!purchaseSuppliers)
+      return (
+        <FlockRetry
+          title="Could not load suppliers"
+          message="Retry to record the chick purchase."
+        />
+      );
+    if (!purchaseSuppliers.length)
+      return (
+        <SetupRequired
+          canManage={canManageSetup}
+          links={[{ href: '/settings/suppliers', label: 'Manage suppliers' }]}
+        >
+          Add a supplier before registering a flock with a purchase.
+        </SetupRequired>
+      );
+    return (
+      <>
+        <div className="my-3">
+          <WorkspaceAction href="/chick-purchases">
+            Back to chick purchases
+          </WorkspaceAction>
+        </div>
+        <FlockArrivalForm breeds={breeds} sheds={sheds} purchaseRequired>
+          <FlockPurchaseFields suppliers={purchaseSuppliers} required />
+        </FlockArrivalForm>
+      </>
     );
   }
 
@@ -100,7 +137,10 @@ async function Registration() {
         <Suspense
           fallback={<FlockLoading label="Loading chick purchase options" />}
         >
-          <ChickPurchaseSuppliers suppliers={suppliers} />
+          <ChickPurchaseSuppliers
+            suppliers={suppliers}
+            canManage={canManageSetup}
+          />
         </Suspense>
       )}
     </FlockArrivalForm>
@@ -137,7 +177,9 @@ async function readSuppliers(supabase: AuthenticatedSession['supabase']) {
 
 async function ChickPurchaseSuppliers({
   suppliers,
+  canManage,
 }: {
+  canManage: boolean;
   suppliers: ReturnType<typeof readSuppliers>;
 }) {
   const data = await suppliers;
@@ -150,13 +192,12 @@ async function ChickPurchaseSuppliers({
     );
   if (data.length === 0)
     return (
-      <Alert>
-        <CircleAlert aria-hidden="true" />
-        <AlertTitle>Chick purchase</AlertTitle>
-        <AlertDescription>
-          Add a supplier before recording purchase details.
-        </AlertDescription>
-      </Alert>
+      <SetupRequired
+        canManage={canManage}
+        links={[{ href: '/settings/suppliers', label: 'Manage suppliers' }]}
+      >
+        Add a supplier to include a chick purchase with this arrival.
+      </SetupRequired>
     );
   return <FlockPurchaseFields suppliers={data} />;
 }

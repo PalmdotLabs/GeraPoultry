@@ -21,8 +21,8 @@ export const reportLinks = [
   },
   {
     title: 'Ingredient stock',
-    href: '/ingredient-purchases',
-    description: 'Ingredient quantities, thresholds and purchase history.',
+    href: '/ingredient-stock',
+    description: 'Ingredient quantities and low-stock thresholds.',
     any: ['purchases.read'],
   },
   {
@@ -32,10 +32,16 @@ export const reportLinks = [
     any: ['feed.production.read'],
   },
   {
-    title: 'Feed distribution and sales',
+    title: 'Feed distribution',
     href: '/feed-distribution',
-    description: 'Mill stock, shed movements, returns and feed sales.',
-    any: ['feed.distribution.read', 'feed.sales.read'],
+    description: 'Mill stock, shed movements and returns.',
+    any: ['feed.distribution.read'],
+  },
+  {
+    title: 'Feed sales',
+    href: '/feed-sales',
+    description: 'External sales of finished feed.',
+    any: ['feed.sales.read'],
   },
   {
     title: 'Egg stock and cold storage',
@@ -44,10 +50,22 @@ export const reportLinks = [
     any: ['eggs.stock.read'],
   },
   {
-    title: 'Egg sales, receivables and trays',
+    title: 'Egg sales',
     href: '/egg-sales',
-    description: 'Sales, due balances, payments and tray activity.',
-    any: ['eggs.sales.read', 'receivables.read', 'trays.read'],
+    description: 'Posted egg sales and dispatch quantities.',
+    any: ['eggs.sales.read'],
+  },
+  {
+    title: 'Receivables',
+    href: '/receivables',
+    description: 'Due balances and customer payments for egg and feed sales.',
+    any: ['receivables.read'],
+  },
+  {
+    title: 'Tray ledger',
+    href: '/tray-ledger',
+    description: 'Plastic balances, returns and paper tray dispatches.',
+    any: ['trays.read'],
   },
 ];
 

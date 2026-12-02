@@ -32,13 +32,16 @@ export function AdministrationLink({
   href,
   label,
   icon,
+  selected,
 }: {
   href: string;
   label: string;
   icon: ReactNode;
+  selected?: boolean;
 }) {
   const pathname = usePathname();
-  const current = pathname === href || pathname.startsWith(`${href}/`);
+  const current =
+    selected ?? (pathname === href || pathname.startsWith(`${href}/`));
 
   return (
     <Button
@@ -48,17 +51,10 @@ export function AdministrationLink({
     >
       <Link href={href} aria-current={current ? 'page' : undefined}>
         <span
-          className="grid size-5 shrink-0 place-items-center"
+          className="grid size-5 shrink-0 place-items-center [&>svg]:size-5"
           aria-hidden="true"
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-          >
-            {icon}
-          </svg>
+          {icon}
         </span>
         {label}
         <NavigationNotice label={label} />

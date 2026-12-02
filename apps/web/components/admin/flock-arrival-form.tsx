@@ -48,7 +48,9 @@ export function FlockArrivalForm({
   breeds,
   sheds,
   children,
+  purchaseRequired = false,
 }: {
+  purchaseRequired?: boolean;
   breeds: FarmSetupRecord[];
   sheds: FarmSetupRecord[];
   children?: ReactNode;
@@ -63,7 +65,9 @@ export function FlockArrivalForm({
   const [saved, setSaved] = useState<string | null>(null);
   const nextKey = useRef(1);
   const attempt = useRef<{ payload: string; id: string } | null>(null);
-  const { handleError, terminalStatus } = useAdminApiErrors(formPath);
+  const { handleError, terminalStatus } = useAdminApiErrors(
+    purchaseRequired ? `${formPath}?purchase=chicks` : formPath,
+  );
   const allocated = placements.reduce(
     (sum, row) => sum + (Number(row.birdCount) || 0),
     0,
@@ -109,13 +113,14 @@ export function FlockArrivalForm({
         birdCount: asNumber(birdCount),
       })),
       submissionId: attempt.current?.id ?? crypto.randomUUID(),
-      purchase: form.get('includePurchase')
-        ? {
-            supplierId: String(form.get('purchaseSupplier')),
-            purchasedOn: String(form.get('purchaseDate')),
-            purchaseCost: String(form.get('purchaseCost')),
-          }
-        : undefined,
+      purchase:
+        purchaseRequired || form.get('includePurchase')
+          ? {
+              supplierId: String(form.get('purchaseSupplier')),
+              purchasedOn: String(form.get('purchaseDate')),
+              purchaseCost: String(form.get('purchaseCost')),
+            }
+          : undefined,
     });
     if (!withAttemptId.success) {
       const issues = withAttemptId.error.issues;
@@ -410,7 +415,9 @@ export function FlockArrivalForm({
       {error && <FormError title="Could not register flock" message={error} />}
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
         <Button asChild variant="ghost">
-          <Link href="/flocks">Cancel</Link>
+          <Link href={purchaseRequired ? '/chick-purchases' : '/flocks'}>
+            Cancel
+          </Link>
         </Button>
         <Button size="lg" type="submit" disabled={pending}>
           {pending && (
@@ -458,22 +465,30 @@ function FormError({ title, message }: { title: string; message: string }) {
   );
 }
 
-export function FlockPurchaseFields({ suppliers }: { suppliers: Choice[] }) {
+export function FlockPurchaseFields({
+  suppliers,
+  required = false,
+}: {
+  suppliers: Choice[];
+  required?: boolean;
+}) {
   const [includePurchase, setIncludePurchase] = useState(false);
   return (
     <FormSection title="Chick purchase">
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id="flock-purchase"
-          name="includePurchase"
-          checked={includePurchase}
-          onCheckedChange={(checked) => setIncludePurchase(checked === true)}
-        />
-        <Label htmlFor="flock-purchase">
-          Record a chick purchase with this arrival
-        </Label>
-      </div>
-      {includePurchase && (
+      {!required && (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="flock-purchase"
+            name="includePurchase"
+            checked={includePurchase}
+            onCheckedChange={(checked) => setIncludePurchase(checked === true)}
+          />
+          <Label htmlFor="flock-purchase">
+            Record a chick purchase with this arrival
+          </Label>
+        </div>
+      )}
+      {(required || includePurchase) && (
         <div className="grid gap-4 @min-[560px]:grid-cols-3">
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-supplier">Supplier</Label>

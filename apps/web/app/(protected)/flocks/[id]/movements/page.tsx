@@ -1,3 +1,4 @@
+import { FlockRecordHeading } from '@/components/admin/flock-record-heading';
 import {
   readFlockLiveCounts,
   readFlockMovements,
@@ -81,10 +82,13 @@ export default async function FlockMovementsPage({
   if (!data) notFound();
   return (
     <>
-      <PageHeader
-        title="Flock movements"
-        description={`Batch ${data.batch_code}`}
-        actions={back}
+      <FlockRecordHeading
+        flockId={id}
+        batch={data.batch_code}
+        section="movements"
+        canReadHenDay={access.session.permissions.includes(
+          'eggs.collection.read',
+        )}
       />
       <FlockMovementsScreen
         key={id}

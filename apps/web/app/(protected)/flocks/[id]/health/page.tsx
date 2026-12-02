@@ -1,3 +1,4 @@
+import { FlockRecordHeading } from '@/components/admin/flock-record-heading';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { Button } from '@/components/ui/button';
@@ -115,10 +116,11 @@ export default async function FlockHealthPage({
   );
   return (
     <>
-      <PageHeader
-        title="Flock health"
-        description={`Batch ${flock.data.batch_code}`}
-        actions={back}
+      <FlockRecordHeading
+        flockId={id}
+        batch={flock.data.batch_code}
+        section="health"
+        canReadHenDay={session.permissions.includes('eggs.collection.read')}
       />
       <div className="grid min-w-0 gap-4">
         {reminders.length > 0 && (

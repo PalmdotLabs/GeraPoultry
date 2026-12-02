@@ -1,3 +1,7 @@
+import {
+  SetupRequired,
+  WorkspaceAction,
+} from '@/components/admin/workspace-actions';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { AdminPanel } from '@/components/admin/admin-panel';
@@ -12,13 +16,34 @@ import { getCookieSession } from '@/lib/server/session-context';
 
 export const metadata: Metadata = { title: 'Feed production' };
 
-export default async function FeedProductionPage() {
+export default async function FeedProductionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ entry?: string }>;
+}) {
+  const query = await searchParams;
   const access = await getCookieSession();
   if (access.status === 'unauthenticated')
     redirect('/login?next=%2Ffeed-production');
+  const permissions =
+    access.status === 'authenticated' ? access.session.permissions : [];
+  const canCreate = permissions.includes('feed.production.create');
+  const canRead = permissions.includes('feed.production.read');
+  const entry = canCreate && (!canRead || query.entry === 'new');
   const header = (
     <PageHeader
-      title="Feed production"
+      title={entry ? 'Record feed batch' : 'Feed production'}
+      actions={
+        entry && canRead ? (
+          <WorkspaceAction href="/feed-production">
+            Back to feed production
+          </WorkspaceAction>
+        ) : !entry && canCreate ? (
+          <WorkspaceAction primary href="/feed-production?entry=new">
+            Record feed batch
+          </WorkspaceAction>
+        ) : undefined
+      }
       description="Record feed batches and review ingredient costs."
     />
   );
@@ -30,9 +55,7 @@ export default async function FeedProductionPage() {
       </>
     );
 
-  const { session, supabase } = access;
-  const canRead = session.permissions.includes('feed.production.read');
-  const canCreate = session.permissions.includes('feed.production.create');
+  const { supabase } = access;
   if (!canRead && !canCreate)
     return (
       <>
@@ -42,14 +65,14 @@ export default async function FeedProductionPage() {
     );
 
   const [versions, batches, stock] = await Promise.all([
-    canCreate
+    entry
       ? supabase
           .from('feed_formula_history')
           .select('id,name,version')
           .order('name')
           .order('version', { ascending: false })
       : null,
-    canRead
+    canRead && !entry
       ? supabase
           .from('feed_batch_history')
           .select('*')
@@ -57,7 +80,7 @@ export default async function FeedProductionPage() {
           .order('id')
           .limit(50)
       : null,
-    canRead
+    canRead && !entry
       ? supabase
           .from('finished_feed_stock')
           .select('id,name,quantity_kg')
@@ -84,15 +107,29 @@ export default async function FeedProductionPage() {
     <>
       {header}
       <div className="grid min-w-0 gap-4">
-        {canCreate && (
-          <AdminPanel>
+        {entry && (
+          <AdminPanel className="max-w-3xl">
             <h2 className="text-lg font-semibold tracking-tight">
               Post a batch
             </h2>
-            <FeedProductionForm
-              versions={formulaVersions}
-              date={currentFarmDate()}
-            />
+            {formulaVersions.length ? (
+              <FeedProductionForm
+                versions={formulaVersions}
+                date={currentFarmDate()}
+              />
+            ) : (
+              <SetupRequired
+                canManage={permissions.includes('feed.formulas.manage')}
+                links={[
+                  {
+                    href: '/feed-formulas?entry=new',
+                    label: 'Add formula version',
+                  },
+                ]}
+              >
+                Save a feed formula before recording production.
+              </SetupRequired>
+            )}
           </AdminPanel>
         )}
         {stock?.data && (
