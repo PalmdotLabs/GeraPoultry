@@ -4,6 +4,20 @@ This guide translates the selected Fieldbook visual direction into layout guidan
 
 ## Employee app (mobile)
 
+### Fieldbook reference for Android
+
+Use the admin web redesign as a reference for color, typography, hierarchy, and workflow cues. The Android app uses native navigation and spacing for one-handed work.
+
+| Admin web pattern                                  | Android pattern                                                                                                                                     |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Forest navigation and gold selected state          | Keep Today, Records, and Account in a labeled bottom bar. Use full-screen task views with an Android Back path.                                     |
+| Dashboard photo and permission-aware quick actions | Use the compact farm banner on sign-in and Today. Show permitted work as task cards with a verb and one line of context.                            |
+| Stock and report figures alongside their labels    | Put the quantity that drives the next decision beside its label and unit, such as eggs collected, birds remaining to place, or live birds by shed.  |
+| Quality and workflow colors                        | Use sage, harvest gold, blue, and clay consistently. Pair every status color with a text label, such as **Overdue** or **Recorded**.                |
+| Desktop tables and filter panels                   | On a phone, use a dated record card ordered by the attributes workers scan first. Group fields by task and pair short numeric inputs when they fit. |
+
+Reuse the [Android tokens](../../apps/mobile/src/theme.ts) and the shared `FarmBanner`, `TaskCard`, `MetricTile`, `FormField`, `AppButton`, and `Message` components. Use photography at entry points and reserve operational screens for context, inputs, and results. For each new screen, choose the first value or action a worker needs, then account for loading, missing setup, empty data, retry, and confirmed outcomes. Check narrow phones, enlarged text, TalkBack, and the open keyboard.
+
 ### Today / home
 
 - Start with a brief greeting or workspace label and a clear “Today” section.
@@ -64,7 +78,7 @@ Use a bottom bar with **Today**, **Records**, and **Account**. Today is the entr
 
 ### Employee task flows
 
-Each candidate below appears only where the accepted workflow and current grant allow it. A release can start with a subset. The Android app provides sign-in, Today, Account, egg collection entry and a Records tab for employees who can read egg collection history. See the [employee app runbook](../../apps/mobile/README.md#egg-collection-on-android) for current behavior.
+Each candidate below appears only where the accepted workflow and current grant allow it. A release can start with a subset. Current screens include sign-in, Today, Account, egg collection and its history, flock arrivals and counts, bird movements and losses, and shed and flock vaccination. Tasks and records follow the employee’s granted permissions. See the [employee app runbook](../../apps/mobile/README.md#egg-collection-on-android) for current behavior.
 
 | Task                                                      | Proposed screen flow                                                                                                                                                                                                                    | Dependency or outcome                                                                                                                                                                                                     |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

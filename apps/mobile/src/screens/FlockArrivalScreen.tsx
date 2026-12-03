@@ -1,3 +1,4 @@
+import { MetricTile } from '../components/MetricTile';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -21,7 +22,7 @@ import {
   type FlockArrivalDraft,
   type PlacementDraft,
 } from '../farm/flock-arrival';
-import { colors } from '../theme';
+import { colors, panel, screenTitle } from '../theme';
 
 type Picker = { kind: 'breed' } | { kind: 'shed'; rowId: string };
 type Setup =
@@ -418,6 +419,16 @@ export function FlockArrivalScreen({
           <Text accessibilityRole="header" style={styles.label}>
             Initial shed placements
           </Text>
+          <MetricTile
+            label="Shed placement"
+            value={
+              allocation
+                ? `${counts.format(allocation.allocated)} placed · ${counts.format(Math.abs(allocation.remaining))} ${allocation.remaining < 0 ? 'over total' : 'remaining'}`
+                : 'Check bird quantities'
+            }
+            tone={allocation && allocation.remaining !== 0 ? 'gold' : 'green'}
+            live
+          />
           {draft.placements.map((row, index) => {
             const name = sheds.find(({ id }) => id === row.shedId)?.name;
             const shedError = issues[`placements.${index}.shedId`];
@@ -477,11 +488,6 @@ export function FlockArrivalScreen({
               variant="secondary"
             />
           )}
-          <Text accessibilityLiveRegion="polite" style={styles.label}>
-            {allocation
-              ? `${counts.format(allocation.allocated)} placed · ${counts.format(Math.abs(allocation.remaining))} ${allocation.remaining < 0 ? 'over total' : 'remaining'}`
-              : 'Check bird quantities'}
-          </Text>
           {issues.placements && (
             <Message tone="error">{issues.placements}</Message>
           )}
@@ -500,17 +506,13 @@ export function FlockArrivalScreen({
 
 const styles = StyleSheet.create({
   content: { gap: 16, padding: 20, paddingBottom: 32 },
-  title: { color: colors.ink, fontSize: 28, fontWeight: '700' },
+  title: screenTitle,
   label: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   field: { gap: 7 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 14,
-    borderWidth: 1,
+    ...panel,
     gap: 10,
-    padding: 16,
   },
 });

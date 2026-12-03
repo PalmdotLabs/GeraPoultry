@@ -20,7 +20,7 @@ import { AppButton } from '../components/AppButton';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { farmDate } from '../farm/date';
-import { colors } from '../theme';
+import { colors, panel, screenTitle, tones } from '../theme';
 
 type Dose = FlockVaccinationSchedule['doses'][number];
 type Vaccination = Extract<FlockHealthRequest, { action: 'vaccination' }>;
@@ -320,38 +320,53 @@ export function VaccinationScreen({
               {!schedule.doses.length && (
                 <Message>No vaccine doses have been configured.</Message>
               )}
-              {schedule.doses.map((row) => (
-                <View key={row.id} style={styles.card}>
-                  <Text style={styles.label}>
-                    {row.vaccineName} · {row.doseLabel}
-                  </Text>
-                  <Text style={styles.body}>
-                    {row.vaccinationDate
-                      ? `Recorded ${row.vaccinationDate}`
-                      : row.dueDate
-                        ? `${row.dueDate < schedule.asOf ? 'Overdue since' : 'Due'} ${row.dueDate}`
-                        : 'Due date unavailable'}
-                  </Text>
-                  {row.reminderVisible &&
-                    row.dueDate &&
-                    !row.vaccinationDate && (
-                      <Text style={styles.body}>Assigned to you</Text>
+              {schedule.doses.map((row) => {
+                const statusTone = row.vaccinationDate
+                  ? tones.green
+                  : row.dueDate && row.dueDate < schedule.asOf
+                    ? tones.gold
+                    : tones.blue;
+                return (
+                  <View key={row.id} style={styles.card}>
+                    <Text style={styles.label}>
+                      {row.vaccineName} · {row.doseLabel}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.doseStatus,
+                        {
+                          backgroundColor: statusTone.wash,
+                          color: statusTone.ink,
+                        },
+                      ]}
+                    >
+                      {row.vaccinationDate
+                        ? `Recorded ${row.vaccinationDate}`
+                        : row.dueDate
+                          ? `${row.dueDate < schedule.asOf ? 'Overdue since' : 'Due'} ${row.dueDate}`
+                          : 'Due date unavailable'}
+                    </Text>
+                    {row.reminderVisible &&
+                      row.dueDate &&
+                      !row.vaccinationDate && (
+                        <Text style={styles.body}>Assigned to you</Text>
+                      )}
+                    {canRecord && !row.vaccinationDate && (
+                      <AppButton
+                        label="Record dose"
+                        accessibilityLabel={`Record dose for ${row.vaccineName}, ${row.doseLabel}`}
+                        disabled={refreshing}
+                        onPress={() => {
+                          setReceipt(null);
+                          setDose(row);
+                          setDate(farmDate());
+                        }}
+                        variant="secondary"
+                      />
                     )}
-                  {canRecord && !row.vaccinationDate && (
-                    <AppButton
-                      label="Record dose"
-                      accessibilityLabel={`Record dose for ${row.vaccineName}, ${row.doseLabel}`}
-                      disabled={refreshing}
-                      onPress={() => {
-                        setReceipt(null);
-                        setDose(row);
-                        setDate(farmDate());
-                      }}
-                      variant="secondary"
-                    />
-                  )}
-                </View>
-              ))}
+                  </View>
+                );
+              })}
               <AppButton
                 label="Refresh schedule"
                 onPress={reload}
@@ -466,15 +481,20 @@ export function VaccinationScreen({
 
 const styles = StyleSheet.create({
   content: { gap: 16, padding: 20, paddingBottom: 32 },
-  title: { color: colors.ink, fontSize: 28, fontWeight: '700' },
+  title: screenTitle,
   label: { color: colors.ink, fontSize: 18, fontWeight: '600' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
+  doseStatus: {
+    alignSelf: 'flex-start',
+    borderRadius: 8,
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 14,
+    fontWeight: '600',
+  },
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 14,
-    borderWidth: 1,
+    ...panel,
     gap: 10,
-    padding: 16,
   },
 });

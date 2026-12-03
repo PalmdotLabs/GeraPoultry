@@ -1,3 +1,4 @@
+import { FarmBanner } from '../components/FarmBanner';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -11,7 +12,7 @@ import {
 import { AppButton } from '../components/AppButton';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
-import { colors } from '../theme';
+import { colors, panel } from '../theme';
 import { useAuth } from '../auth/AuthProvider';
 
 export function SignInScreen({ message }: { message: string | null }) {
@@ -52,15 +53,11 @@ export function SignInScreen({ message }: { message: string | null }) {
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.heading}>
-          <Text style={styles.eyebrow}>FIELDBOOK EMPLOYEE</Text>
-          <Text accessibilityRole="header" style={styles.title}>
-            Welcome back
-          </Text>
-          <Text style={styles.subtitle}>
-            Sign in with your hosted employee account.
-          </Text>
-        </View>
+        <FarmBanner
+          title="Sign in"
+          context="Gera-G Eggs"
+          description="Use your employee account to open your farm tasks."
+        />
         <View style={styles.form}>
           {message ? <Message>{message}</Message> : null}
           {error ? <Message tone="error">{error}</Message> : null}
@@ -137,34 +134,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
-  heading: {
-    gap: 10,
-  },
-  eyebrow: {
-    color: colors.green,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-  },
-  title: {
-    color: colors.ink,
-    fontSize: 34,
-    fontWeight: '700',
-    lineHeight: 41,
-  },
-  subtitle: {
-    color: colors.muted,
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  form: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 18,
-    padding: 20,
-  },
+  form: { ...panel, gap: 18, padding: 20 },
   passwordField: {
     position: 'relative',
   },

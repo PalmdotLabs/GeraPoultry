@@ -26,7 +26,7 @@ const styles = StyleSheet.create({
     padding: 13,
   },
   info: {
-    backgroundColor: colors.greenWash,
+    backgroundColor: colors.blueWash,
   },
   success: {
     backgroundColor: colors.greenWash,

@@ -1,3 +1,4 @@
+import { MetricTile } from '../components/MetricTile';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -22,7 +23,7 @@ import { AppButton } from '../components/AppButton';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { farmDate } from '../farm/date';
-import { colors } from '../theme';
+import { colors, panel, screenTitle } from '../theme';
 import { VaccinationScreen } from './VaccinationScreen';
 
 type Flock = FlockList['flocks'][number];
@@ -648,23 +649,29 @@ export function FlockCountsScreen({
           )}
           {result?.kind === 'counts' && (
             <>
-              <Text style={styles.label}>
-                {formatCount.format(
+              <MetricTile
+                label={`Live birds across ${placements.length} ${placements.length === 1 ? 'shed' : 'sheds'}`}
+                value={formatCount.format(
                   placements.reduce(
                     (sum, placement) => sum + placement.liveBirdCount,
                     0,
                   ),
-                )}{' '}
-                live birds across {placements.length}{' '}
-                {placements.length === 1 ? 'shed' : 'sheds'}
-              </Text>
+                )}
+              />
               {placements.map(({ shedId, initialBirdCount, liveBirdCount }) => (
                 <View key={shedId} style={styles.card}>
                   <Text style={styles.label}>{shedLabel(shedId)}</Text>
-                  <Text style={styles.body}>
-                    {formatCount.format(liveBirdCount)} live ·{' '}
-                    {formatCount.format(initialBirdCount)} originally placed
-                  </Text>
+                  <View style={styles.metrics}>
+                    <MetricTile
+                      label="Live birds"
+                      value={formatCount.format(liveBirdCount)}
+                    />
+                    <MetricTile
+                      label="Originally placed"
+                      value={formatCount.format(initialBirdCount)}
+                      tone="blue"
+                    />
+                  </View>
                   {canRecord && liveBirdCount > 0 && (
                     <AppButton
                       label="Record loss"
@@ -707,16 +714,13 @@ export function FlockCountsScreen({
 
 const styles = StyleSheet.create({
   content: { gap: 16, padding: 20, paddingBottom: 32 },
-  title: { color: colors.ink, fontSize: 28, fontWeight: '700' },
+  title: screenTitle,
   label: { color: colors.ink, fontSize: 18, fontWeight: '600' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   field: { gap: 7 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 14,
-    borderWidth: 1,
+    ...panel,
     gap: 10,
-    padding: 16,
   },
 });

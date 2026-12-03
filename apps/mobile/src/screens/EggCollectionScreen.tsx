@@ -1,3 +1,4 @@
+import { MetricTile } from '../components/MetricTile';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -20,7 +21,7 @@ import {
 import { AppButton } from '../components/AppButton';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
-import { colors } from '../theme';
+import { colors, panel, screenTitle, tones } from '../theme';
 import {
   draftEggTotal,
   eggQualities,
@@ -501,33 +502,46 @@ export function EggCollectionScreen({
             One tray holds {eggsPerTray} eggs. Blank counts are zero.
           </Text>
           {eggQualities.map(({ key, label }) => (
-            <View key={key} style={styles.card}>
+            <View
+              key={key}
+              style={[
+                styles.card,
+                { backgroundColor: tones[qualityTone[key]].wash },
+              ]}
+            >
               <Text accessibilityRole="header" style={styles.label}>
                 {label}
               </Text>
-              {quantityFields.map(({ key: field, label: fieldLabel }) => (
-                <FormField
-                  key={field}
-                  testID={`egg-${key}-${field}`}
-                  label={fieldLabel}
-                  accessibilityLabel={`${fieldLabel} for ${label.toLowerCase()}`}
-                  keyboardType="number-pad"
-                  maxLength={10}
-                  editable={!locked}
-                  value={draft.quantities[key][field]}
-                  onChangeText={(value) => editQuantity(key, field, value)}
-                />
-              ))}
+              <View style={styles.quantityRow}>
+                {quantityFields.map(({ key: field, label: fieldLabel }) => (
+                  <View key={field} style={styles.quantityField}>
+                    <FormField
+                      testID={`egg-${key}-${field}`}
+                      label={fieldLabel}
+                      accessibilityLabel={`${fieldLabel} for ${label.toLowerCase()}`}
+                      keyboardType="number-pad"
+                      maxLength={10}
+                      editable={!locked}
+                      value={draft.quantities[key][field]}
+                      onChangeText={(value) => editQuantity(key, field, value)}
+                    />
+                  </View>
+                ))}
+              </View>
               {fieldErrors[key] && (
                 <Message tone="error">{fieldErrors[key]}</Message>
               )}
             </View>
           ))}
-          <Text accessibilityLiveRegion="polite" style={styles.label}>
-            {total === null
-              ? 'Check egg quantities'
-              : `${total.toLocaleString('en-IN')} total eggs`}
-          </Text>
+          <MetricTile
+            label="Total eggs"
+            value={
+              total === null
+                ? 'Check quantities'
+                : total.toLocaleString('en-IN')
+            }
+            live
+          />
           {saveError && <Message tone="error">{saveError}</Message>}
           <AppButton
             label="Record collection"
@@ -541,18 +555,18 @@ export function EggCollectionScreen({
   );
 }
 
+const qualityTone = { good: 'green', cracked: 'clay', dirty: 'gold' } as const;
+
 const styles = StyleSheet.create({
   content: { gap: 16, padding: 20, paddingBottom: 32 },
-  title: { color: colors.ink, fontSize: 28, fontWeight: '700' },
+  title: screenTitle,
   label: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   field: { gap: 7 },
+  quantityRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  quantityField: { flexGrow: 1, flexBasis: 104 },
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 14,
-    borderWidth: 1,
+    ...panel,
     gap: 12,
-    padding: 16,
   },
 });

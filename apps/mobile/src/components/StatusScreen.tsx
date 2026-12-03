@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { colors } from '../theme';
+import { colors, panel, screenTitle } from '../theme';
 
 interface StatusScreenProps {
   title: string;
@@ -34,7 +34,7 @@ export function StatusScreen({
             size="large"
           />
         ) : null}
-        <Text style={styles.eyebrow}>FIELDBOOK EMPLOYEE</Text>
+        <Text style={styles.eyebrow}>Gera-G Eggs</Text>
         <Text accessibilityRole="header" style={styles.title}>
           {title}
         </Text>
@@ -52,26 +52,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 16,
-    padding: 24,
-  },
-  eyebrow: {
-    color: colors.green,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-  },
-  title: {
-    color: colors.ink,
-    fontSize: 28,
-    fontWeight: '700',
-    lineHeight: 35,
-  },
+  card: { ...panel, gap: 16, padding: 24 },
+  eyebrow: { color: colors.green, fontSize: 13, fontWeight: '700' },
+  title: screenTitle,
   description: {
     color: colors.muted,
     fontSize: 16,

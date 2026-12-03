@@ -1,3 +1,5 @@
+import { TaskCard } from '../components/TaskCard';
+import { FarmBanner } from '../components/FarmBanner';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Session } from '@poultry/api-client';
@@ -5,12 +7,17 @@ import { useAuth } from '../auth/AuthProvider';
 import { AppButton } from '../components/AppButton';
 import { Message } from '../components/Message';
 import { RoleList } from '../components/RoleList';
-import { colors } from '../theme';
+import { colors, panel, screenTitle } from '../theme';
 import { EggCollectionRecords } from './EggCollectionRecords';
 import { EggCollectionScreen } from './EggCollectionScreen';
 import { FlockArrivalScreen } from './FlockArrivalScreen';
 import { FlockCountsScreen } from './FlockCountsScreen';
 import { VaccinationScreen } from './VaccinationScreen';
+
+const farmDay = new Intl.DateTimeFormat('en-IN', {
+  dateStyle: 'full',
+  timeZone: 'Asia/Kolkata',
+});
 
 const tabLabels = { today: 'Today', records: 'Records', account: 'Account' };
 type Tab = keyof typeof tabLabels;
@@ -142,55 +149,61 @@ export function EmployeeShell({
         <ScrollView contentContainerStyle={styles.content}>
           {activeTab === 'today' ? (
             <>
-              <View style={styles.header}>
-                <Text style={styles.eyebrow}>FIELDBOOK EMPLOYEE</Text>
-                <Text accessibilityRole="header" style={styles.title}>
-                  Today
-                </Text>
-                <Text style={styles.greeting}>
-                  Welcome, {account.user.displayName}.
-                </Text>
-              </View>
-              {refreshError ? (
-                <Message tone="error">{refreshError}</Message>
-              ) : null}
-              {canCollect && (
-                <AppButton
-                  disabled={refreshing || !!refreshError}
-                  label="Record egg collection"
-                  onPress={() => setTask('eggCollection')}
-                />
-              )}
-              {canReadFlocks && (
-                <AppButton
-                  disabled={refreshing || !!refreshError}
-                  label="View flock counts"
-                  onPress={() => setTask('flockCounts')}
-                  variant={canCollect ? 'secondary' : 'primary'}
-                />
-              )}
-              {canRegisterFlock && (
-                <AppButton
-                  disabled={refreshing || !!refreshError}
-                  label="Register flock arrival"
-                  onPress={() => setTask('flockArrival')}
-                  variant={
-                    canCollect || canReadFlocks ? 'secondary' : 'primary'
-                  }
-                />
-              )}
-              {canRecordShedVaccination && (
-                <AppButton
-                  disabled={refreshing || !!refreshError}
-                  label="Record shed vaccination"
-                  onPress={() => setTask('shedVaccination')}
-                  variant="secondary"
-                />
-              )}
-              {!canCollect && !canReadFlocks && !canRegisterFlock && (
-                <Text style={styles.body}>
+              <FarmBanner
+                title="Today"
+                context={farmDay.format(new Date())}
+                description={`Welcome, ${account.user.displayName}.`}
+              />
+              {refreshError && <Message tone="error">{refreshError}</Message>}
+              {canCollect ||
+              canReadFlocks ||
+              canRegisterFlock ||
+              canRecordShedVaccination ? (
+                <View style={styles.taskList}>
+                  <Text accessibilityRole="header" style={styles.cardTitle}>
+                    Farm tasks
+                  </Text>
+                  {canCollect && (
+                    <TaskCard
+                      disabled={refreshing || !!refreshError}
+                      title="Record egg collection"
+                      description="Count eggs by shed, shift and grade."
+                      tone="gold"
+                      onPress={() => setTask('eggCollection')}
+                    />
+                  )}
+                  {canReadFlocks && (
+                    <TaskCard
+                      disabled={refreshing || !!refreshError}
+                      title="View flock counts"
+                      description="Review live birds and shed placements."
+                      tone="green"
+                      onPress={() => setTask('flockCounts')}
+                    />
+                  )}
+                  {canRegisterFlock && (
+                    <TaskCard
+                      disabled={refreshing || !!refreshError}
+                      title="Register flock arrival"
+                      description="Add an arrival and assign birds to sheds."
+                      tone="clay"
+                      onPress={() => setTask('flockArrival')}
+                    />
+                  )}
+                  {canRecordShedVaccination && (
+                    <TaskCard
+                      disabled={refreshing || !!refreshError}
+                      title="Record shed vaccination"
+                      description="Log a vaccine given to birds in a shed."
+                      tone="blue"
+                      onPress={() => setTask('shedVaccination')}
+                    />
+                  )}
+                </View>
+              ) : (
+                <Message>
                   No daily tasks are available for your account.
-                </Text>
+                </Message>
               )}
               {refreshError ? (
                 <AppButton
@@ -204,12 +217,11 @@ export function EmployeeShell({
           ) : (
             <>
               <View style={styles.header}>
-                <Text style={styles.eyebrow}>EMPLOYEE PROFILE</Text>
                 <Text accessibilityRole="header" style={styles.title}>
                   Account
                 </Text>
                 <Text style={styles.greeting}>
-                  Live server identity and role assignments.
+                  Manage your profile and session on this device.
                 </Text>
               </View>
               {refreshError ? (
@@ -309,27 +321,15 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingTop: 10,
   },
-  eyebrow: {
-    color: colors.green,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-  },
-  title: {
-    color: colors.ink,
-    fontSize: 32,
-    fontWeight: '700',
-  },
+  title: screenTitle,
+  taskList: { gap: 10 },
   greeting: {
     color: colors.muted,
     fontSize: 16,
     lineHeight: 24,
   },
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 14,
-    borderWidth: 1,
+    ...panel,
     gap: 14,
     padding: 18,
   },
@@ -363,10 +363,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   navigation: {
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
+    backgroundColor: colors.forest,
     flexDirection: 'row',
+    gap: 6,
     paddingBottom: 8,
     paddingHorizontal: 16,
     paddingTop: 8,
@@ -377,16 +376,19 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     minHeight: 48,
+    paddingHorizontal: 6,
+    paddingVertical: 8,
   },
   navigationSelected: {
-    backgroundColor: colors.greenWash,
+    backgroundColor: colors.gold,
   },
   navigationLabel: {
-    color: colors.muted,
+    color: colors.forestMuted,
+    textAlign: 'center',
     fontSize: 15,
     fontWeight: '600',
   },
   navigationLabelSelected: {
-    color: colors.greenDark,
+    color: colors.ink,
   },
 });

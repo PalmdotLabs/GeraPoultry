@@ -1,3 +1,4 @@
+import { MetricTile } from '../components/MetricTile';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -10,7 +11,7 @@ import { ApiClientError, type ApiClient } from '@poultry/api-client';
 import type { EggCollectionList } from '@poultry/validation';
 import { AppButton } from '../components/AppButton';
 import { Message } from '../components/Message';
-import { colors } from '../theme';
+import { colors, panel, screenTitle } from '../theme';
 
 const pageSize = 15;
 const formatCount = new Intl.NumberFormat('en-IN');
@@ -164,11 +165,22 @@ export function EggCollectionRecords({
                   {shed ?? `Shed ref ${record.shedId.slice(0, 8)}`} ·{' '}
                   {grade ?? `Grade ref ${record.gradeId.slice(0, 8)}`}
                 </Text>
-                <Text style={styles.body}>
-                  Good {formatCount.format(record.goodEggCount)} · Cracked{' '}
-                  {formatCount.format(record.crackedEggCount)} · Dirty{' '}
-                  {formatCount.format(record.dirtyEggCount)}
-                </Text>
+                <View style={styles.metrics}>
+                  <MetricTile
+                    label="Good"
+                    value={formatCount.format(record.goodEggCount)}
+                  />
+                  <MetricTile
+                    label="Cracked"
+                    value={formatCount.format(record.crackedEggCount)}
+                    tone="clay"
+                  />
+                  <MetricTile
+                    label="Dirty"
+                    value={formatCount.format(record.dirtyEggCount)}
+                    tone="gold"
+                  />
+                </View>
                 <Text style={styles.body}>
                   {record.flockId
                     ? 'Flock-linked collection'
@@ -209,17 +221,19 @@ export function EggCollectionRecords({
 
 const styles = StyleSheet.create({
   content: { gap: 16, padding: 20, paddingBottom: 28 },
-  title: { color: colors.ink, fontSize: 32, fontWeight: '700' },
+  title: screenTitle,
   label: { color: colors.ink, fontSize: 20, fontWeight: '700' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   reference: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  metrics: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginVertical: 6,
+  },
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 14,
-    borderWidth: 1,
+    ...panel,
     gap: 5,
-    padding: 16,
   },
   pagination: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

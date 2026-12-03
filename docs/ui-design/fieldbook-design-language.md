@@ -2,7 +2,7 @@
 
 Status: **Selected visual direction**  
 Decision owner: project owner  
-Reference: Fieldbook concept reviewed in the project chat on 2026-11-24
+Reference: Fieldbook concept reviewed on 2026-11-24 and the web and Android redesigns on 2026-12-03
 
 ## Intent
 
@@ -10,26 +10,26 @@ Make daily farm work feel clear, steady and approachable. Use a restrained fores
 
 ## Visual tokens
 
-These are starting values from the reviewed concept. Treat them as design tokens; adjust for contrast and platform rendering during implementation.
+The shared light palette uses these values. Reuse the semantic tokens in [Android’s theme](../../apps/mobile/src/theme.ts) and the [web stylesheet](../../apps/web/app/shadcn.css).
 
-| Token      | Starting value | Intended use                                             |
-| ---------- | -------------- | -------------------------------------------------------- |
-| Forest     | `#60734E`      | Primary actions, selected navigation, key icons          |
-| Ink        | `#29352A`      | Main text and headings                                   |
-| Muted ink  | `#70796D`      | Secondary labels, hints and supporting text              |
-| Warm paper | `#F0EFE5`      | App canvas and navigation rail surfaces                  |
-| Soft white | `#FFFDF6`      | Cards and raised content surfaces                        |
-| Sage wash  | `#E7EADC`      | Selected rows, quiet callouts and grouped content        |
-| Fine line  | `#E1E3D8`      | Subtle borders and separators                            |
-| Clay       | `#B77855`      | Occasional secondary emphasis; never the only status cue |
+| Token                        | Value                           | Intended use                           |
+| ---------------------------- | ------------------------------- | -------------------------------------- |
+| Forest                       | `#315C45`                       | Primary actions and key icons          |
+| Strong forest                | `#274C39`                       | Pressed actions and emphasis           |
+| Ink                          | `#25332B`                       | Headings and body text                 |
+| Muted ink                    | `#546356`                       | Secondary labels and supporting text   |
+| Warm paper                   | `#F5F2E8`                       | App canvas                             |
+| Soft white                   | `#FFFDF8`                       | Cards and raised surfaces              |
+| Sage wash                    | `#E7EDE1`                       | Grouped content and quiet callouts     |
+| Fine line                    | `#E2E0D4`                       | Borders and separators                 |
+| Harvest gold                 | `#F1DEAF`                       | Selected Android navigation            |
+| Gold, blue, and clay accents | `#795012`, `#305B6C`, `#934929` | Task markers and labeled workflow cues |
 
-Use semantic names in implementation rather than scattering raw hex values. Check text and control contrast in light and dark appearance before finalizing. Dark appearance should preserve the same semantic hierarchy with suitable darker surfaces and lighter text.
-
-The current apps implement light appearance. The web CSS and mobile theme use a darker primary forest (`#526540`, strong `#3F5131`) and muted ink (`#697364`) for readable text/control contrast while retaining the Fieldbook paper, sage and ink colors. The mobile palette was aligned during the 2026-11-26 audit. Dark appearance remains unimplemented and is not an acceptance claim.
+The web dashboard follows the system setting for light and dark appearance. The employee app currently uses light appearance. Check text and control contrast using each platform’s actual tokens.
 
 ## Type and hierarchy
 
-- Use the native system sans-serif for a familiar, legible feel.
+- Use serif display titles with system sans-serif for fields, controls, navigation and body text.
 - Screen titles are concise and prominent; section headings are clearly smaller; labels and helper text remain readable at device scale.
 - Use sentence case for navigation and actions. Reserve uppercase letter-spaced text for small metadata such as date or section eyebrow labels.
 - Avoid dense all-caps labels, tiny captions, and color-only distinctions.
@@ -57,6 +57,6 @@ The current apps implement light appearance. The web CSS and mobile theme use a 
 - Shed feed transfers do not wait for receiving acknowledgement.
 - External feed sales support partial payments and receivables, following the egg-sales payment pattern.
 
-## Reference mockup
+## Implementation references
 
-The reviewed Fieldbook mockup is a concept only. Build native screens in `apps/mobile` and `apps/web` and keep the design source of truth in this document. Do not add the mockup HTML as an application dependency.
+Use the current web dashboard and Android sign-in and Today screens as layout references. The [screen patterns](screen-patterns.md#fieldbook-reference-for-android) describe which components to reuse, where to use farm photography, and how to display operational quantities and status.

@@ -47,8 +47,8 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 10,
+    borderColor: colors.fieldBorder,
+    borderRadius: 12,
     borderWidth: 1,
     color: colors.ink,
     fontSize: 17,

@@ -51,7 +51,7 @@ export function AppButton({
 const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     justifyContent: 'center',
     minHeight: 48,
@@ -80,6 +80,7 @@ const styles = StyleSheet.create({
     color: colors.greenDark,
     fontSize: 16,
     fontWeight: '700',
+    textAlign: 'center',
   },
   primaryLabel: {
     color: colors.white,
