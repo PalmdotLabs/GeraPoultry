@@ -38,8 +38,10 @@ export function VaccinationForm({
   sheds,
   vaccines,
   schedules = [],
+  fixedShed,
 }: {
   flockId?: string;
+  fixedShed?: NamedRecord;
   sheds: NamedRecord[];
   vaccines: NamedRecord[];
   schedules?: { id: string; vaccine_id: string; dose_label: string }[];
@@ -54,7 +56,8 @@ export function VaccinationForm({
         flockId,
         submissionId,
         vaccineId: String(fields.get('vaccineId')),
-        shedId: String(fields.get('shedId') ?? '') || undefined,
+        shedId:
+          fixedShed?.id ?? (String(fields.get('shedId') ?? '') || undefined),
         scheduleId: String(fields.get('scheduleId') ?? '') || undefined,
         date: String(fields.get('date')),
         remarks: String(fields.get('remarks')),
@@ -98,24 +101,32 @@ export function VaccinationForm({
           </FormSelect>{' '}
         </FormField>
       )}
-      {(!flockId || sheds.length > 0) && (
-        <FormField>
-          <Label htmlFor="health-shedId">Shed {flockId && '(optional)'}</Label>
-          <FormSelect
-            id="health-shedId"
-            name="shedId"
-            defaultValue=""
-            required={!flockId}
-            allowEmpty
-            placeholder={flockId ? 'Whole flock' : 'Choose a shed'}
-          >
-            {sheds.map(({ id, name }) => (
-              <SelectItem key={id} value={id}>
-                {name}
-              </SelectItem>
-            ))}
-          </FormSelect>{' '}
-        </FormField>
+      {fixedShed ? (
+        <FormFieldLabel>
+          Shed <Input value={fixedShed.name} readOnly />
+        </FormFieldLabel>
+      ) : (
+        (!flockId || sheds.length > 0) && (
+          <FormField>
+            <Label htmlFor="health-shedId">
+              Shed {flockId && '(optional)'}
+            </Label>
+            <FormSelect
+              id="health-shedId"
+              name="shedId"
+              defaultValue=""
+              required={!flockId}
+              allowEmpty
+              placeholder={flockId ? 'Whole flock' : 'Choose a shed'}
+            >
+              {sheds.map(({ id, name }) => (
+                <SelectItem key={id} value={id}>
+                  {name}
+                </SelectItem>
+              ))}
+            </FormSelect>{' '}
+          </FormField>
+        )
       )}
       <FormField>
         <DatePicker label="Vaccination date" name="date" required />

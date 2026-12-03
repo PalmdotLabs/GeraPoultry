@@ -47,20 +47,27 @@ export function FlockMovementsScreen({
   shedsResult,
   canReadSetup,
   canMove,
+  sourceShed,
+  returnTo,
 }: {
   flockId: string;
-  historyResult: AdminRead<FlockMovementList>;
+  historyResult?: AdminRead<FlockMovementList>;
   countsResult: AdminRead<FlockLiveCounts | null>;
   shedsResult: AdminRead<FarmSetupRecord[]>;
 
   canReadSetup: boolean;
   canMove: boolean;
+  sourceShed?: FarmSetupRecord;
+  returnTo?: string;
 }) {
-  const path = `/flocks/${flockId}/movements`;
-  const history = useAdminData(historyResult, path);
+  const path = returnTo ?? `/flocks/${flockId}/movements`;
+  const history = useAdminData<FlockMovementList | null>(
+    historyResult ?? { data: null, error: null, forbidden: false },
+    path,
+  );
   const counts = useAdminData(countsResult, path);
   const sheds = useAdminData(shedsResult, path);
-  const [sourceId, setSourceId] = useState('');
+  const [sourceId, setSourceId] = useState(sourceShed?.id ?? '');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -69,8 +76,10 @@ export function FlockMovementsScreen({
   const shedNames = new Map(sheds.data?.map(({ id, name }) => [id, name]));
   const shedLabel = (id: string) => shedNames.get(id) ?? id;
   const sources =
-    counts.data?.placements.filter(({ liveBirdCount }) => liveBirdCount > 0) ??
-    [];
+    counts.data?.placements.filter(
+      ({ shedId, liveBirdCount }) =>
+        liveBirdCount > 0 && (!sourceShed || sourceShed.id === shedId),
+    ) ?? [];
   const ready = counts.data && sheds.data && !counts.loading && !sheds.loading;
 
   async function move(event: FormEvent<HTMLFormElement>) {
@@ -81,7 +90,7 @@ export function FlockMovementsScreen({
     const form = event.currentTarget;
     const fields = new FormData(form);
     const input = recordFlockMovementRequestSchema.safeParse({
-      sourceShedId: fields.get('sourceShedId'),
+      sourceShedId: sourceShed?.id ?? fields.get('sourceShedId'),
       destinationShedId: fields.get('destinationShedId'),
       movementDate: fields.get('movementDate'),
       birdCount: Number(fields.get('birdCount')),
@@ -108,7 +117,7 @@ export function FlockMovementsScreen({
       });
       attempt.current = null;
       form.reset();
-      setSourceId('');
+      setSourceId(sourceShed?.id ?? '');
       setSaved(true);
       counts.reload();
     } catch (caught) {
@@ -214,20 +223,28 @@ export function FlockMovementsScreen({
                   <FormFields>
                     <FormField>
                       <Label htmlFor="move-source">Source shed</Label>
-                      <FormSelect
-                        id="move-source"
-                        name="sourceShedId"
-                        value={sourceId}
-                        required
-                        onValueChange={setSourceId}
-                        placeholder="Choose a source"
-                      >
-                        {sources.map(({ shedId, liveBirdCount }) => (
-                          <SelectItem key={shedId} value={shedId}>
-                            {shedLabel(shedId)} · {liveBirdCount} live
-                          </SelectItem>
-                        ))}
-                      </FormSelect>
+                      {sourceShed ? (
+                        <Input
+                          id="move-source"
+                          value={`${sourceShed.name} · ${sources[0]?.liveBirdCount ?? 0} live`}
+                          readOnly
+                        />
+                      ) : (
+                        <FormSelect
+                          id="move-source"
+                          name="sourceShedId"
+                          value={sourceId}
+                          required
+                          onValueChange={setSourceId}
+                          placeholder="Choose a source"
+                        >
+                          {sources.map(({ shedId, liveBirdCount }) => (
+                            <SelectItem key={shedId} value={shedId}>
+                              {shedLabel(shedId)} · {liveBirdCount} live
+                            </SelectItem>
+                          ))}
+                        </FormSelect>
+                      )}
                     </FormField>
                     <FormField>
                       <Label htmlFor="move-destination">Destination shed</Label>
@@ -260,7 +277,9 @@ export function FlockMovementsScreen({
                         name="birdCount"
                         type="number"
                         min={1}
-                        max={2147483647}
+                        max={
+                          sourceShed ? sources[0]?.liveBirdCount : 2147483647
+                        }
                         step={1}
                         required
                       />
@@ -277,65 +296,69 @@ export function FlockMovementsScreen({
           )}
         </AdminPanel>
       )}
-      <AdminPanel
-        aria-labelledby="movement-history-heading"
-        aria-busy={history.loading}
-      >
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
-          <h2
-            className="text-lg font-semibold tracking-tight"
-            id="movement-history-heading"
-          >
-            Recent movements
-          </h2>
-        </div>
-        {history.loading && !history.data && (
-          <AdminLoadingState title="Loading movements" />
-        )}
-        {history.error && (
-          <AdminErrorState
-            title="Could not load movements"
-            message={history.error}
-            onRetry={history.reload}
-          />
-        )}
-        {history.data &&
-          (history.data.movements.length ? (
-            <div className="min-w-0 overflow-hidden rounded-lg border">
-              <AdminTable className="tabular-nums">
-                <TableCaption className="sr-only">
-                  Latest 50 shed transfers
-                </TableCaption>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">Date</TableHead>
-                    <TableHead scope="col">Source</TableHead>
-                    <TableHead scope="col">Destination</TableHead>
-                    <TableHead scope="col">Birds</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {history.data.movements.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableHead scope="row">
-                        <time dateTime={row.movementDate}>
-                          {row.movementDate}
-                        </time>
-                      </TableHead>
-                      <TableCell>{shedLabel(row.sourceShedId)}</TableCell>
-                      <TableCell>{shedLabel(row.destinationShedId)}</TableCell>
-                      <TableCell>
-                        {row.birdCount.toLocaleString('en-IN')}
-                      </TableCell>
+      {historyResult && (
+        <AdminPanel
+          aria-labelledby="movement-history-heading"
+          aria-busy={history.loading}
+        >
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
+            <h2
+              className="text-lg font-semibold tracking-tight"
+              id="movement-history-heading"
+            >
+              Recent movements
+            </h2>
+          </div>
+          {history.loading && !history.data && (
+            <AdminLoadingState title="Loading movements" />
+          )}
+          {history.error && (
+            <AdminErrorState
+              title="Could not load movements"
+              message={history.error}
+              onRetry={history.reload}
+            />
+          )}
+          {history.data &&
+            (history.data.movements.length ? (
+              <div className="min-w-0 overflow-hidden rounded-lg border">
+                <AdminTable className="tabular-nums">
+                  <TableCaption className="sr-only">
+                    Latest 50 shed transfers
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead scope="col">Date</TableHead>
+                      <TableHead scope="col">Source</TableHead>
+                      <TableHead scope="col">Destination</TableHead>
+                      <TableHead scope="col">Birds</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </AdminTable>
-            </div>
-          ) : (
-            <EmptyRecords>No movements recorded yet.</EmptyRecords>
-          ))}
-      </AdminPanel>
+                  </TableHeader>
+                  <TableBody>
+                    {history.data.movements.map((row) => (
+                      <TableRow key={row.id}>
+                        <TableHead scope="row">
+                          <time dateTime={row.movementDate}>
+                            {row.movementDate}
+                          </time>
+                        </TableHead>
+                        <TableCell>{shedLabel(row.sourceShedId)}</TableCell>
+                        <TableCell>
+                          {shedLabel(row.destinationShedId)}
+                        </TableCell>
+                        <TableCell>
+                          {row.birdCount.toLocaleString('en-IN')}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </AdminTable>
+              </div>
+            ) : (
+              <EmptyRecords>No movements recorded yet.</EmptyRecords>
+            ))}
+        </AdminPanel>
+      )}
     </div>
   );
 }

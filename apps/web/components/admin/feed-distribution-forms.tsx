@@ -23,10 +23,12 @@ export function FeedShedMovementForm({
   formulas,
   sheds,
   today,
+  fixedShed,
 }: {
   formulas: Choice[];
   sheds: Choice[];
   today: string;
+  fixedShed?: Choice;
 }) {
   if (!formulas.length || !sheds.length)
     return (
@@ -43,7 +45,7 @@ export function FeedShedMovementForm({
         action: 'movement',
         submissionId,
         formulaId: String(fields.get('formula')),
-        shedId: String(fields.get('shed')),
+        shedId: fixedShed?.id ?? String(fields.get('shed')),
         movedOn: String(fields.get('date')),
         direction: fields.get('direction') === 'return' ? 'return' : 'transfer',
         quantityKg: String(fields.get('quantity')),
@@ -58,7 +60,13 @@ export function FeedShedMovementForm({
         ]}
       />
       <Choose name="formula" label="Feed formula" choices={formulas} />
-      <Choose name="shed" label="Shed" choices={sheds} />
+      {fixedShed ? (
+        <FormFieldLabel>
+          Shed <Input value={fixedShed.name} readOnly />
+        </FormFieldLabel>
+      ) : (
+        <Choose name="shed" label="Shed" choices={sheds} />
+      )}
       <DateField name="date" label="Movement date" today={today} />
       <DecimalField name="quantity" label="Movement weight (kg)" />
     </OperationForm>

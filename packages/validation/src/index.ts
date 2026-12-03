@@ -686,48 +686,58 @@ export const feedBatchIngredientSchema = z.array(
   }),
 );
 
-export const eggSalesRequestSchema = z.discriminatedUnion('action', [
-  z.strictObject({
-    action: z.literal('customer'),
-    name: operationalLabelSchema,
-  }),
-  z.strictObject({
-    action: z.literal('sale'),
-    customerId: uuidSchema,
-    gradeId: uuidSchema,
-    soldOn: operationalDateSchema,
-    dueOn: operationalDateSchema,
-    terms: operationalLabelSchema,
-    eggCount: z.number().int().min(1).max(pgIntegerMax),
-    unitPrice: positiveExactDecimalSchema,
+const eggSaleFields = z.strictObject({
+  action: z.literal('sale'),
+  customerId: uuidSchema,
+  gradeId: uuidSchema,
+  soldOn: operationalDateSchema,
+  dueOn: operationalDateSchema,
+  terms: operationalLabelSchema,
+  eggCount: z.number().int().min(1).max(pgIntegerMax),
+  unitPrice: positiveExactDecimalSchema,
+  submissionId: uuidSchema,
+});
+const eggSaleTrayCount = z.number().int().min(0).max(pgIntegerMax);
+
+export const eggSalesRequestSchema = z.union([
+  z.discriminatedUnion('action', [
+    z.strictObject({
+      action: z.literal('customer'),
+      name: operationalLabelSchema,
+    }),
+    eggSaleFields.extend({
+      plasticTrayCount: eggSaleTrayCount,
+      paperTrayCount: eggSaleTrayCount,
+    }),
+    z.strictObject({
+      action: z.literal('payment'),
+      saleId: uuidSchema,
+      paidOn: operationalDateSchema,
+      amount: positiveExactDecimalSchema.refine((amount) =>
+        /^[0-9]+(?:\.[0-9]{1,2})?$/.test(amount),
+      ),
+      submissionId: uuidSchema,
+    }),
+    z.strictObject({
+      action: z.literal('plasticTray'),
+      customerId: uuidSchema,
+      recordedOn: operationalDateSchema,
+      kind: z.enum(['good', 'damaged', 'adjustment']),
+      quantity: z.number().int().min(1).max(pgIntegerMax),
+      submissionId: uuidSchema,
+    }),
+    z.strictObject({
+      action: z.literal('paperPurchase'),
+      supplierId: uuidSchema,
+      purchasedOn: operationalDateSchema,
+      quantity: z.number().int().min(1).max(pgIntegerMax),
+      purchaseCost: exactNonnegativeDecimalSchema,
+      submissionId: uuidSchema,
+    }),
+  ]),
+  eggSaleFields.extend({
     trayType: z.enum(['plastic', 'paper']),
-    trayCount: z.number().int().min(0).max(pgIntegerMax),
-    submissionId: uuidSchema,
-  }),
-  z.strictObject({
-    action: z.literal('payment'),
-    saleId: uuidSchema,
-    paidOn: operationalDateSchema,
-    amount: positiveExactDecimalSchema.refine((amount) =>
-      /^[0-9]+(?:\.[0-9]{1,2})?$/.test(amount),
-    ),
-    submissionId: uuidSchema,
-  }),
-  z.strictObject({
-    action: z.literal('plasticTray'),
-    customerId: uuidSchema,
-    recordedOn: operationalDateSchema,
-    kind: z.enum(['good', 'damaged', 'adjustment']),
-    quantity: z.number().int().min(1).max(pgIntegerMax),
-    submissionId: uuidSchema,
-  }),
-  z.strictObject({
-    action: z.literal('paperPurchase'),
-    supplierId: uuidSchema,
-    purchasedOn: operationalDateSchema,
-    quantity: z.number().int().min(1).max(pgIntegerMax),
-    purchaseCost: exactNonnegativeDecimalSchema,
-    submissionId: uuidSchema,
+    trayCount: eggSaleTrayCount,
   }),
 ]);
 export type EggSalesRequest = z.infer<typeof eggSalesRequestSchema>;

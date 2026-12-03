@@ -31,6 +31,16 @@ On Android, employees with `flocks.create` and `farm.setup.read` can open **Toda
 
 Users with purchase-recording access can include the chick supplier, purchase date and cost in flock registration. The purchase uses the same arrival and shed placements. See [the purchase workflow](purchases-feed-mill-costing.md#web-medicine-vaccine-and-chick-purchases) for the atomic posting and replay checks.
 
+## Shed operations in the web dashboard
+
+**Farm → Sheds** shows current birds and batches by shed alongside feed, egg, and mortality activity for the selected period. Open a shed for current and past batches, bird movements, feed deliveries and unused returns, egg quality breakdowns, vaccination records, and the activity history. Period totals use inclusive dates on the Asia/Kolkata calendar and default to the last seven days. Flock ages use the recorded arrival age and elapsed farm calendar days.
+
+Flock registration shows an initial placement receipt with a link to each destination and the saved flock where permitted. Current occupancy uses live placement balances after movements and mortality. Feed totals distinguish delivered, returned and net sent. Vaccination history covers records explicitly linked to the shed. Open doses for current flocks remain flock-level, so a split flock's schedule can appear under each occupied shed. The farm overview counts a shared flock dose once.
+
+**Transfer birds** starts a shed-to-shed move from the overview or a shed. Pick the source shed and flock, then enter the destination, movement date, and number of birds. The selected source and its current available count are shown on the form. **Shed operations** also opens flock registration, feed transfers and returns, egg collection, mortality, shed or flock vaccinations, and flock stage updates. Each form uses the existing write endpoint and permission. Stage changes apply to the flock across all sheds. The return link preserves the date range and opens the shed section related to the operation.
+
+The workspace requires farm setup read access. Each data section also requires the existing read permission for its source. **Administration → Farm setup → Shed setup** remains the place to add sheds.
+
 ## Mortality and current counts
 
 `POST /api/v1/flocks/[id]/mortality` requires `flocks.mortality.create`. It records a date, a shed assigned to the flock, the number of birds lost, and optional remarks. The report, deduction and audit entry commit together. The server rejects losses greater than the current count and returns the existing report ID on an unchanged retry. The system admin has this permission by default.

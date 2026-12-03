@@ -38,6 +38,7 @@ function CountField({
         min={allowZero ? 0 : 1}
         max={2147483647}
         step={1}
+        defaultValue={allowZero ? 0 : undefined}
         required
       />
     </FormFieldLabel>
@@ -90,8 +91,8 @@ export function EggSaleForm({
         terms: String(f.get('terms')),
         eggCount: Number(f.get('eggCount')),
         unitPrice: String(f.get('unitPrice')),
-        trayType: f.get('trayType') === 'paper' ? 'paper' : 'plastic',
-        trayCount: Number(f.get('trayCount')),
+        plasticTrayCount: Number(f.get('plasticTrayCount')),
+        paperTrayCount: Number(f.get('paperTrayCount')),
       })}
     >
       <Choose name="customer" label="Customer" choices={customers} />
@@ -99,15 +100,16 @@ export function EggSaleForm({
       <DateField name="soldOn" label="Sale date" today={today} />
       <CountField name="eggCount" label="Egg quantity" />
       <DecimalField name="unitPrice" label="Price per egg (₹)" />
-      <Choose
-        name="trayType"
-        label="Tray type"
-        choices={[
-          { id: 'plastic', name: 'Plastic' },
-          { id: 'paper', name: 'Paper' },
-        ]}
+      <CountField
+        name="plasticTrayCount"
+        label="Plastic trays dispatched"
+        allowZero
       />
-      <CountField name="trayCount" label="Trays dispatched" allowZero />
+      <CountField
+        name="paperTrayCount"
+        label="Paper trays dispatched"
+        allowZero
+      />
       <FormFieldLabel>
         Payment terms
         <Input name="terms" required maxLength={120} />

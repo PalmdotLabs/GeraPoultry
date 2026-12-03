@@ -50,9 +50,17 @@ export function FlockArrivalForm({
   sheds,
   children,
   purchaseRequired = false,
+  canReadFlock = false,
+  initialShedId,
+  returnTo,
+  cancelHref,
 }: {
   initialBatchCode: string;
   purchaseRequired?: boolean;
+  canReadFlock?: boolean;
+  initialShedId?: string;
+  returnTo?: string;
+  cancelHref?: string;
   breeds: FarmSetupRecord[];
   sheds: FarmSetupRecord[];
   children?: ReactNode;
@@ -62,16 +70,21 @@ export function FlockArrivalForm({
   const batchInput = useRef<HTMLInputElement>(null);
   const [birdsHoused, setBirdsHoused] = useState('');
   const [placements, setPlacements] = useState<PlacementDraft[]>([
-    emptyPlacement,
+    { ...emptyPlacement, shedId: initialShedId ?? '' },
   ]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [placementError, setPlacementError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{
+    id: string;
+    batchCode: string;
+    birdsHoused: number;
+    placements: CreateFlockRequest['placements'];
+  } | null>(null);
   const nextKey = useRef(1);
   const attempt = useRef<{ payload: string; id: string } | null>(null);
   const { handleError, terminalStatus } = useAdminApiErrors(
-    purchaseRequired ? `${formPath}?purchase=chicks` : formPath,
+    returnTo ?? (purchaseRequired ? `${formPath}?purchase=chicks` : formPath),
   );
   const allocated = placements.reduce(
     (sum, row) => sum + (Number(row.birdCount) || 0),
@@ -163,8 +176,13 @@ export function FlockArrivalForm({
     setPending(true);
     let duplicateBatch = false;
     try {
-      await adminApi.createFlock(input);
-      setSaved(input.batchCode);
+      const { id } = await adminApi.createFlock(input);
+      setSaved({
+        id,
+        batchCode: input.batchCode,
+        birdsHoused: input.birdsHoused,
+        placements: input.placements,
+      });
     } catch (caught) {
       const batchIssue =
         caught instanceof ApiClientError
@@ -204,14 +222,43 @@ export function FlockArrivalForm({
             <EmptyMedia variant="icon">
               <CheckCircle2 aria-hidden="true" />
             </EmptyMedia>
-            <EmptyTitle role="status">Registered batch {saved}</EmptyTitle>
+            <EmptyTitle role="status">
+              Registered batch {saved.batchCode}
+            </EmptyTitle>
             <EmptyDescription>
-              Saved the arrival and its initial shed placements.
+              {saved.birdsHoused.toLocaleString('en-IN')} birds housed. Initial
+              placement:
             </EmptyDescription>
           </EmptyHeader>
+          <ul
+            aria-label="Initial shed placements"
+            className="grid w-full max-w-sm divide-y rounded-lg border text-sm"
+          >
+            {saved.placements.map(({ shedId, birdCount }) => (
+              <li
+                key={shedId}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              >
+                <Link
+                  href={`/sheds/${shedId}`}
+                  className="font-semibold text-primary hover:underline"
+                >
+                  {sheds.find(({ id }) => id === shedId)?.name ?? shedId}
+                </Link>
+                <span className="tabular-nums">
+                  {birdCount.toLocaleString('en-IN')} birds
+                </span>
+              </li>
+            ))}
+          </ul>
           <EmptyContent className="max-w-none flex-row flex-wrap justify-center">
-            <Button asChild>
-              <Link href="/flocks">Go to flocks</Link>
+            {canReadFlock && (
+              <Button asChild>
+                <Link href={`/flocks/${saved.id}/mortality`}>View flock</Link>
+              </Button>
+            )}
+            <Button asChild variant={canReadFlock ? 'outline' : 'default'}>
+              <Link href="/sheds">View sheds</Link>
             </Button>
             <Button
               variant="outline"
@@ -220,7 +267,9 @@ export function FlockArrivalForm({
                 attempt.current = null;
                 setBatchCode(flockBatchCodeFromUuid(crypto.randomUUID()));
                 setBirdsHoused('');
-                setPlacements([emptyPlacement]);
+                setPlacements([
+                  { ...emptyPlacement, shedId: initialShedId ?? '' },
+                ]);
                 setSaved(null);
               }}
             >
@@ -434,7 +483,11 @@ export function FlockArrivalForm({
       {error && <FormError title="Could not register flock" message={error} />}
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
         <Button asChild variant="ghost">
-          <Link href={purchaseRequired ? '/chick-purchases' : '/flocks'}>
+          <Link
+            href={
+              cancelHref ?? (purchaseRequired ? '/chick-purchases' : '/flocks')
+            }
+          >
             Cancel
           </Link>
         </Button>

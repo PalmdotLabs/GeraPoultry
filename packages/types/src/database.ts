@@ -378,26 +378,26 @@ export type Database = {
         Row: {
           egg_count: number;
           grade_id: string;
+          paper_tray_count: number;
+          plastic_tray_count: number;
           sale_id: string;
-          tray_count: number;
-          tray_type: string;
           unit_price: number;
         };
         ComputedFields: never;
         Insert: {
           egg_count: number;
           grade_id: string;
+          paper_tray_count?: number;
+          plastic_tray_count?: number;
           sale_id: string;
-          tray_count: number;
-          tray_type: string;
           unit_price: number;
         };
         Update: {
           egg_count?: number;
           grade_id?: string;
+          paper_tray_count?: number;
+          plastic_tray_count?: number;
           sale_id?: string;
-          tray_count?: number;
-          tray_type?: string;
           unit_price?: number;
         };
         Relationships: [
@@ -1717,11 +1717,13 @@ export type Database = {
           egg_count: number;
           grade_name: string;
           id: string;
+          paper_tray_count: number;
           payment_terms: string;
+          plastic_tray_count: number;
           sold_on: string;
           total_amount: string | null;
-          tray_count: number;
-          tray_type: string;
+          tray_count: number | null;
+          tray_type: string | null;
           unit_price: string | null;
         };
         ComputedFields: never;
@@ -2223,6 +2225,22 @@ export type Database = {
           p_terms: string;
           p_tray_count: number;
           p_tray_type: string;
+          p_unit_price: string;
+        };
+        Returns: string;
+      };
+      record_egg_sale_with_trays: {
+        Args: {
+          p_customer_id: string;
+          p_due_on: string;
+          p_egg_count: number;
+          p_grade_id: string;
+          p_paper_tray_count: number;
+          p_plastic_tray_count: number;
+          p_request_id: string;
+          p_sold_on: string;
+          p_submission_id: string;
+          p_terms: string;
           p_unit_price: string;
         };
         Returns: string;

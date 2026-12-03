@@ -34,6 +34,9 @@ import {
 import { useAdminApiErrors, useAdminData } from './use-admin-data';
 
 const path = '/egg-collections/new';
+type CollectionFlock = Pick<FlockList['flocks'][number], 'id' | 'batchCode'> & {
+  placements: { shedId: string }[];
+};
 const qualities = {
   good: 'Good eggs',
   cracked: 'Cracked or broken eggs',
@@ -56,12 +59,16 @@ export function EggCollectionForm({
   setupResult,
   flockResult,
   canManageSetup,
+  fixedShed,
+  returnTo = path,
 }: {
   setupResult: AdminRead<[FarmSetupRecord[], FarmSetupRecord[]]>;
-  flockResult: Promise<AdminRead<FlockList['flocks']>>;
+  flockResult: Promise<AdminRead<CollectionFlock[]>>;
   canManageSetup: boolean;
+  fixedShed?: FarmSetupRecord;
+  returnTo?: string;
 }) {
-  const setup = useAdminData(setupResult, path);
+  const setup = useAdminData(setupResult, returnTo);
 
   if (setup.terminalStatus === 'forbidden')
     return <AdminForbiddenState permission="farm.setup.read" />;
@@ -100,6 +107,8 @@ export function EggCollectionForm({
       sheds={sheds}
       grades={grades}
       flockResult={flockResult}
+      fixedShed={fixedShed}
+      returnTo={returnTo}
     />
   );
 }
@@ -109,13 +118,15 @@ function FlockChoice({
   shedId,
   flockId,
   onChange,
+  returnTo,
 }: {
-  result: Promise<AdminRead<FlockList['flocks']>>;
+  result: Promise<AdminRead<CollectionFlock[]>>;
   shedId: string;
   flockId: string;
   onChange: (id: string) => void;
+  returnTo: string;
 }) {
-  const flocks = useAdminData(use(result), path);
+  const flocks = useAdminData(use(result), returnTo);
   if (flocks.loading)
     return (
       <p role="status" className="text-sm text-muted-foreground">
@@ -161,19 +172,23 @@ function EggCollectionFields({
   sheds,
   grades,
   flockResult,
+  fixedShed,
+  returnTo,
 }: {
   sheds: FarmSetupRecord[];
   grades: FarmSetupRecord[];
-  flockResult: Promise<AdminRead<FlockList['flocks']>>;
+  fixedShed?: FarmSetupRecord;
+  returnTo: string;
+  flockResult: Promise<AdminRead<CollectionFlock[]>>;
 }) {
-  const [shedId, setShedId] = useState('');
+  const [shedId, setShedId] = useState(fixedShed?.id ?? '');
   const [flockId, setFlockId] = useState('');
   const [quantities, setQuantities] = useState(emptyQuantities);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const attempt = useRef<{ payload: string; id: string } | null>(null);
-  const { handleError, terminalStatus } = useAdminApiErrors(path);
+  const { handleError, terminalStatus } = useAdminApiErrors(returnTo);
   const total = qualityKeys.reduce(
     (sum, quality) => sum + countCollectedEggs(countInput(quantities[quality])),
     0,
@@ -227,7 +242,7 @@ function EggCollectionFields({
       });
       attempt.current = null;
       form.reset();
-      setShedId('');
+      setShedId(fixedShed?.id ?? '');
       setFlockId('');
       setQuantities(emptyQuantities);
       setSaved(true);
@@ -294,22 +309,26 @@ function EggCollectionFields({
             </FormField>
             <FormField>
               <Label htmlFor="egg-shed">Shed</Label>
-              <FormSelect
-                id="egg-shed"
-                required
-                value={shedId}
-                onValueChange={(value) => {
-                  setShedId(value);
-                  setFlockId('');
-                }}
-                placeholder="Choose a shed"
-              >
-                {sheds.map(({ id, name }) => (
-                  <SelectItem key={id} value={id}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </FormSelect>
+              {fixedShed ? (
+                <Input id="egg-shed" value={fixedShed.name} readOnly />
+              ) : (
+                <FormSelect
+                  id="egg-shed"
+                  required
+                  value={shedId}
+                  onValueChange={(value) => {
+                    setShedId(value);
+                    setFlockId('');
+                  }}
+                  placeholder="Choose a shed"
+                >
+                  {sheds.map(({ id, name }) => (
+                    <SelectItem key={id} value={id}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </FormSelect>
+              )}
             </FormField>
             <FormField>
               <Label htmlFor="egg-grade">Egg grade</Label>
@@ -337,6 +356,7 @@ function EggCollectionFields({
               <FlockChoice
                 result={flockResult}
                 shedId={shedId}
+                returnTo={returnTo}
                 flockId={flockId}
                 onChange={setFlockId}
               />

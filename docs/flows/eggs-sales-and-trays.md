@@ -39,9 +39,9 @@ Hosted Chrome verified a transfer of 30 and recovery of 10 from 100 Grade A eggs
 
 ## Web egg sales and trays
 
-In **Egg sales**, administrators can add customers. The sale form shows the sellable quantity for each grade and records the customer, date, egg quantity, agreed per-egg price, tray type and quantity, terms, and due date. The server allocates by oldest eligible receipt in available stock and keeps the sale linked to the original receipts. Good farm eggs and purchased eggs are eligible. Cold eggs become eligible after recovery. Dirty/stained and cracked eggs remain outside the sellable balance. The sale rounds the final amount to two decimals and retains the entered unit price.
+In **Egg sales**, administrators can add customers. The sale form shows the sellable quantity for each grade and records the customer, date, egg quantity, agreed per-egg price, separate plastic and paper tray counts, terms, and due date. The server allocates by oldest eligible receipt in available stock and keeps the sale linked to the original receipts. Good farm eggs and purchased eggs are eligible. Cold eggs become eligible after recovery. Dirty/stained and cracked eggs remain outside the sellable balance. The sale rounds the final amount to two decimals and retains the entered unit price.
 
-Plastic issues come from sales. Good returns, damaged returns and administrator reductions each reduce outstanding trays and appear separately in the ledger. Paper purchases use the supplier setup and keep the reported cost. Paper dispatch counts come from sales. Staff enter the actual tray count, including zero when no trays are dispatched.
+Plastic issues come from sales. Good returns, damaged returns and administrator reductions each reduce outstanding trays and appear separately in the ledger. Paper purchases use the supplier setup and keep the reported cost. Paper dispatch counts come from sales. A single sale can dispatch both types. Staff enter the actual count for each type and leave unused types at zero. Sales history shows the count for each type dispatched.
 
 The same transaction posts the sale, its stock allocation, tray dispatch and audit event. Insufficient stock leaves all records untouched. Corrections and linked reversals remain open.
 

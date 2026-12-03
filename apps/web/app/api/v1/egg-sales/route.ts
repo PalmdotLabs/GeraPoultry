@@ -33,7 +33,7 @@ function record(
         p_request_id,
       });
     case 'sale':
-      return supabase.rpc('record_egg_sale', {
+      return supabase.rpc('record_egg_sale_with_trays', {
         p_customer_id: input.customerId,
         p_grade_id: input.gradeId,
         p_sold_on: input.soldOn,
@@ -41,8 +41,18 @@ function record(
         p_terms: input.terms,
         p_egg_count: input.eggCount,
         p_unit_price: input.unitPrice,
-        p_tray_type: input.trayType,
-        p_tray_count: input.trayCount,
+        p_plastic_tray_count:
+          'plasticTrayCount' in input
+            ? input.plasticTrayCount
+            : input.trayType === 'plastic'
+              ? input.trayCount
+              : 0,
+        p_paper_tray_count:
+          'paperTrayCount' in input
+            ? input.paperTrayCount
+            : input.trayType === 'paper'
+              ? input.trayCount
+              : 0,
         p_submission_id: input.submissionId,
         p_request_id,
       });

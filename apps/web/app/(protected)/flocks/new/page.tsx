@@ -129,6 +129,7 @@ async function Registration({
           initialBatchCode={flockBatchCodeFromUuid(crypto.randomUUID())}
           breeds={breeds}
           sheds={sheds}
+          canReadFlock={session.permissions.includes('flocks.read')}
           purchaseRequired
         >
           <FlockPurchaseFields suppliers={purchaseSuppliers} required />
@@ -142,6 +143,7 @@ async function Registration({
       initialBatchCode={flockBatchCodeFromUuid(crypto.randomUUID())}
       breeds={breeds}
       sheds={sheds}
+      canReadFlock={session.permissions.includes('flocks.read')}
     >
       {suppliers && (
         <Suspense

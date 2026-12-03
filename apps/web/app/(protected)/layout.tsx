@@ -1,6 +1,7 @@
 import { AdministrationNavigation } from '@/components/admin/administration-navigation';
 import {
   BarChart3,
+  Warehouse,
   Boxes,
   ClipboardList,
   Egg,
@@ -87,6 +88,11 @@ function WorkspaceNavigation({
     {
       label: 'Farm',
       links: [
+        can('farm.setup.read') && {
+          href: '/sheds',
+          label: 'Sheds',
+          icon: <Warehouse />,
+        },
         can('flocks.read', 'flocks.create') && {
           href: '/flocks',
           label: 'Flocks',

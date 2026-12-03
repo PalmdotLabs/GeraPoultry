@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { FormField } from '@/components/admin/form-layout';
 import type { AdminRead } from '@/lib/server/admin-read';
 import type { FarmSetupRecord } from '@poultry/validation';
@@ -42,6 +43,7 @@ export function FarmSetupPanel({
   adding: boolean;
 }) {
   const label = labels[kind];
+  const showHeading = kind !== 'sheds';
   const { data, loading, error, terminalStatus, handleError, reload } =
     useAdminData(result, `/farm-setup/${kind}${adding ? '?entry=new' : ''}`);
   const [name, setName] = useState('');
@@ -91,17 +93,22 @@ export function FarmSetupPanel({
 
   return (
     <AdminPanel
-      aria-labelledby={`${kind}-heading`}
+      aria-labelledby={showHeading ? `${kind}-heading` : undefined}
+      aria-label={
+        showHeading ? undefined : adding ? 'New shed' : 'Configured sheds'
+      }
       className={adding ? 'max-w-xl' : undefined}
     >
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
-        <h2
-          className="text-lg font-semibold tracking-tight"
-          id={`${kind}-heading`}
-        >
-          {adding ? label.input : label.list}
-        </h2>
-      </div>
+      {showHeading && (
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
+          <h2
+            className="text-lg font-semibold tracking-tight"
+            id={`${kind}-heading`}
+          >
+            {adding ? label.input : label.list}
+          </h2>
+        </div>
+      )}
 
       {terminalStatus === 'forbidden' && (
         <AdminForbiddenState permission="farm.setup.read" />
@@ -133,7 +140,18 @@ export function FarmSetupPanel({
                   aria-label={label.list}
                 >
                   {data.map((record) => (
-                    <li key={record.id}>{record.name}</li>
+                    <li key={record.id}>
+                      <span>{record.name}</span>
+                      {kind === 'sheds' && (
+                        <Link
+                          href={`/sheds/${record.id}`}
+                          className="text-primary hover:underline"
+                          aria-label={`View ${record.name}`}
+                        >
+                          View shed
+                        </Link>
+                      )}
+                    </li>
                   ))}
                 </ul>
               ) : (

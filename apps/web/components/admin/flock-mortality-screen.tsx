@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { AdminTable } from '@/components/admin/admin-table';
 import {
   FormField,
@@ -47,17 +48,21 @@ export function FlockMortalityScreen({
   countsResult,
   shedsResult,
   canRecord,
+  sourceShed,
+  returnTo,
 }: {
   flockId: string;
   countsResult: AdminRead<FlockLiveCounts>;
   shedsResult: AdminRead<FarmSetupRecord[]>;
 
   canRecord: boolean;
+  sourceShed?: FarmSetupRecord;
+  returnTo?: string;
 }) {
-  const path = `/flocks/${flockId}/mortality`;
+  const path = returnTo ?? `/flocks/${flockId}/mortality`;
   const counts = useAdminData(countsResult, path);
   const sheds = useAdminData(shedsResult, path);
-  const [shedId, setShedId] = useState('');
+  const [shedId, setShedId] = useState(sourceShed?.id ?? '');
   const [pending, setPending] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -103,7 +108,7 @@ export function FlockMortalityScreen({
       });
       attempt.current = null;
       form.reset();
-      setShedId('');
+      setShedId(sourceShed?.id ?? '');
       setSaved(true);
       counts.reload();
     } catch (caught) {
@@ -152,7 +157,7 @@ export function FlockMortalityScreen({
           onRetry={counts.reload}
         />
       )}
-      {counts.data && (
+      {counts.data && !sourceShed && (
         <AdminPanel
           aria-labelledby="flock-counts-heading"
           aria-busy={counts.loading}
@@ -188,7 +193,18 @@ export function FlockMortalityScreen({
                 {placements.map(
                   ({ shedId: id, initialBirdCount, liveBirdCount }) => (
                     <TableRow key={id}>
-                      <TableHead scope="row">{title(id)}</TableHead>
+                      <TableHead scope="row">
+                        {names.has(id) ? (
+                          <Link
+                            href={`/sheds/${id}`}
+                            className="text-primary hover:underline"
+                          >
+                            {title(id)}
+                          </Link>
+                        ) : (
+                          title(id)
+                        )}
+                      </TableHead>
                       <TableCell>
                         {initialBirdCount.toLocaleString('en-IN')}
                       </TableCell>
@@ -211,100 +227,117 @@ export function FlockMortalityScreen({
         </AdminPanel>
       )}
 
-      {canRecord && counts.data && (
-        <AdminPanel aria-labelledby="mortality-form-heading">
-          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
-            <h2
-              className="text-lg font-semibold tracking-tight"
-              id="mortality-form-heading"
-            >
-              Record mortality
-            </h2>
-          </div>
-          <form
-            className="grid min-w-0 gap-4"
-            method="post"
-            onSubmit={record}
-            onChange={() => {
-              setSaveError(null);
-              setSaved(false);
-            }}
-          >
-            {saveError && (
-              <FormFeedback tone="error" role="alert">
-                {saveError}
-              </FormFeedback>
-            )}
-            <FormSection disabled={pending || counts.loading}>
-              <legend className="sr-only">Mortality details</legend>
-              <FormFields>
-                <FormField>
-                  <Label htmlFor="mortality-shed">Shed</Label>
-                  <FormSelect
-                    id="mortality-shed"
-                    required
-                    value={shedId}
-                    onValueChange={setShedId}
-                    aria-describedby={
-                      selected ? 'mortality-available' : undefined
-                    }
-                    placeholder="Choose a shed"
-                  >
-                    {placements.map(({ shedId: id }) => (
-                      <SelectItem key={id} value={id}>
-                        {title(id)}
-                      </SelectItem>
-                    ))}
-                  </FormSelect>
-                  {selected && (
-                    <p
-                      id="mortality-available"
-                      className="text-sm font-normal text-muted-foreground"
-                    >
-                      {selected.liveBirdCount.toLocaleString('en-IN')} live
-                      birds in this shed
-                    </p>
-                  )}
-                </FormField>
-                <FormField>
-                  <Label htmlFor="mortality-date">Recorded date</Label>
-                  <DatePicker
-                    id="mortality-date"
-                    name="recordedDate"
-                    required
-                  />
-                </FormField>
-                <FormField>
-                  <Label htmlFor="mortality-count">Birds lost</Label>
-                  <Input
-                    id="mortality-count"
-                    name="birdCount"
-                    type="number"
-                    min={1}
-                    max={2147483647}
-                    step={1}
-                    required
-                  />
-                </FormField>
-                <FormField>
-                  <Label htmlFor="mortality-remarks">Remarks (optional)</Label>
-                  <Textarea
-                    id="mortality-remarks"
-                    name="remarks"
-                    maxLength={500}
-                    rows={2}
-                  />
-                </FormField>
-              </FormFields>
-            </FormSection>
-            <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-              <Button type="submit" disabled={pending || counts.loading}>
-                {pending ? 'Saving…' : 'Record mortality'}
-              </Button>
-            </div>
-          </form>
-        </AdminPanel>
+      {sourceShed && counts.data && !selected?.liveBirdCount && (
+        <p className="text-sm text-muted-foreground">
+          No live birds remain in this shed for this flock.
+        </p>
       )}
+      {canRecord &&
+        counts.data &&
+        (!sourceShed || Boolean(selected?.liveBirdCount)) && (
+          <AdminPanel aria-labelledby="mortality-form-heading">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 [&_p]:text-sm [&_p]:text-muted-foreground">
+              <h2
+                className="text-lg font-semibold tracking-tight"
+                id="mortality-form-heading"
+              >
+                Record mortality
+              </h2>
+            </div>
+            <form
+              className="grid min-w-0 gap-4"
+              method="post"
+              onSubmit={record}
+              onChange={() => {
+                setSaveError(null);
+                setSaved(false);
+              }}
+            >
+              {saveError && (
+                <FormFeedback tone="error" role="alert">
+                  {saveError}
+                </FormFeedback>
+              )}
+              <FormSection disabled={pending || counts.loading}>
+                <legend className="sr-only">Mortality details</legend>
+                <FormFields>
+                  <FormField>
+                    <Label htmlFor="mortality-shed">Shed</Label>
+                    {sourceShed ? (
+                      <Input
+                        id="mortality-shed"
+                        value={sourceShed.name}
+                        readOnly
+                      />
+                    ) : (
+                      <FormSelect
+                        id="mortality-shed"
+                        required
+                        value={shedId}
+                        onValueChange={setShedId}
+                        aria-describedby={
+                          selected ? 'mortality-available' : undefined
+                        }
+                        placeholder="Choose a shed"
+                      >
+                        {placements.map(({ shedId: id }) => (
+                          <SelectItem key={id} value={id}>
+                            {title(id)}
+                          </SelectItem>
+                        ))}
+                      </FormSelect>
+                    )}
+                    {selected && (
+                      <p
+                        id="mortality-available"
+                        className="text-sm font-normal text-muted-foreground"
+                      >
+                        {selected.liveBirdCount.toLocaleString('en-IN')} live
+                        birds in this shed
+                      </p>
+                    )}
+                  </FormField>
+                  <FormField>
+                    <Label htmlFor="mortality-date">Recorded date</Label>
+                    <DatePicker
+                      id="mortality-date"
+                      name="recordedDate"
+                      required
+                    />
+                  </FormField>
+                  <FormField>
+                    <Label htmlFor="mortality-count">Birds lost</Label>
+                    <Input
+                      id="mortality-count"
+                      name="birdCount"
+                      type="number"
+                      min={1}
+                      max={sourceShed ? selected?.liveBirdCount : 2147483647}
+                      step={1}
+                      required
+                    />
+                  </FormField>
+                  <FormField>
+                    <Label htmlFor="mortality-remarks">
+                      Remarks (optional)
+                    </Label>
+                    <Textarea
+                      id="mortality-remarks"
+                      name="remarks"
+                      maxLength={500}
+                      rows={2}
+                    />
+                  </FormField>
+                </FormFields>
+              </FormSection>
+              <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+                <Button type="submit" disabled={pending || counts.loading}>
+                  {pending ? 'Saving…' : 'Record mortality'}
+                </Button>
+              </div>
+            </form>
+          </AdminPanel>
+        )}
     </div>
   );
 }

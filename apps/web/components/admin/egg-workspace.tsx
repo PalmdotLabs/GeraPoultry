@@ -250,7 +250,7 @@ async function recentSales(db: FarmDatabase) {
   const sales = await db
     .from('egg_sale_history')
     .select(
-      'id,customer_name,sold_on,grade_name,egg_count,unit_price,total_amount,tray_count,tray_type,payment_terms,due_on',
+      'id,customer_name,sold_on,grade_name,egg_count,unit_price,total_amount,plastic_tray_count,paper_tray_count,payment_terms,due_on',
     )
     .order('sold_on', { ascending: false })
     .order('id')
@@ -288,7 +288,13 @@ async function recentSales(db: FarmDatabase) {
             </td>
             <td className="tabular-nums">{row.total_amount}</td>
             <td>
-              {row.tray_count > 0 ? `${row.tray_count} ${row.tray_type}` : '—'}
+              {[
+                row.plastic_tray_count > 0 &&
+                  `${row.plastic_tray_count} plastic`,
+                row.paper_tray_count > 0 && `${row.paper_tray_count} paper`,
+              ]
+                .filter(Boolean)
+                .join(' · ') || '—'}
             </td>
             <td>
               {row.payment_terms}

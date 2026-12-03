@@ -25,6 +25,8 @@ declare
   supplier uuid;
   sale uuid;
   payment uuid;
+  mixed_sale uuid;
+  mixed_submission uuid := gen_random_uuid();
   submission uuid := gen_random_uuid();
 begin
   perform set_config('request.jwt.claims','{"sub":"d8000000-0000-4000-8000-000000000001"}',true);
@@ -99,6 +101,29 @@ begin
     or (select count(*) from public.audit_events where target_id=sale::text and action='egg.sale.recorded') <> 1 then
     raise exception 'Paper tray dispatch affected plastic balances or sale audit history';
   end if;
+
+  perform public.record_egg_storage_movement(grade,'2026-11-27','recover',10,false,gen_random_uuid(),gen_random_uuid());
+  begin
+    perform public.record_egg_sale_with_trays(customer,grade,'2026-11-28','2026-11-28','Same day',10,'5',2,-1,mixed_submission,gen_random_uuid());
+    raise exception 'Negative paper tray count accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  mixed_sale := public.record_egg_sale_with_trays(customer,grade,'2026-11-28','2026-11-28','Same day',10,'5',2,3,mixed_submission,gen_random_uuid());
+  if public.record_egg_sale_with_trays(customer,grade,'2026-11-28','2026-11-28','Same day',10,'5.0',2,3,mixed_submission,gen_random_uuid()) <> mixed_sale
+    or not exists (select 1 from public.egg_sale_history where id=mixed_sale
+      and plastic_tray_count=2 and paper_tray_count=3 and total_amount='50.00')
+    or not exists (select 1 from public.get_plastic_tray_balances() where customer_id=customer and outstanding='3')
+    or not exists (select 1 from public.get_paper_tray_dispatches() where sale_id=mixed_sale and quantity=3)
+    or (select count(*) from public.audit_events where target_id=mixed_sale::text and action='egg.sale.recorded') <> 1
+    or not exists (select 1 from public.audit_events where target_id=mixed_sale::text and action='egg.sale.recorded'
+      and metadata @> '{"plasticTrayCount":2,"paperTrayCount":3}') then
+    raise exception 'Mixed tray counts, balance, dispatch or retry did not reconcile';
+  end if;
+  begin
+    perform public.record_egg_sale_with_trays(customer,grade,'2026-11-28','2026-11-28','Same day',10,'5',2,4,mixed_submission,gen_random_uuid());
+    raise exception 'Changed tray counts accepted on replay';
+  exception when sqlstate 'P0409' then null;
+  end;
 
   perform set_config('request.jwt.claims','{"sub":"d8000000-0000-4000-8000-000000000002"}',true);
   if exists (select 1 from public.egg_sale_history) or exists (select 1 from public.customer_payment_history) then

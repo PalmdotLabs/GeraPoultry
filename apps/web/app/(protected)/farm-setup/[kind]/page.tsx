@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Suspense } from 'react';
 import type { AuthenticatedSession } from '@/lib/server/session-context';
 import { readAdminData } from '@/lib/server/admin-read';
@@ -57,7 +58,7 @@ export default async function FarmSetupListPage({
   )
     return <AdminForbiddenState permission="farm.setup.read" />;
   const { title, action } = {
-    sheds: { title: 'Sheds', action: 'Add shed' },
+    sheds: { title: 'Shed setup', action: 'Add shed' },
     breeds: { title: 'Breeds', action: 'Add breed' },
     'egg-grades': { title: 'Egg grades', action: 'Add egg grade' },
   }[kind];
@@ -65,18 +66,48 @@ export default async function FarmSetupListPage({
   const adding = canCreate && query.entry === 'new';
   return (
     <>
+      {kind === 'sheds' && (
+        <nav
+          aria-label="Breadcrumb"
+          className="mb-2 text-sm text-muted-foreground"
+        >
+          <Link href="/farm-setup" className="text-primary hover:underline">
+            Farm setup
+          </Link>
+          {' / '}
+          {adding ? (
+            <Link href={href} className="text-primary hover:underline">
+              Shed setup
+            </Link>
+          ) : (
+            'Shed setup'
+          )}
+        </nav>
+      )}
       <PageHeader
         title={adding ? action : title}
         description={
           adding
             ? 'Enter the name that should appear in farm records.'
-            : 'Names available in farm records.'
+            : kind === 'sheds'
+              ? 'Manage which sheds are available when recording farm activity.'
+              : 'Names available in farm records.'
         }
         actions={
           <>
-            <WorkspaceAction href={adding ? href : '/farm-setup'}>
-              {adding ? `Back to ${title.toLowerCase()}` : 'Back to farm setup'}
-            </WorkspaceAction>
+            {kind === 'sheds' ? (
+              !adding && (
+                <WorkspaceAction href="/sheds">
+                  View shed occupancy
+                </WorkspaceAction>
+              )
+            ) : (
+              <WorkspaceAction href={adding ? href : '/farm-setup'}>
+                {adding
+                  ? `Back to ${title.toLowerCase()}`
+                  : 'Back to farm setup'}
+              </WorkspaceAction>
+            )}
             {!adding && canCreate && (
               <WorkspaceAction href={`${href}?entry=new`} primary>
                 {action}
@@ -87,7 +118,9 @@ export default async function FarmSetupListPage({
       />
       <Suspense
         fallback={
-          <AdminLoadingState title={`Loading ${title.toLowerCase()}`} />
+          <AdminLoadingState
+            title={`Loading ${kind === 'sheds' ? 'sheds' : title.toLowerCase()}`}
+          />
         }
       >
         <SetupPanel
