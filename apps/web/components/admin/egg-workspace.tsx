@@ -1,3 +1,4 @@
+import { WorkspaceOverlay } from './workspace-overlay';
 import { AdminTable } from '@/components/admin/admin-table';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { SetupRequired, WorkspaceAction } from './workspace-actions';
@@ -60,7 +61,12 @@ export async function EggWorkspace({
   searchParams,
 }: {
   view: keyof typeof views;
-  searchParams: Promise<{ entry?: string; sale?: string; type?: string }>;
+  searchParams: Promise<{
+    entry?: string;
+    sale?: string;
+    type?: string;
+    customer?: string;
+  }>;
 }) {
   const [access, query] = await Promise.all([getCookieSession(), searchParams]);
   const { href, title, description } = views[view];
@@ -100,6 +106,8 @@ export async function EggWorkspace({
     },
   }[view];
   const entry = create && (!read || query.entry === 'new');
+  const contextualEntry = read && (view === 'finance' || view === 'trays');
+  const entryPage = entry && !contextualEntry;
   const filter =
     query.type === 'egg' || query.type === 'feed' ? query.type : 'all';
   const listHref =
@@ -108,13 +116,24 @@ export async function EggWorkspace({
 
   const actions = (
     <>
-      {entry && read && (
+      {entryPage && read && (
         <WorkspaceAction href={listHref}>
           Back to {title.toLowerCase()}
         </WorkspaceAction>
       )}
-      {!entry && create && (
-        <WorkspaceAction href={newHref} primary>
+      {!entryPage && create && (
+        <WorkspaceAction
+          href={newHref}
+          id={
+            view === 'finance'
+              ? 'new-payment'
+              : view === 'trays'
+                ? 'new-tray-return'
+                : undefined
+          }
+          scroll={!contextualEntry}
+          primary
+        >
           {action}
         </WorkspaceAction>
       )}
@@ -125,7 +144,7 @@ export async function EggWorkspace({
           </WorkspaceAction>
         )}
       {view === 'trays' &&
-        !entry &&
+        !entryPage &&
         (can('purchases.read') || can('purchases.create')) && (
           <WorkspaceAction href="/paper-tray-purchases">
             Paper tray purchases
@@ -136,7 +155,7 @@ export async function EggWorkspace({
   return (
     <>
       <PageHeader
-        title={entry ? action : title}
+        title={entryPage ? action : title}
         description={description}
         actions={actions}
       />
@@ -151,7 +170,7 @@ export async function EggWorkspace({
         </EggRecordPanel>
       ) : view === 'finance' ? (
         <>
-          {read && !entry && (
+          {read && (
             <nav aria-label="Sale type" className="flex flex-wrap gap-2">
               <WorkspaceAction primary={filter === 'all'} href={href}>
                 All sales
@@ -170,32 +189,76 @@ export async function EggWorkspace({
               </WorkspaceAction>
             </nav>
           )}
-          <EggRecordPanel
-            headingId={entry ? 'record-payment' : 'customer-receivables'}
-            title={entry ? 'Payment details' : 'Customer receivables'}
-          >
-            {entry
-              ? paymentForm(supabase, today, filter, query.sale)
-              : receivablesPanel(supabase, today, filter, create)}
-          </EggRecordPanel>
+          {read ? (
+            <EggRecordPanel
+              headingId="customer-receivables"
+              title="Customer receivables"
+            >
+              {receivablesPanel(supabase, today, filter, create)}
+            </EggRecordPanel>
+          ) : (
+            <EggRecordPanel headingId="record-payment" title="Payment details">
+              {paymentForm(supabase, today, filter, query.sale)}
+            </EggRecordPanel>
+          )}
+          {contextualEntry && create && (
+            <WorkspaceOverlay
+              title={action}
+              panel
+              active={entry}
+              closeHref={listHref}
+              focusId={query.sale ? `payment-${query.sale}` : 'new-payment'}
+              fallbackFocusId="new-payment"
+            >
+              {entry && paymentForm(supabase, today, filter, query.sale)}
+            </WorkspaceOverlay>
+          )}
         </>
       ) : view === 'trays' ? (
         <>
           <EggRecordPanel
             headingId="plastic-trays"
             title={
-              entry ? 'Return or adjustment details' : 'Plastic tray balances'
+              read ? 'Plastic tray balances' : 'Return or adjustment details'
             }
           >
-            {plasticTrays(supabase, today, entry, !entry && read, isAdmin)}
+            {plasticTrays(supabase, today, {
+              entry: entryPage,
+              read,
+              isAdmin,
+              customer: query.customer,
+              showActions: create,
+            })}
           </EggRecordPanel>
-          {!entry && read && (
+          {read && (
             <EggRecordPanel
               headingId="paper-trays"
               title="Paper tray dispatches"
             >
               {paperTrays(supabase, today, false, false, true, isAdmin)}
             </EggRecordPanel>
+          )}
+          {contextualEntry && create && (
+            <WorkspaceOverlay
+              title={action}
+              panel
+              active={entry}
+              closeHref={listHref}
+              focusId={
+                query.customer
+                  ? `tray-return-${query.customer}`
+                  : 'new-tray-return'
+              }
+              fallbackFocusId="new-tray-return"
+            >
+              {entry &&
+                plasticTrays(supabase, today, {
+                  entry: true,
+                  read: true,
+                  isAdmin,
+                  customer: query.customer,
+                })}
+            </WorkspaceOverlay>
           )}
         </>
       ) : (
@@ -214,6 +277,9 @@ export async function EggWorkspace({
 const loadCustomers = cache((db: FarmDatabase) =>
   Promise.resolve(db.from('customers').select('id,name').order('name')),
 );
+const loadTrayBalances = cache((db: FarmDatabase) =>
+  Promise.resolve(db.rpc('get_plastic_tray_balances')),
+);
 const loadOpenSales = cache((db: FarmDatabase, today: string) =>
   Promise.resolve(db.rpc('get_customer_open_sales', { p_today: today })),
 );
@@ -224,7 +290,7 @@ async function saleForm(db: FarmDatabase, today: string, canManage: boolean) {
     db.rpc('get_egg_saleable_stock'),
   ]);
   if (customers.error || grades.error) return <EggRecordsUnavailable />;
-  if (!customers.data.length)
+  if (!customers.data.length && !canManage)
     return (
       <SetupRequired
         canManage={canManage}
@@ -241,6 +307,7 @@ async function saleForm(db: FarmDatabase, today: string, canManage: boolean) {
     <EggSaleForm
       customers={customers.data}
       grades={gradeOptions}
+      canManage={canManage}
       today={today}
     />
   );
@@ -330,15 +397,16 @@ async function paymentForm(
   if (!openSales) return <EggRecordsUnavailable />;
   const options = openSales.map((row) => ({
     id: row.id,
-    name: `${row.customer_name} · ${row.sold_on} · #${reference(row.id)} · ₹${row.outstanding} due`,
+    name: `${row.customer_name} · ${row.sold_on} · #${reference(row.id)}`,
+    outstanding: row.outstanding,
   }));
-  return (
-    <SalePaymentForm
-      sales={options}
-      today={today}
-      selectedSale={options.some(({ id }) => id === sale) ? sale : undefined}
-    />
-  );
+  if (sale && !options.some(({ id }) => id === sale))
+    return (
+      <EmptyRecords>
+        This sale has no outstanding amount or is unavailable.
+      </EmptyRecords>
+    );
+  return <SalePaymentForm sales={options} today={today} selectedSale={sale} />;
 }
 
 async function receivablesPanel(
@@ -407,6 +475,8 @@ async function receivablesPanel(
                   <div className="mt-1">
                     <WorkspaceAction
                       href={`/receivables?entry=new&type=${filter}&sale=${row.id}`}
+                      scroll={false}
+                      id={`payment-${row.id}`}
                     >
                       Record payment
                     </WorkspaceAction>
@@ -437,14 +507,24 @@ async function receivablesPanel(
 async function plasticTrays(
   db: FarmDatabase,
   today: string,
-  canReturn: boolean,
-  readTrays: boolean,
-  isAdmin: boolean,
+  {
+    entry,
+    read,
+    isAdmin,
+    customer,
+    showActions = false,
+  }: {
+    entry: boolean;
+    read: boolean;
+    isAdmin: boolean;
+    customer?: string;
+    showActions?: boolean;
+  },
 ) {
   const [customers, plastic, returns] = await Promise.all([
-    canReturn ? loadCustomers(db) : null,
-    readTrays ? db.rpc('get_plastic_tray_balances') : null,
-    readTrays
+    entry ? loadCustomers(db) : null,
+    read ? loadTrayBalances(db) : null,
+    read && !entry
       ? db
           .from('plastic_tray_history')
           .select('id,customer_name,recorded_on,kind,quantity')
@@ -453,18 +533,25 @@ async function plasticTrays(
           .limit(50)
       : null,
   ]);
-  if (customers?.error || plastic?.error || returns?.error)
+  if (customers?.error || (!entry && plastic?.error) || returns?.error)
     return <EggRecordsUnavailable />;
   return (
     <>
-      {canReturn && (
+      {entry && (
         <PlasticTrayForm
           customers={customers?.data ?? []}
           canAdjust={isAdmin}
+          balances={plastic?.data ?? undefined}
+          selectedCustomer={
+            customers?.data?.some(({ id }) => id === customer)
+              ? customer
+              : undefined
+          }
           today={today}
         />
       )}
-      {plastic?.data &&
+      {!entry &&
+        plastic?.data &&
         (plastic.data.length ? (
           <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
             {plastic.data.map((row) => (
@@ -472,6 +559,17 @@ async function plasticTrays(
                 {row.customer_name} · {row.issued} issued · {row.good} good
                 returns · {row.damaged} damaged returns · {row.adjustments}{' '}
                 adjusted · {row.outstanding} outstanding
+                {showActions && Number(row.outstanding) > 0 && (
+                  <div className="mt-1">
+                    <WorkspaceAction
+                      href={`/tray-ledger?entry=new&customer=${row.customer_id}`}
+                      scroll={false}
+                      id={`tray-return-${row.customer_id}`}
+                    >
+                      Record return
+                    </WorkspaceAction>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

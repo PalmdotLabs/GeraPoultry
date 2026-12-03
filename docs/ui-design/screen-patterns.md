@@ -47,7 +47,50 @@ Reuse the [Android tokens](../../apps/mobile/src/theme.ts) and the shared `FarmB
 - Purchases has one history and entry flow per purchase type. Feed Mill links Ingredient stock to its purchase entry. Chick purchases link to an existing flock or open registration with the purchase fields required.
 - Finance is the home for Expenses and Receivables. Egg sales and Feed sales link to the relevant receivables filter. The open-sale row opens payment entry with that sale selected.
 - The tray ledger holds plastic balances and returns and paper dispatches. Paper-tray purchase entry is under Purchases. Stock movements start from the available or cold grade balance or the main Move eggs action.
-- Reference lists are in Settings. A blocked form links to the specific list where the signed-in administrator can resolve missing setup. Create-only permissions lead directly to entry and keep history unavailable.
+- Reference lists are in Settings and Farm setup. Supported forms let authorized admins add missing options in place. Other forms point to the relevant setup or ask the user to contact an administrator. Create-only permissions lead directly to entry and keep history unavailable.
+
+### Admin workflow simplification
+
+Keep the administrator in the workspace that supplies the information for their next action. Give each surface a job based on what the person is trying to do.
+
+| Surface        | Use it when                                                                                                                                                | First examples                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Inline section | A setting belongs to the current page and is easiest to understand alongside its effect.                                                                   | Egg stock rules within Settings, with an explicit Save and the effect on counted stock.                         |
+| Modal          | An action is short and the user can complete it with the information in a compact form.                                                                    | Add medicine or edit an ingredient's low-stock threshold.                                                       |
+| Side panel     | A short transaction depends on a selected row, balance or other context. Carry the relevant facts into the panel so they remain readable at narrow widths. | Record a payment against an open sale or move eggs from a selected stock balance.                               |
+| Dedicated page | The task needs room for multiple sections, repeating rows, a preview, or extended review.                                                                  | Register flock, egg collection, egg and feed sales, feed formulas and production, and editing role permissions. |
+
+#### 1. Make reference-list edits in place
+
+- Open **Medicines → Add medicine** from the list. Keep the list and heading visible, open a dialog with **Medicine name**, **Cancel** and **Add medicine**, and focus the name field. On confirmed save, close the dialog, update the list, announce “Added [name]” and return focus to the Add medicine button. On validation or save failure, keep the name entered and show the error in the dialog. Cancel returns to the same list position.
+- Suppliers, Customers, Expense categories, Breeds, Egg grades, Shed setup and Ingredients use the same dialog pattern. Keep the ingredient's name and threshold visible during a threshold edit and preserve the option to disable the threshold. Keep the operational shed view linked from Shed setup.
+- Keep existing direct entry links such as `?entry=new` and `?ingredient=…` usable. An eligible direct link opens the relevant dialog over its list. A dialog opened from the list responds to browser Back by closing, while a direct-entry dialog has an explicit Cancel that returns to the base list.
+
+The five Settings lists share the [Settings section route](<../../apps/web/app/(protected)/settings/[section]/page.tsx>). Sheds, Breeds and Egg grades share the [Farm setup route](<../../apps/web/app/(protected)/farm-setup/[kind]/page.tsx>).
+
+#### 2. Keep transaction context visible
+
+| Priority | Previous layout                                                                                  | Current interaction                                                                                                                                                                                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| First    | **Receivables.** Record payment from an open sale replaced the list and its filters with a form. | Open from the selected sale with customer, sale reference and current outstanding amount visible above date and amount. On save, update the remaining due and retain the All/Egg/Feed filter. The workspace-level action starts with the existing sale picker.                 |
+| First    | **Egg stock.** Grade rows opened a form that replaced the stock summary.                         | Carry the grade, source, destination and applicable source balance into the panel. Show current balance for the selected stock category where authorized. On save, refresh both locations and recent movements while retaining the starting context.                           |
+| Next     | **Expenses and tray returns.** Entry replaced the dated expense view or the tray ledger.         | Open Record expense with the selected date prefilled and preserve the history filter on close. For a plastic tray return, carry the customer and return context from the balance row when available. Preserve the existing adjustment permissions and paper dispatch workflow. |
+| Next     | **Feed transfer and return.** Entry replaced mill and shed balances with a separate form view.   | Open a movement panel with direction, formula, shed and relevant authorized balance together.                                                                                                                                                                                  |
+
+Use existing create-only entry paths for staff without history access. The panel may show only context already authorized for that user. Keep current post, retry, approval, stock and audit behavior. On a narrow screen, let the panel use the available width and repeat the context needed to complete the transaction.
+
+#### 3. Shorten setup detours and reduce forms on overview pages
+
+- Authorized admins can add a medicine or supplier from medicine purchase entry, a customer from egg or feed sale entry, an egg grade from egg purchase entry, a breed from flock registration, and a category from expense entry. After a save, the picker selects the new item and the parent form retains its other fields.
+- Vaccination settings groups doses by vaccine and lists them in age order. Choose **Add vaccine** in the page header or **Add dose** beside the vaccine. Each dose shows its due age and reminder status. Use **Set reminder** or **Edit reminder** to turn reminders on or off, choose the due date or a lead time, and select active in-app recipients.
+- Nested Settings pages use a quiet parent link and a primary task action. Farm setup, Users, Roles and Audit history are available through the permission-filtered sidebar. Staff with delegated access can also reach their permitted administration areas from Settings.
+- Purchase and sale entry, flock registration, egg collection, feed formulas and production, and role editing use full-page forms with space for the details and review those tasks require.
+
+#### Acceptance checks
+
+- Opening Add medicine from its list leaves the list mounted and opens the form without waiting for a page navigation. Save, Cancel and Back each return to a usable list; a valid legacy entry URL opens the same form. The empty list offers the same add action as a populated list.
+- Verify keyboard focus on open and close, screen-reader labels and save announcements, narrow layouts, and both Fieldbook themes. A dirty form offers an explicit discard path. A failed save keeps its input and an in-flight save prevents duplicate submissions.
+- Walk through adding a medicine, recording a partial payment from a filtered list, and moving and recovering eggs from a grade row. Compare main-page transitions before and after, confirm preserved context, and verify the resulting list or balance against the server response. Check each flow with read-only, create-only where applicable, and authorized admin access.
 
 ## Configuration patterns
 

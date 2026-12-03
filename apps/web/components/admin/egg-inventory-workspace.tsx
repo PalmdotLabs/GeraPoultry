@@ -1,3 +1,4 @@
+import { WorkspaceOverlay } from './workspace-overlay';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -54,6 +55,7 @@ export async function EggInventoryWorkspace({
   const read = can(inventory ? 'eggs.stock.read' : 'purchases.read');
   const create = can(inventory ? 'eggs.stock.move' : 'purchases.create');
   const entry = create && (!read || query.entry === 'new');
+  const entryPage = entry && !(inventory && read);
   const canReadGrades = can('farm.setup.read');
   const canManage = session.roles.some(({ code }) => code === 'admin');
   const direction = query.direction === 'recover' ? 'recover' : 'store';
@@ -64,7 +66,7 @@ export async function EggInventoryWorkspace({
     <>
       <PageHeader
         title={
-          entry
+          entryPage
             ? inventory && query.direction
               ? movementAction
               : action
@@ -73,18 +75,23 @@ export async function EggInventoryWorkspace({
         description={description}
         actions={
           <>
-            {read && entry && (
+            {read && entryPage && (
               <WorkspaceAction href={href}>
                 Back to {title.toLowerCase()}
               </WorkspaceAction>
             )}
-            {create && !entry && (
-              <WorkspaceAction href={`${href}?entry=new`} primary>
+            {create && !entryPage && (
+              <WorkspaceAction
+                href={`${href}?entry=new`}
+                id={inventory ? 'new-egg-movement' : undefined}
+                scroll={!inventory}
+                primary
+              >
                 {action}
               </WorkspaceAction>
             )}
             {inventory &&
-              !entry &&
+              !entryPage &&
               (can('purchases.create') || can('purchases.read')) && (
                 <WorkspaceAction href="/egg-purchases">
                   Egg purchases
@@ -96,7 +103,7 @@ export async function EggInventoryWorkspace({
       {!read && !create ? (
         <AdminForbiddenState />
       ) : inventory ? (
-        entry ? (
+        entryPage ? (
           <EggRecordPanel headingId="move-eggs" title="Movement details">
             {moveForm(supabase, direction, query.grade, canManage)}
           </EggRecordPanel>
@@ -111,6 +118,23 @@ export async function EggInventoryWorkspace({
             >
               {stockMovements(supabase)}
             </EggRecordPanel>
+            {create && (
+              <WorkspaceOverlay
+                title={query.direction ? movementAction : action}
+                panel
+                active={entry}
+                closeHref={href}
+                focusId={
+                  query.grade
+                    ? `egg-movement-${direction}-${query.grade}`
+                    : 'new-egg-movement'
+                }
+                fallbackFocusId="new-egg-movement"
+              >
+                {entry &&
+                  moveForm(supabase, direction, query.grade, canManage, true)}
+              </WorkspaceOverlay>
+            )}
           </>
         )
       ) : entry ? (
@@ -136,6 +160,9 @@ export async function EggInventoryWorkspace({
   );
 }
 
+const loadStorageStock = cache((db: FarmDatabase) =>
+  Promise.resolve(db.rpc('get_egg_storage_stock')),
+);
 const loadGrades = cache((db: FarmDatabase) =>
   Promise.resolve(db.from('egg_grades').select('id,name').order('name')),
 );
@@ -147,7 +174,7 @@ const loadSettings = cache((db: FarmDatabase) =>
 
 async function stockByGrade(db: FarmDatabase, canMove: boolean) {
   const [stock, settings] = await Promise.all([
-    db.rpc('get_egg_storage_stock'),
+    loadStorageStock(db),
     loadSettings(db),
   ]);
   if (stock.error || settings.error) return <EggRecordsUnavailable />;
@@ -253,6 +280,8 @@ async function stockByGrade(db: FarmDatabase, canMove: boolean) {
                             <div>
                               <WorkspaceAction
                                 href={`/egg-stock?entry=new&direction=${direction}&grade=${row.grade_id}`}
+                                scroll={false}
+                                id={`egg-movement-${direction}-${row.grade_id}`}
                               >
                                 <Arrow aria-hidden="true" /> {action}
                               </WorkspaceAction>
@@ -276,10 +305,12 @@ async function moveForm(
   direction: 'store' | 'recover',
   grade: string | undefined,
   canManage: boolean,
+  showBalances = false,
 ) {
-  const [grades, settings] = await Promise.all([
+  const [grades, settings, stock] = await Promise.all([
     loadGrades(db),
     loadSettings(db),
+    showBalances ? loadStorageStock(db) : null,
   ]);
   if (grades.error || settings.error) return <EggRecordsUnavailable />;
   if (!grades.data.length)
@@ -294,6 +325,7 @@ async function moveForm(
   return (
     <EggStorageForm
       grades={grades.data}
+      balances={stock?.data ?? undefined}
       direction={direction}
       selectedGrade={
         grades.data.some(({ id }) => id === grade) ? grade : undefined
@@ -340,8 +372,8 @@ async function stockMovements(db: FarmDatabase) {
 async function purchaseForm(db: FarmDatabase, canManage: boolean) {
   const grades = await loadGrades(db);
   if (grades.error) return <EggRecordsUnavailable />;
-  return grades.data.length ? (
-    <EggPurchaseForm grades={grades.data} />
+  return grades.data.length || canManage ? (
+    <EggPurchaseForm grades={grades.data} canManage={canManage} />
   ) : (
     <SetupRequired
       canManage={canManage}

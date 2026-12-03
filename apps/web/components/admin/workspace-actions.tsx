@@ -7,14 +7,18 @@ export function WorkspaceAction({
   href,
   children,
   primary = false,
+  scroll,
+  id,
 }: {
   href: string;
   children: React.ReactNode;
   primary?: boolean;
+  scroll?: boolean;
+  id?: string;
 }) {
   return (
     <Button asChild variant={primary ? 'default' : 'outline'}>
-      <Link href={href}>
+      <Link href={href} scroll={scroll} id={id}>
         {children}
         {typeof children === 'string' && <NavigationNotice label={children} />}
       </Link>

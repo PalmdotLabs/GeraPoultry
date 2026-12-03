@@ -145,33 +145,10 @@ export async function PurchaseWorkspace({
             <h2 className="text-lg font-semibold tracking-tight">
               Purchase medicine or vaccines
             </h2>
-            {!suppliers?.data?.length ||
-            (!medicines?.data?.length && !vaccines?.data?.length) ? (
-              <SetupRequired
-                canManage={isAdmin}
-                links={[
-                  ...(!suppliers?.data?.length
-                    ? [
-                        {
-                          href: '/settings/suppliers',
-                          label: 'Manage suppliers',
-                        },
-                      ]
-                    : []),
-                  ...(!medicines?.data?.length && !vaccines?.data?.length
-                    ? [
-                        {
-                          href: '/settings/medicines',
-                          label: 'Manage medicines',
-                        },
-                        {
-                          href: '/settings/vaccinations',
-                          label: 'Manage vaccines',
-                        },
-                      ]
-                    : []),
-                ]}
-              >
+            {!isAdmin &&
+            (!suppliers?.data?.length ||
+              (!medicines?.data?.length && !vaccines?.data?.length)) ? (
+              <SetupRequired canManage={false} links={[]}>
                 Add a supplier and a medicine or vaccine before recording a
                 purchase.
               </SetupRequired>
@@ -179,6 +156,7 @@ export async function PurchaseWorkspace({
               <MedicinePurchaseForm
                 medicines={medicines?.data ?? []}
                 vaccines={vaccines?.data ?? []}
+                canManage={isAdmin}
                 suppliers={suppliers?.data ?? []}
                 today={today}
               />

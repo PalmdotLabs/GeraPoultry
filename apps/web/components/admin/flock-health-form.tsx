@@ -18,7 +18,7 @@ import { OperationForm } from './operation-form';
 
 export function FlockHealthForm(
   props: Omit<
-    ComponentProps<typeof OperationForm<FlockHealthRequest>>,
+    ComponentProps<typeof OperationForm<FlockHealthRequest, { id: string }>>,
     'schema' | 'submit'
   >,
 ) {

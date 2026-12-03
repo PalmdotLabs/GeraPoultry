@@ -1,4 +1,7 @@
 'use client';
+import { useState } from 'react';
+import { AddFarmSetupRecord } from './farm-setup-screen';
+import { ChoiceWithSetup } from './choice-with-setup';
 import { Checkbox } from '@/components/ui/checkbox';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
@@ -48,10 +51,12 @@ export function EggStockSettingsForm({
 
 export function EggPurchaseForm({
   grades,
+  canManage,
 }: {
   grades: Array<{ id: string; name: string }>;
+  canManage?: boolean;
 }) {
-  if (grades.length === 0)
+  if (grades.length === 0 && !canManage)
     return (
       <EmptyRecords>
         Add an egg grade in Farm setup before recording a purchase.
@@ -72,22 +77,21 @@ export function EggPurchaseForm({
         purchaseCost: String(fields.get('purchaseCost')),
       })}
     >
-      <FormField>
-        <Label htmlFor="egg-purchase-grade">Egg grade</Label>
-        <FormSelect
-          id="egg-purchase-grade"
-          name="gradeId"
-          required
-          defaultValue=""
-          placeholder="Choose an egg grade"
-        >
-          {grades.map(({ id, name }) => (
-            <SelectItem key={id} value={id}>
-              {name}
-            </SelectItem>
-          ))}
-        </FormSelect>
-      </FormField>
+      <ChoiceWithSetup
+        name="gradeId"
+        label="Egg grade"
+        choices={grades}
+        setup={
+          canManage
+            ? {
+                label: 'Add egg grade',
+                form: (onCreated) => (
+                  <AddFarmSetupRecord kind="egg-grades" onCreated={onCreated} />
+                ),
+              }
+            : undefined
+        }
+      />
       <FormFieldLabel>
         Supplier or source <Input name="sourceName" maxLength={120} required />
       </FormFieldLabel>
@@ -125,13 +129,33 @@ export function EggStorageForm({
   today,
   direction = 'store',
   selectedGrade,
+  balances,
 }: {
   grades: Array<{ id: string; name: string }>;
   includeDirty: boolean;
   today: string;
   direction?: 'store' | 'recover';
   selectedGrade?: string;
+  balances?: {
+    grade_id: string;
+    location: string;
+    stock_count: string;
+    farm_dirty_count: string;
+  }[];
 }) {
+  const [movement, setMovement] = useState(direction);
+  const [grade, setGrade] = useState(selectedGrade ?? '');
+  const [pool, setPool] = useState('counted');
+  const source = movement === 'store' ? 'available' : 'cold';
+  const balance = balances?.find(
+    (row) => row.location === source && row.grade_id === grade,
+  );
+  const sourceName =
+    source === 'available' ? 'Available stock' : 'Cold storage';
+  const destination =
+    source === 'available' ? 'Cold storage' : 'Available stock';
+  const quantity =
+    pool === 'dirty' ? balance?.farm_dirty_count : balance?.stock_count;
   if (!grades.length)
     return (
       <EmptyRecords>
@@ -142,6 +166,11 @@ export function EggStorageForm({
   return (
     <OperationForm<EggStockRequest>
       label="Record stock movement"
+      onSaved={() => {
+        setMovement(direction);
+        setGrade(selectedGrade ?? '');
+        setPool('counted');
+      }}
       schema={schema}
       submit={submit}
       makeRequest={(fields, submissionId) => ({
@@ -159,7 +188,10 @@ export function EggStorageForm({
         <FormSelect
           id="egg-storage-direction"
           name="direction"
-          defaultValue={direction}
+          value={movement}
+          onValueChange={(value) =>
+            setMovement(value === 'recover' ? 'recover' : 'store')
+          }
         >
           <SelectItem value="store">Move to cold storage</SelectItem>
           <SelectItem value="recover">Recover to available stock</SelectItem>
@@ -171,7 +203,8 @@ export function EggStorageForm({
           id="egg-storage-grade"
           name="gradeId"
           required
-          defaultValue={selectedGrade ?? ''}
+          value={grade}
+          onValueChange={setGrade}
           placeholder="Choose an egg grade"
         >
           {grades.map(({ id, name }) => (
@@ -187,7 +220,8 @@ export function EggStorageForm({
           <FormSelect
             id="egg-storage-pool"
             name="stockPool"
-            defaultValue="counted"
+            value={pool}
+            onValueChange={setPool}
           >
             <SelectItem value="counted">
               Eggs counted in the stock total
@@ -198,6 +232,17 @@ export function EggStorageForm({
           </FormSelect>
         </FormField>
       )}
+      <div className="col-span-full rounded-md bg-muted p-3 text-sm">
+        <p>
+          {sourceName} → {destination}
+        </p>
+        {quantity !== undefined && (
+          <p>
+            <strong>{BigInt(quantity).toLocaleString('en-IN')}</strong> eggs at
+            source
+          </p>
+        )}
+      </div>
       <FormField>
         <DatePicker
           label="Movement date"

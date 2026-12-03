@@ -5,9 +5,14 @@ import { Button } from '@/components/ui/button';
 
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { useOverlayForm } from './workspace-overlay';
 import { ApiClientError } from '@poultry/api-client';
 
-export function OperationForm<Input>({
+export class FormSaveError extends Error {
+  override name = 'FormSaveError';
+}
+
+export function OperationForm<Input, Result = unknown>({
   children,
   label,
   makeRequest,
@@ -15,6 +20,8 @@ export function OperationForm<Input>({
   submit,
   reset = true,
   onSaved,
+  savedMessage,
+  disabled,
 }: {
   children: ReactNode;
   label: string;
@@ -26,11 +33,14 @@ export function OperationForm<Input>({
       | { success: true; data: Input }
       | { success: false; error: { issues: readonly { message: string }[] } };
   };
-  submit: (input: Input) => Promise<unknown>;
+  submit: (input: Input) => Promise<Result>;
   reset?: boolean;
-  onSaved?: () => void;
+  onSaved?: (result: Result, input: Input) => void;
+  savedMessage?: string | ((result: Result, input: Input) => string);
+  disabled?: boolean;
 }) {
   const router = useRouter();
+  const overlay = useOverlayForm();
   const attempt = useRef<{ payload: string; id: string } | null>(null);
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
@@ -39,7 +49,7 @@ export function OperationForm<Input>({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current) return;
+    if (busy.current || disabled) return;
     setError('');
     setSaved(false);
 
@@ -62,12 +72,18 @@ export function OperationForm<Input>({
 
     busy.current = true;
     setPending(true);
+    overlay?.pending(true);
     attempt.current = { payload, id };
     try {
-      await submit(result.data);
+      const record = await submit(result.data);
       attempt.current = null;
       if (reset) form.reset();
-      onSaved?.();
+      onSaved?.(record, result.data);
+      overlay?.saved(
+        typeof savedMessage === 'function'
+          ? savedMessage(record, result.data)
+          : (savedMessage ?? 'Saved.'),
+      );
       setSaved(true);
       router.refresh();
     } catch (caught) {
@@ -77,11 +93,14 @@ export function OperationForm<Input>({
               caught.message,
               ...new Set(caught.issues.map(({ message }) => message)),
             ].join(' ')
-          : 'The record could not be saved. Try again.',
+          : caught instanceof FormSaveError
+            ? caught.message
+            : 'The record could not be saved. Try again.',
       );
     } finally {
       busy.current = false;
       setPending(false);
+      overlay?.pending(false);
     }
   }
 
@@ -108,8 +127,17 @@ export function OperationForm<Input>({
       <FormSection disabled={pending}>
         <legend className="sr-only">{label}</legend>
         <FormFields>{children}</FormFields>
-        <div className="flex border-t pt-4 sm:justify-end">
-          <Button className="max-sm:w-full" type="submit">
+        <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+          {overlay && (
+            <Button type="button" variant="outline" onClick={overlay.cancel}>
+              Cancel
+            </Button>
+          )}
+          <Button
+            className={overlay ? undefined : 'max-sm:w-full'}
+            type="submit"
+            disabled={disabled}
+          >
             {pending ? 'Saving…' : label}
           </Button>
         </div>

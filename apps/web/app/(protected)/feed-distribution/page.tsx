@@ -4,7 +4,12 @@ export const metadata = { title: 'Feed distribution' };
 export default function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ entry?: string }>;
+  searchParams: Promise<{
+    entry?: string;
+    direction?: string;
+    formula?: string;
+    shed?: string;
+  }>;
 }) {
   return (
     <>

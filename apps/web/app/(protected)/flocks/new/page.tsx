@@ -76,7 +76,7 @@ async function Registration({
   }
 
   const [breeds, sheds] = setup;
-  if (!breeds.length || !sheds.length) {
+  if ((!breeds.length && !canManageSetup) || !sheds.length) {
     return (
       <SetupRequired
         canManage={canManageSetup}
@@ -128,6 +128,7 @@ async function Registration({
         <FlockArrivalForm
           initialBatchCode={flockBatchCodeFromUuid(crypto.randomUUID())}
           breeds={breeds}
+          canManageSetup={canManageSetup}
           sheds={sheds}
           canReadFlock={session.permissions.includes('flocks.read')}
           purchaseRequired
@@ -142,6 +143,7 @@ async function Registration({
     <FlockArrivalForm
       initialBatchCode={flockBatchCodeFromUuid(crypto.randomUUID())}
       breeds={breeds}
+      canManageSetup={canManageSetup}
       sheds={sheds}
       canReadFlock={session.permissions.includes('flocks.read')}
     >

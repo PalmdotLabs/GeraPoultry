@@ -3,7 +3,6 @@ import { AdminPanel } from '@/components/admin/admin-panel';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { CustomerForm } from '@/components/admin/egg-sales-forms';
-import { EggStockSettingsForm } from '@/components/admin/egg-stock-forms';
 import { ExpenseCategoryForm } from '@/components/admin/expense-forms';
 import {
   IngredientSetupForm,
@@ -12,7 +11,8 @@ import {
 import { MedicineSetupForm } from '@/components/admin/other-purchase-forms';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { PageHeader } from '@/components/admin/page-header';
-import { WorkspaceAction } from '@/components/admin/workspace-actions';
+import Link from 'next/link';
+import { WorkspaceOverlay } from '@/components/admin/workspace-overlay';
 import {
   getCookieSession,
   type AuthenticatedSession,
@@ -77,73 +77,38 @@ export default async function SettingsSectionPage({
   )
     return <AdminForbiddenState />;
 
-  if (section === 'egg-stock') {
-    const { data, error } = await access.supabase
-      .from('egg_stock_settings')
-      .select('include_dirty')
-      .single();
-    return (
-      <>
-        <PageHeader
-          title="Egg stock rules"
-          description="Choose whether dirty or stained eggs count in stock totals."
-          actions={
-            <WorkspaceAction href="/settings">Back to settings</WorkspaceAction>
-          }
-        />
-        {error ? (
-          <FarmListRetry
-            title="Could not load egg stock rules"
-            message="Try again."
-          />
-        ) : (
-          <AdminPanel className="max-w-2xl">
-            <EggStockSettingsForm includeDirty={data.include_dirty} />
-          </AdminPanel>
-        )}
-      </>
-    );
-  }
+  if (section === 'egg-stock') redirect('/settings#egg-stock-rules');
 
   const { title, label, form: AddForm } = directories[section];
-  const adding = query.entry === 'new';
-  const editing =
-    section === 'ingredients' && typeof query.ingredient === 'string';
   return (
     <>
+      <Link className="text-sm text-primary hover:underline" href="/settings">
+        Settings
+      </Link>
       <PageHeader
-        title={adding ? label : editing ? 'Edit low stock threshold' : title}
+        title={title}
         description={
           section === 'ingredients'
             ? 'Manage feed ingredients and their low-stock thresholds.'
             : `Manage ${title.toLowerCase()} used in daily records.`
         }
         actions={
-          <>
-            <WorkspaceAction href={adding || editing ? path : '/settings'}>
-              {adding || editing
-                ? `Back to ${title.toLowerCase()}`
-                : 'Back to settings'}
-            </WorkspaceAction>
-            {!adding && !editing && (
-              <WorkspaceAction href={`${path}?entry=new`} primary>
-                {label}
-              </WorkspaceAction>
-            )}
-          </>
+          <WorkspaceOverlay
+            title={label}
+            trigger={label}
+            primary
+            entryHref={`${path}?entry=new`}
+            closeHref={path}
+          >
+            <AddForm />
+          </WorkspaceOverlay>
         }
       />
-      {adding ? (
-        <AdminPanel className="max-w-2xl">
-          <AddForm />
-        </AdminPanel>
-      ) : (
-        <DirectoryRecords
-          db={access.supabase}
-          section={section}
-          ingredient={editing ? query.ingredient : undefined}
-        />
-      )}
+      <DirectoryRecords
+        db={access.supabase}
+        section={section}
+        ingredient={query.ingredient}
+      />
     </>
   );
 }
@@ -169,18 +134,17 @@ async function DirectoryRecords({
           message="Try again."
         />
       );
-    const selected = data.find(({ id }) => id === ingredient);
-    if (ingredient)
-      return selected ? (
-        <AdminPanel className="max-w-2xl">
-          <h2 className="text-lg font-semibold">{selected.name}</h2>
-          <IngredientSetupForm key={selected.id} ingredient={selected} />
-        </AdminPanel>
-      ) : (
-        <EmptyRecords>This ingredient is unavailable.</EmptyRecords>
-      );
     return (
       <AdminPanel>
+        {ingredient && !data.some(({ id }) => id === ingredient) && (
+          <WorkspaceOverlay
+            title="Edit low stock threshold"
+            entryHref={`/settings/ingredients?ingredient=${encodeURIComponent(ingredient)}`}
+            closeHref="/settings/ingredients"
+          >
+            <EmptyRecords>This ingredient is unavailable.</EmptyRecords>
+          </WorkspaceOverlay>
+        )}
         {data.length ? (
           <ul className="divide-y">
             {data.map(({ id, name, low_stock_kg }) => (
@@ -196,11 +160,15 @@ async function DirectoryRecords({
                       : `Low stock below ${low_stock_kg} kg`}
                   </p>
                 </div>
-                <WorkspaceAction
-                  href={`/settings/ingredients?ingredient=${id}`}
+                <WorkspaceOverlay
+                  title="Edit low stock threshold"
+                  trigger="Edit threshold"
+                  entryHref={`/settings/ingredients?ingredient=${id}`}
+                  closeHref="/settings/ingredients"
                 >
-                  Edit threshold
-                </WorkspaceAction>
+                  <p>{name}</p>
+                  <IngredientSetupForm ingredient={{ name, low_stock_kg }} />
+                </WorkspaceOverlay>
               </li>
             ))}
           </ul>

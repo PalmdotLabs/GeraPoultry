@@ -1,3 +1,4 @@
+import { WorkspaceOverlay } from './workspace-overlay';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { SetupRequired, WorkspaceAction } from './workspace-actions';
@@ -19,7 +20,12 @@ export async function FeedDistributionWorkspace({
   searchParams,
 }: {
   view: 'movements' | 'sales';
-  searchParams: Promise<{ entry?: string }>;
+  searchParams: Promise<{
+    entry?: string;
+    direction?: string;
+    formula?: string;
+    shed?: string;
+  }>;
 }) {
   const [access, query] = await Promise.all([getCookieSession(), searchParams]);
   const salesView = view === 'sales';
@@ -36,9 +42,10 @@ export async function FeedDistributionWorkspace({
     salesView ? 'feed.sales.create' : 'feed.distribution.create',
   );
   const entry = canCreate && (!canRead || query.entry === 'new');
+  const entryPage = entry && (salesView || !canRead);
   const header = (
     <PageHeader
-      title={entry ? action : title}
+      title={entryPage ? action : title}
       description={
         salesView
           ? 'Review external sales of finished feed.'
@@ -46,13 +53,18 @@ export async function FeedDistributionWorkspace({
       }
       actions={
         <>
-          {entry && canRead && (
+          {entryPage && canRead && (
             <WorkspaceAction href={href}>
               Back to {title.toLowerCase()}
             </WorkspaceAction>
           )}
-          {!entry && canCreate && (
-            <WorkspaceAction primary href={`${href}?entry=new`}>
+          {!entryPage && canCreate && (
+            <WorkspaceAction
+              primary
+              href={`${href}?entry=new`}
+              scroll={salesView}
+              id={salesView ? undefined : 'new-feed-movement'}
+            >
               {action}
             </WorkspaceAction>
           )}
@@ -76,7 +88,7 @@ export async function FeedDistributionWorkspace({
     );
   const { supabase, session } = access;
   const canMove = entry && !salesView;
-  const readMovements = canRead && !entry && !salesView;
+  const readMovements = canRead && !salesView;
   const canSell = entry && salesView;
   const readSales = canRead && !entry && salesView;
   const isAdmin = session.roles.some(({ code }) => code === 'admin');
@@ -149,12 +161,40 @@ export async function FeedDistributionWorkspace({
       id,
       name: `${name} · ${stockByFormula.get(id) ?? '0'} kg at mill`,
     })) ?? [];
+  const direction =
+    query.direction === 'return'
+      ? 'return'
+      : query.direction === 'transfer'
+        ? 'transfer'
+        : undefined;
+  const selectedFormula = formulas?.data?.find(
+    ({ id }) => id === query.formula,
+  )?.id;
+  const selectedShed = sheds?.data?.find(({ id }) => id === query.shed)?.id;
+  const movementForm = canMove && (
+    <FeedShedMovementForm
+      formulas={formulas?.data ?? []}
+      sheds={sheds?.data ?? []}
+      today={today}
+      selectedDirection={direction}
+      selectedFormula={selectedFormula}
+      selectedShed={selectedShed}
+      millBalances={stock?.data ?? undefined}
+      shedTotals={summary?.data ?? undefined}
+    />
+  );
+  const movementTrigger =
+    direction === 'return' && selectedShed && selectedFormula
+      ? `feed-return-${selectedShed}-${selectedFormula}`
+      : direction === 'transfer' && selectedFormula
+        ? `feed-transfer-${selectedFormula}`
+        : 'new-feed-movement';
   return (
     <>
       {header}
       <div
         className={
-          canMove && stock?.data
+          canMove && entryPage && stock?.data
             ? 'grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)]'
             : 'grid min-w-0 gap-4'
         }
@@ -178,6 +218,18 @@ export async function FeedDistributionWorkspace({
                     <strong className="tabular-nums">
                       {row.quantity_kg} kg
                     </strong>
+                    {canRead &&
+                      canCreate &&
+                      row.id &&
+                      Number(row.quantity_kg) > 0 && (
+                        <WorkspaceAction
+                          id={`feed-transfer-${row.id}`}
+                          scroll={false}
+                          href={`${href}?entry=new&direction=transfer&formula=${row.id}`}
+                        >
+                          Transfer feed
+                        </WorkspaceAction>
+                      )}
                   </li>
                 ))}
               </ul>
@@ -186,7 +238,7 @@ export async function FeedDistributionWorkspace({
             )}
           </AdminPanel>
         )}
-        {canMove && (
+        {canMove && entryPage && (
           <AdminPanel id="feed-transfer" aria-labelledby="feed-transfer-label">
             <h2
               className="text-lg font-semibold tracking-tight"
@@ -194,12 +246,20 @@ export async function FeedDistributionWorkspace({
             >
               Transfer or return feed
             </h2>
-            <FeedShedMovementForm
-              formulas={formulas?.data ?? []}
-              sheds={sheds?.data ?? []}
-              today={today}
-            />
+            {movementForm}
           </AdminPanel>
+        )}
+        {readMovements && canCreate && (
+          <WorkspaceOverlay
+            title={action}
+            panel
+            active={entry}
+            closeHref={href}
+            focusId={movementTrigger}
+            fallbackFocusId="new-feed-movement"
+          >
+            {movementForm}
+          </WorkspaceOverlay>
         )}
         {summary?.data && movements?.data && (
           <AdminPanel
@@ -224,6 +284,20 @@ export async function FeedDistributionWorkspace({
                     {row.shed_name} · {row.formula_name} · {row.transferred_kg}{' '}
                     kg transferred · {row.returned_kg} kg returned ·{' '}
                     {row.net_transferred_kg} kg net transferred
+                    {canCreate &&
+                      row.shed_id &&
+                      row.formula_id &&
+                      Number(row.net_transferred_kg) > 0 && (
+                        <div className="mt-1">
+                          <WorkspaceAction
+                            id={`feed-return-${row.shed_id}-${row.formula_id}`}
+                            scroll={false}
+                            href={`${href}?entry=new&direction=return&formula=${row.formula_id}&shed=${row.shed_id}`}
+                          >
+                            Return unused feed
+                          </WorkspaceAction>
+                        </div>
+                      )}
                   </li>
                 ))}
               </ul>
@@ -256,7 +330,7 @@ export async function FeedDistributionWorkspace({
             >
               Record an external feed sale
             </h2>
-            {!customers?.data?.length ? (
+            {!customers?.data?.length && !isAdmin ? (
               <SetupRequired
                 canManage={isAdmin}
                 links={[
@@ -269,6 +343,7 @@ export async function FeedDistributionWorkspace({
               <FeedSaleForm
                 formulas={saleFormulas}
                 customers={customers?.data ?? []}
+                canManage={isAdmin}
                 today={today}
               />
             )}

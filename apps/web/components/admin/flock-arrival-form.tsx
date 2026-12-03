@@ -1,5 +1,8 @@
 'use client';
 
+import { ChoiceWithSetup } from './choice-with-setup';
+import { AddFarmSetupRecord } from './farm-setup-screen';
+
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { flockBatchCodeFromUuid } from '@poultry/domain';
@@ -50,6 +53,7 @@ export function FlockArrivalForm({
   sheds,
   children,
   purchaseRequired = false,
+  canManageSetup = false,
   canReadFlock = false,
   initialShedId,
   returnTo,
@@ -57,6 +61,7 @@ export function FlockArrivalForm({
 }: {
   initialBatchCode: string;
   purchaseRequired?: boolean;
+  canManageSetup?: boolean;
   canReadFlock?: boolean;
   initialShedId?: string;
   returnTo?: string;
@@ -317,22 +322,21 @@ export function FlockArrivalForm({
               </p>
             )}
           </div>
-          <div className="grid min-w-0 gap-2">
-            <Label htmlFor="flock-breed">Breed</Label>
-            <FormSelect
-              id="flock-breed"
-              name="breedId"
-              required
-              defaultValue=""
-              placeholder="Choose a breed"
-            >
-              {breeds.map(({ id, name }) => (
-                <SelectItem key={id} value={id}>
-                  {name}
-                </SelectItem>
-              ))}
-            </FormSelect>
-          </div>
+          <ChoiceWithSetup
+            name="breedId"
+            label="Breed"
+            choices={breeds}
+            setup={
+              canManageSetup
+                ? {
+                    label: 'Add breed',
+                    form: (onCreated) => (
+                      <AddFarmSetupRecord kind="breeds" onCreated={onCreated} />
+                    ),
+                  }
+                : undefined
+            }
+          />
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-arrival-date">Arrival date</Label>
             <DatePicker id="flock-arrival-date" name="arrivalDate" required />

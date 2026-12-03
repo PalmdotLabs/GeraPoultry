@@ -17,14 +17,16 @@ export function SettingsDirectory({
       icon: Sprout,
       tone: undefined,
       links: [
-        can('farm.setup.read') && { href: '/farm-setup', label: 'Farm setup' },
         isAdmin && { href: '/settings/ingredients', label: 'Ingredients' },
         isAdmin && { href: '/settings/medicines', label: 'Medicines' },
         isAdmin && {
           href: '/settings/vaccinations',
           label: 'Vaccines and reminders',
         },
-        isAdmin && { href: '/settings/egg-stock', label: 'Egg stock rules' },
+        isAdmin && {
+          href: '/settings#egg-stock-rules',
+          label: 'Egg stock rules',
+        },
       ],
     },
     {
@@ -41,13 +43,22 @@ export function SettingsDirectory({
       ],
     },
     {
-      title: 'Access and activity',
+      title: 'Administration',
       icon: ShieldCheck,
       tone: 'blue',
       links: [
-        can('users.read') && { href: '/users', label: 'Users' },
-        can('roles.read') && { href: '/roles', label: 'Roles' },
-        can('audit.read') && { href: '/audit-events', label: 'Audit history' },
+        !isAdmin &&
+          can('farm.setup.read') && {
+            href: '/farm-setup',
+            label: 'Farm setup',
+          },
+        !isAdmin && can('users.read') && { href: '/users', label: 'Users' },
+        !isAdmin && can('roles.read') && { href: '/roles', label: 'Roles' },
+        !isAdmin &&
+          can('audit.read') && {
+            href: '/audit-events',
+            label: 'Audit history',
+          },
       ],
     },
   ];
@@ -55,9 +66,13 @@ export function SettingsDirectory({
     <>
       <PageHeader
         title="Settings"
-        description="Manage reference lists, workspace rules, and access."
+        description={
+          isAdmin
+            ? 'Manage reference lists and workspace rules.'
+            : 'Open the administration areas available to your account.'
+        }
       />
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid items-start gap-4 max-w-4xl md:grid-cols-2">
         {groups.map(
           ({ title, links, icon: Icon, tone }) =>
             links.some(Boolean) && (

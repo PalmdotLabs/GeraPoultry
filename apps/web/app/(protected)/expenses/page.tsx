@@ -1,3 +1,4 @@
+import { WorkspaceOverlay } from '@/components/admin/workspace-overlay';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormFeedback } from '@/components/admin/form-feedback';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
@@ -7,10 +8,7 @@ import { redirect } from 'next/navigation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
 import { ExpenseForm } from '@/components/admin/expense-forms';
 import { AdminTable } from '@/components/admin/admin-table';
-import {
-  SetupRequired,
-  WorkspaceAction,
-} from '@/components/admin/workspace-actions';
+import { WorkspaceAction } from '@/components/admin/workspace-actions';
 import { PageHeader } from '@/components/admin/page-header';
 import { ReportDateForm } from '@/components/admin/report-date-form';
 import { resolveReportDate } from '@/lib/server/report-date';
@@ -34,29 +32,29 @@ export default async function ExpensesPage({
   const query = await searchParams;
   const date = resolveReportDate(query.date);
   const entry = canCreate && (!canRead || query.entry === 'new');
+  const entryPage = entry && !canRead;
   const href = date.success ? `/expenses?date=${date.data}` : '/expenses';
   const header = (
     <PageHeader
-      title={entry ? 'Record expense' : 'Expenses'}
+      title={entryPage ? 'Record expense' : 'Expenses'}
       description={
-        entry
+        entryPage
           ? 'Enter the amount, payment method and date.'
           : 'Review posted expense entries and category totals for a date.'
       }
       actions={
         <>
-          {entry && canRead && (
-            <WorkspaceAction href={href}>Back to expenses</WorkspaceAction>
-          )}
-          {!entry && canCreate && (
+          {!entryPage && canCreate && (
             <WorkspaceAction
               href={`${href}${date.success ? '&' : '?'}entry=new`}
               primary
+              scroll={false}
+              id="new-expense"
             >
               Record expense
             </WorkspaceAction>
           )}
-          {!entry && canManage && (
+          {!entryPage && canManage && (
             <WorkspaceAction href="/settings/expense-categories">
               Manage categories
             </WorkspaceAction>
@@ -69,10 +67,10 @@ export default async function ExpensesPage({
     entry
       ? supabase.from('expense_categories').select('id,name').order('name')
       : null,
-    !entry && canRead && date.success
+    canRead && date.success
       ? supabase.rpc('get_daily_expense_totals', { p_expense_date: date.data })
       : null,
-    !entry && canRead && date.success
+    canRead && date.success
       ? supabase
           .from('expense_history')
           .select('*')
@@ -92,33 +90,30 @@ export default async function ExpensesPage({
       </>
     );
   }
+  const form = entry && (
+    <ExpenseForm
+      categories={categories?.data ?? []}
+      date={date.success ? date.data : undefined}
+      canManage={canManage}
+    />
+  );
   return (
     <>
       {header}
       <div className="grid min-w-0 gap-4">
-        {entry && (
-          <AdminPanel className="max-w-3xl">
-            {categories?.data?.length ? (
-              <ExpenseForm
-                categories={categories.data}
-                date={date.success ? date.data : undefined}
-              />
-            ) : (
-              <SetupRequired
-                canManage={canManage}
-                links={[
-                  {
-                    href: '/settings/expense-categories',
-                    label: 'Manage expense categories',
-                  },
-                ]}
-              >
-                Add a category before recording an expense.
-              </SetupRequired>
-            )}
-          </AdminPanel>
+        {entryPage && <AdminPanel className="max-w-3xl">{form}</AdminPanel>}
+        {canRead && canCreate && (
+          <WorkspaceOverlay
+            title="Record expense"
+            panel
+            active={entry}
+            closeHref={href}
+            focusId="new-expense"
+          >
+            {form}
+          </WorkspaceOverlay>
         )}
-        {!entry && canRead && (
+        {canRead && (
           <AdminPanel>
             <h2 className="text-lg font-semibold tracking-tight">
               Expenses by date

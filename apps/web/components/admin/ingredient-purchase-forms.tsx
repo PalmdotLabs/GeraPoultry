@@ -18,10 +18,16 @@ type NamedRecord = { id: string; name: string };
 const schema = ingredientPurchaseRequestSchema;
 const submit = adminApi.recordIngredientPurchase;
 
-export function SupplierForm() {
+export function SupplierForm({
+  onCreated,
+}: { onCreated?: (choice: NamedRecord) => void } = {}) {
   return (
-    <OperationForm<IngredientPurchaseRequest>
+    <OperationForm<IngredientPurchaseRequest, { id: string }>
       label="Add supplier"
+      onSaved={(record, input) => {
+        if (input.action === 'supplier')
+          onCreated?.({ id: record.id, name: input.name });
+      }}
       schema={schema}
       submit={submit}
       makeRequest={(fields) => ({
@@ -30,7 +36,8 @@ export function SupplierForm() {
       })}
     >
       <FormFieldLabel>
-        Supplier name <Input name="name" required maxLength={120} />
+        Supplier name{' '}
+        <Input name="name" required maxLength={120} data-initial-focus />
       </FormFieldLabel>
     </OperationForm>
   );
@@ -55,7 +62,8 @@ export function IngredientSetupForm({
     >
       {!ingredient && (
         <FormFieldLabel>
-          Ingredient name <Input name="name" required maxLength={120} />
+          Ingredient name{' '}
+          <Input name="name" required maxLength={120} data-initial-focus />
         </FormFieldLabel>
       )}
       <FormFieldLabel>

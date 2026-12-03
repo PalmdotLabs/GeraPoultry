@@ -15,11 +15,13 @@ export function Choose({
   label,
   choices,
   selected,
+  onSelect,
 }: {
   name: string;
   label: string;
   choices: Choice[];
   selected?: string;
+  onSelect?: (value: string) => void;
 }) {
   const id = useId();
   return (
@@ -29,7 +31,9 @@ export function Choose({
         id={id}
         name={name}
         required
-        defaultValue={selected ?? ''}
+        {...(onSelect
+          ? { value: selected ?? '', onValueChange: onSelect }
+          : { defaultValue: selected ?? '' })}
         placeholder={`Choose ${label.toLowerCase()}`}
       >
         {choices.map((choice) => (

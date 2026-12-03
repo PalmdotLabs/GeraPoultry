@@ -15,6 +15,9 @@ import {
   type Choice,
 } from './operation-fields';
 import { OperationForm } from './operation-form';
+import { ChoiceWithSetup } from './choice-with-setup';
+import { SupplierForm } from './ingredient-purchase-forms';
+import { AddVaccineForm } from './vaccination-settings-forms';
 
 const schema = otherPurchasesRequestSchema;
 const submit = adminApi.recordOtherPurchase;
@@ -22,13 +25,27 @@ const submit = adminApi.recordOtherPurchase;
 export function PurchaseDetailsFields({
   suppliers,
   today,
+  canManage,
 }: {
   suppliers: Choice[];
   today?: string;
+  canManage?: boolean;
 }) {
   return (
     <>
-      <Choose name="purchaseSupplier" label="Supplier" choices={suppliers} />
+      <ChoiceWithSetup
+        name="purchaseSupplier"
+        label="Supplier"
+        choices={suppliers}
+        setup={
+          canManage
+            ? {
+                label: 'Add supplier',
+                form: (onCreated) => <SupplierForm onCreated={onCreated} />,
+              }
+            : undefined
+        }
+      />
       <DateField name="purchaseDate" label="Purchase date" today={today} />
       <DecimalField name="purchaseCost" label="Total purchase cost (₹)" />
     </>
@@ -43,10 +60,19 @@ export function purchaseDetails(fields: FormData) {
   };
 }
 
-export function MedicineSetupForm() {
+export function MedicineSetupForm({
+  onCreated,
+}: { onCreated?: (choice: Choice) => void } = {}) {
   return (
-    <OperationForm<OtherPurchasesRequest>
+    <OperationForm<OtherPurchasesRequest, { id: string }>
       label="Add medicine"
+      savedMessage={(_, input) =>
+        input.action === 'medicine' ? `Added ${input.name}.` : 'Medicine added.'
+      }
+      onSaved={(record, input) => {
+        if (input.action === 'medicine')
+          onCreated?.({ id: record.id, name: input.name });
+      }}
       schema={schema}
       submit={submit}
       makeRequest={(fields) => ({
@@ -56,7 +82,7 @@ export function MedicineSetupForm() {
     >
       <FormFieldLabel>
         Medicine name
-        <Input name="name" maxLength={120} required />
+        <Input name="name" maxLength={120} required data-initial-focus />
       </FormFieldLabel>
     </OperationForm>
   );
@@ -67,11 +93,13 @@ export function MedicinePurchaseForm({
   vaccines,
   suppliers,
   today,
+  canManage,
 }: {
   medicines: Choice[];
   vaccines: Choice[];
   suppliers: Choice[];
   today: string;
+  canManage?: boolean;
 }) {
   const items = [
     ...medicines.map(({ id, name }) => ({
@@ -83,7 +111,7 @@ export function MedicinePurchaseForm({
       name: `${name} · Vaccine`,
     })),
   ];
-  if (!items.length || !suppliers.length)
+  if (!canManage && (!items.length || !suppliers.length))
     return (
       <EmptyRecords>
         Set up a medicine or vaccine and a supplier before recording a purchase.
@@ -108,8 +136,48 @@ export function MedicinePurchaseForm({
         };
       }}
     >
-      <Choose name="item" label="Medicine or vaccine" choices={items} />
-      <PurchaseDetailsFields suppliers={suppliers} today={today} />
+      <ChoiceWithSetup
+        name="item"
+        label="Medicine or vaccine"
+        choices={items}
+        setup={
+          canManage
+            ? [
+                {
+                  label: 'Add medicine',
+                  form: (onCreated) => (
+                    <MedicineSetupForm
+                      onCreated={(record) =>
+                        onCreated({
+                          id: `medicine:${record.id}`,
+                          name: `${record.name} · Medicine`,
+                        })
+                      }
+                    />
+                  ),
+                },
+                {
+                  label: 'Add vaccine',
+                  form: (onCreated) => (
+                    <AddVaccineForm
+                      onCreated={(record) =>
+                        onCreated({
+                          id: `vaccine:${record.id}`,
+                          name: `${record.name} · Vaccine`,
+                        })
+                      }
+                    />
+                  ),
+                },
+              ]
+            : undefined
+        }
+      />
+      <PurchaseDetailsFields
+        suppliers={suppliers}
+        today={today}
+        canManage={canManage}
+      />
       <FormFieldLabel>
         Quantity (optional)
         <Input

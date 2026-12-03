@@ -3,21 +3,26 @@ import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { FormSelect } from '@/components/ui/form-select';
-import { SelectItem } from '@/components/ui/select';
 
 import { expenseRequestSchema, type ExpenseRequest } from '@poultry/validation';
 import { adminApi } from './admin-api';
 import { OperationForm } from './operation-form';
+import { ChoiceWithSetup } from './choice-with-setup';
+import type { Choice } from './operation-fields';
 
 const schema = expenseRequestSchema;
 const submit = adminApi.recordExpense;
 
-export function ExpenseCategoryForm() {
+export function ExpenseCategoryForm({
+  onCreated,
+}: { onCreated?: (choice: Choice) => void } = {}) {
   return (
-    <OperationForm<ExpenseRequest>
+    <OperationForm<ExpenseRequest, { id: string }>
       label="Add category"
+      onSaved={(record, input) => {
+        if (input.action === 'category')
+          onCreated?.({ id: record.id, name: input.name });
+      }}
       schema={schema}
       submit={submit}
       makeRequest={(fields) => ({
@@ -26,7 +31,8 @@ export function ExpenseCategoryForm() {
       })}
     >
       <FormFieldLabel>
-        Category name <Input name="name" required maxLength={120} />
+        Category name{' '}
+        <Input name="name" required maxLength={120} data-initial-focus />
       </FormFieldLabel>
     </OperationForm>
   );
@@ -35,14 +41,17 @@ export function ExpenseCategoryForm() {
 export function ExpenseForm({
   categories,
   date,
+  canManage,
 }: {
   categories: { id: string; name: string }[];
   date?: string;
+  canManage?: boolean;
 }) {
-  if (!categories.length)
+  if (!categories.length && !canManage)
     return (
       <EmptyRecords>
-        Set up an expense category before recording an expense.
+        Ask your workspace administrator to add an expense category before
+        recording an expense.
       </EmptyRecords>
     );
   return (
@@ -60,22 +69,21 @@ export function ExpenseForm({
         remarks: String(fields.get('remarks')),
       })}
     >
-      <FormField>
-        <Label htmlFor="expense-category">Category</Label>
-        <FormSelect
-          id="expense-category"
-          name="categoryId"
-          required
-          defaultValue=""
-          placeholder="Choose a category"
-        >
-          {categories.map(({ id, name }) => (
-            <SelectItem key={id} value={id}>
-              {name}
-            </SelectItem>
-          ))}
-        </FormSelect>
-      </FormField>
+      <ChoiceWithSetup
+        name="categoryId"
+        label="Category"
+        choices={categories}
+        setup={
+          canManage
+            ? {
+                label: 'Add category',
+                form: (onCreated) => (
+                  <ExpenseCategoryForm onCreated={onCreated} />
+                ),
+              }
+            : undefined
+        }
+      />
       <FormFieldLabel>
         Amount (₹)
         <Input
