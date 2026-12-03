@@ -29,6 +29,7 @@ export default async function FeedFormulasPage({
     access.status === 'authenticated' ? access.session.permissions : [];
   const canManage = permissions.includes('feed.formulas.manage');
   const canRead = permissions.includes('feed.formulas.read');
+  const canStartBatch = permissions.includes('feed.production.create');
   const entry = canManage && (!canRead || query.entry === 'new');
   const header = (
     <PageHeader
@@ -125,11 +126,22 @@ export default async function FeedFormulasPage({
                   entry.composition,
                 );
                 return (
-                  <article key={entry.id}>
-                    <h3 className="text-sm font-semibold">
-                      {entry.name} · Version {entry.version}
-                    </h3>
-                    <p>Basis {entry.basis_kg} kg</p>
+                  <article key={entry.id} className="grid gap-2 border-t pt-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-semibold">
+                          {entry.name} · Version {entry.version}
+                        </h3>
+                        <p className="text-sm">Basis {entry.basis_kg} kg</p>
+                      </div>
+                      {canStartBatch && entry.id && recipe.success && (
+                        <WorkspaceAction
+                          href={`/feed-production?entry=new&formulaVersionId=${entry.id}`}
+                        >
+                          Start batch
+                        </WorkspaceAction>
+                      )}
+                    </div>
                     {recipe.success ? (
                       <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                         {recipe.data.map((ingredient) => (

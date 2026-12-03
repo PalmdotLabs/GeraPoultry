@@ -7,10 +7,12 @@ export function ReportRangeForm({
   path,
   from,
   to,
+  resetLabel = 'Today',
 }: {
   path: string;
   from?: string;
   to?: string;
+  resetLabel?: string;
 }) {
   return (
     <form action={path} method="get" className="flex flex-wrap items-end gap-3">
@@ -21,7 +23,7 @@ export function ReportRangeForm({
         <DatePicker label="Through" name="to" defaultValue={to} required />
       </FormField>
       <Button type="submit">Apply date range</Button>
-      <WorkspaceAction href={path}>Today</WorkspaceAction>
+      <WorkspaceAction href={path}>{resetLabel}</WorkspaceAction>
     </form>
   );
 }

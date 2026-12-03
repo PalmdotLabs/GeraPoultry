@@ -340,6 +340,21 @@ export const recordFlockMortalityResponseSchema = apiResponseSchema(
   z.strictObject({ id: uuidSchema }),
 );
 
+export const correctFlockMortalityRequestSchema = z.strictObject({
+  mortalityId: uuidSchema,
+  expectedVersion: z.number().int().min(0).max(pgIntegerMax),
+  birdCount: birdCountSchema,
+  reason: z
+    .string()
+    .trim()
+    .min(1, 'Enter a reason for the correction.')
+    .max(500),
+  submissionId: uuidSchema,
+});
+export type CorrectFlockMortalityRequest = z.infer<
+  typeof correctFlockMortalityRequestSchema
+>;
+
 export const flockLiveCountsSchema = z.strictObject({
   flockId: uuidSchema,
   placements: z

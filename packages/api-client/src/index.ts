@@ -63,6 +63,7 @@ import {
   type OtherPurchasesRequest,
   type RecordEggCollectionRequest,
   type RecordFlockMortalityRequest,
+  type CorrectFlockMortalityRequest,
   type RecordFlockMovementRequest,
   type Role,
   type RoleList,
@@ -195,6 +196,11 @@ export interface ApiClient {
   recordFlockMortality(
     flockId: string,
     input: RecordFlockMortalityRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  correctFlockMortality(
+    flockId: string,
+    input: CorrectFlockMortalityRequest,
     options?: RequestOptions,
   ): Promise<{ id: string }>;
   createFlock(
@@ -578,6 +584,19 @@ export const createApiClient = ({
       request(
         `/api/v1/flocks/${encodeURIComponent(flockId)}/mortality`,
         'POST',
+        signal,
+        (payload, status) => {
+          const result = recordFlockMortalityResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    correctFlockMortality: (flockId, input, { signal } = {}) =>
+      request(
+        `/api/v1/flocks/${encodeURIComponent(flockId)}/mortality`,
+        'PATCH',
         signal,
         (payload, status) => {
           const result = recordFlockMortalityResponseSchema.safeParse(payload);

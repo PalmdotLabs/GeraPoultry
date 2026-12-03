@@ -15,11 +15,16 @@ import {
   CalendarDays,
   Egg,
   Factory,
+  ShoppingBasket,
   Sprout,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { reportLinks } from '@/lib/report-links';
+import {
+  readDailyEggSales,
+  readDashboardVaccineReminders,
+} from '@/lib/server/dashboard-operations';
 import { currentFarmDate } from '@/lib/server/report-date';
 import {
   getCookieSession,
@@ -158,6 +163,13 @@ export default async function DashboardPage() {
       >
         <DashboardInsights access={access} today={today} />
       </Suspense>
+      {permissions.includes('flocks.read') && (
+        <Suspense
+          fallback={<AdminLoadingState title="Loading vaccination reminders" />}
+        >
+          <DashboardVaccinations access={access} today={today} />
+        </Suspense>
+      )}
       {actions.length > 0 && (
         <section aria-labelledby="quick-actions" className="grid gap-3">
           <h2
@@ -213,11 +225,12 @@ async function DashboardInsights({
     permissions.includes('farm.setup.read');
   const canReadStock = permissions.includes('eggs.stock.read');
   const canReadFeed = permissions.includes('feed.production.read');
+  const canReadSales = permissions.includes('eggs.sales.read');
   const canReadPurchases = permissions.includes('purchases.read');
   const canReadExpenses = permissions.includes('expenses.read');
   const canReadSpending = canReadPurchases || canReadExpenses;
   const from = `${today.slice(0, 7)}-01`;
-  const [production, stock, latestBatch, spending] = await Promise.all([
+  const [production, stock, latestBatch, spending, sales] = await Promise.all([
     canReadProduction
       ? supabase.rpc(
           'get_daily_egg_production',
@@ -247,6 +260,7 @@ async function DashboardInsights({
           })
           .single()
       : null,
+    canReadSales ? readDailyEggSales(supabase, today) : null,
   ]);
 
   const productionRows =
@@ -273,7 +287,11 @@ async function DashboardInsights({
 
   return (
     <>
-      {canReadProduction || canReadStock || canReadFeed || canReadSpending ? (
+      {canReadProduction ||
+      canReadStock ||
+      canReadFeed ||
+      canReadSpending ||
+      canReadSales ? (
         <section aria-labelledby="operations-overview" className="grid gap-3">
           <h2
             id="operations-overview"
@@ -333,6 +351,26 @@ async function DashboardInsights({
                 linkLabel="View egg stock"
               />
             )}
+            {canReadSales && (
+              <Insight
+                title="Egg sales today"
+                icon={ShoppingBasket}
+                tone="gold"
+                value={
+                  sales &&
+                  `₹${quantity.format(sales.paise / 100n)}.${String(sales.paise % 100n).padStart(2, '0')}`
+                }
+                detail={
+                  !sales
+                    ? 'Egg sales data is unavailable.'
+                    : sales.count
+                      ? `${quantity.format(sales.eggs)} eggs sold across ${quantity.format(sales.count)} ${sales.count === 1 ? 'sale' : 'sales'}.`
+                      : 'No egg sales posted today.'
+                }
+                href="/egg-sales"
+                linkLabel="View egg sales"
+              />
+            )}
             {canReadFeed && (
               <Insight
                 title="Latest feed batch"
@@ -382,5 +420,67 @@ async function DashboardInsights({
         </AdminPanel>
       )}
     </>
+  );
+}
+
+async function DashboardVaccinations({
+  access,
+  today,
+}: {
+  access: AuthenticatedSession;
+  today: string;
+}) {
+  const reminders = await readDashboardVaccineReminders(
+    access.supabase,
+    today,
+  ).catch(() => null);
+  return (
+    <AdminPanel aria-labelledby="dashboard-vaccinations">
+      <h2 id="dashboard-vaccinations" className="text-lg font-semibold">
+        Vaccination reminders
+      </h2>
+      {reminders?.length ? (
+        <ul className="grid divide-y text-sm">
+          {reminders.map(
+            ({
+              id,
+              flockId,
+              batchCode,
+              vaccine_name,
+              dose_label,
+              due_date,
+            }) => (
+              <li
+                key={`${flockId}-${id}`}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                <Link
+                  href={`/flocks/${flockId}/health`}
+                  className="font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  {vaccine_name} · {dose_label} · {batchCode}
+                </Link>
+                <span
+                  className={
+                    due_date < today
+                      ? 'font-medium text-destructive'
+                      : 'text-muted-foreground'
+                  }
+                >
+                  {due_date < today ? 'Overdue since' : 'Due'}{' '}
+                  <time dateTime={due_date}>{due_date}</time>
+                </span>
+              </li>
+            ),
+          )}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {reminders
+            ? 'No vaccination reminders assigned to you.'
+            : 'Vaccination reminders are unavailable.'}
+        </p>
+      )}
+    </AdminPanel>
   );
 }

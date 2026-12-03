@@ -28,6 +28,8 @@ For feed, hosted Chrome verified that ₹150.00 on a ₹500.00 sale left ₹350.
 
 ## Web reporting hub and spending report
 
+The **Farm dashboard** shows today's posted egg-sale value and quantity to users with egg sales read access. It uses the Asia/Kolkata calendar date and sums the recorded sale value. Payment receipts appear in **Receivables**.
+
 **Reports** links to the existing daily production, flock, feed, egg stock, sales, receivables and tray views according to the signed-in user’s read permissions.
 
 **Purchases and expenses** defaults to the current month through today in the farm calendar. Staff can select an inclusive date range and a purchase or expense category. The server returns exact category totals and an overall total for all matching entries, along with one page of source records. The page links each row to its original record details and retains the filters on return.

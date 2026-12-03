@@ -13,6 +13,8 @@ The first slice covers shed setup, initial flock placement, mortality, collectio
 | Read production and flock totals (§10)            | Admin or employee granted the relevant report access | Daily collection by shed and grade, flock counts and mortality by batch, shed and period, and the provisional hen-day metric.                                                                        | Production includes all quality classes. Rate inputs reconcile to source collection and live laying hen counts for the same grain and date. Demonstrate the provisional rate where collection and live laying counts are explicit for the same flock and date. |
 | Correct or delete submitted records (§2)          | Admin                                                | Trace the correction/deletion in audit history and reconcile affected counts and egg stock.                                                                                                          | Employees cannot edit or delete submitted records. Audit history identifies the actor and affected record. Demonstrate corrections on records with clear effects. Defer cascading reversals for stock that has moved or sold.                                  |
 
+System administrators can open **Flocks → Live counts → Mortality entries** to correct the bird count on a posted entry and enter a reason. The correction preserves the original count, flock, shed, and recording date. It adjusts the current placement by the difference, and shed views and mortality reports use the corrected count for the recorded date. The audit event includes the administrator, reason, and before and after counts. A stale correction or one that would overdraw the shed's current live count is rejected.
+
 ## Shed and breed setup
 
 The first implementation supports `GET` and `POST` at `/api/v1/farm-setup/sheds` and `/api/v1/farm-setup/breeds`. `farm.setup.read` is granted to the system admin and can be assigned to employee roles that need the lookups. Creation requires the active system admin role and records who created the entry in the audit history. Names are trimmed at the API and unique within each list regardless of case. The shared API client exposes both operations for the demo forms.
@@ -80,6 +82,8 @@ The owner deferred these topics because they were outside the original walkthrou
 - Confirm any collection uniqueness rules by date, shift, shed, batch and grade. Submission replay protection is required independently.
 
 ## Follow-on flock work
+
+The **Farm dashboard** surfaces assigned in-app vaccination reminders for arrived flocks with live birds. Each reminder opens the flock's health page. Lead times, assigned recipients and recorded dose clearance come from the same schedule used by **Flock health**.
 
 On Android, the selected flock's **Vaccinations** screen shows the server schedule and assigned reminders. After a scheduled dose is recorded, the app reloads the schedule to reflect the server's completion and reminder status. **Today → Record shed vaccination** submits a shed-only entry. Mobile device acceptance is pending. See the [employee app runbook](../../apps/mobile/README.md#vaccinations-on-android).
 

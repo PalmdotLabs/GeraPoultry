@@ -814,6 +814,8 @@ export type Database = {
       flock_mortality: {
         Row: {
           bird_count: number;
+          corrected_bird_count: number | null;
+          correction_version: number;
           created_at: string;
           created_by: string;
           flock_id: string;
@@ -826,6 +828,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           bird_count: number;
+          corrected_bird_count?: number | null;
+          correction_version?: number;
           created_at?: string;
           created_by: string;
           flock_id: string;
@@ -837,6 +841,8 @@ export type Database = {
         };
         Update: {
           bird_count?: number;
+          corrected_bird_count?: number | null;
+          correction_version?: number;
           created_at?: string;
           created_by?: string;
           flock_id?: string;
@@ -1934,6 +1940,18 @@ export type Database = {
       assert_active_admin_remains: {
         Args: { error_message: string };
         Returns: undefined;
+      };
+      correct_flock_mortality: {
+        Args: {
+          p_bird_count: number;
+          p_expected_version: number;
+          p_flock_id: string;
+          p_mortality_id: string;
+          p_reason: string;
+          p_request_id: string;
+          p_submission_id: string;
+        };
+        Returns: string;
       };
       create_customer: {
         Args: { p_name: string; p_request_id: string };

@@ -109,19 +109,27 @@ export function readShedEggs(client: Client, dates: ShedRange, id?: string) {
   });
 }
 
-export function readShedLosses(client: Client, dates: ShedRange, id?: string) {
-  return readAll((from, to) => {
+export async function readShedLosses(
+  client: Client,
+  dates: ShedRange,
+  id?: string,
+) {
+  const rows = await readAll((from, to) => {
     const query = client
       .from('flock_mortality')
-      .select('shed_id,flock_id,recorded_date,bird_count')
+      .select('shed_id,flock_id,recorded_date,bird_count,corrected_bird_count')
       .gte('recorded_date', dates.from)
       .lte('recorded_date', dates.to)
       .order('recorded_date', { ascending: false })
       .order('shed_id')
       .order('flock_id')
-      .order('bird_count');
+      .order('id');
     return (id ? query.eq('shed_id', id) : query).range(from, to);
   });
+  return rows.map(({ corrected_bird_count, bird_count, ...row }) => ({
+    ...row,
+    bird_count: corrected_bird_count ?? bird_count,
+  }));
 }
 
 export function readShedMovements(

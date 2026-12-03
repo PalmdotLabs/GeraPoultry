@@ -31,6 +31,8 @@ The moving average uses remaining ingredient value divided by remaining kg at po
 
 Feed production and distribution share the same finished-feed balance. Approved corrections remain open.
 
+Choose **Start batch** from a saved version in **Feed formulas** to open **Record feed batch** with that version selected. Staff with ingredient stock read access can check required and available kg after entering the batch weight. The preview marks shortfalls using the current balances. Posting validates stock again in its transaction. **Batch history** supports inclusive production-date filters and 50 records per page. Finished-feed stock continues to show the current balance regardless of the history filter.
+
 Hosted Chrome verified 40 kg of finished feed at ₹32/kg and ₹1,280 total from the 100 kg and 50 kg receipt example. It showed 110 kg of remaining maize, rejected an overdraw, and retained the original rate after a later receipt. Hosted rollback-only SQL verified recipe scaling, retry, permissions, and audit. In disposable PostgreSQL, two overlapping 70 kg batches against 100 kg of ingredients posted one batch and left 30 kg. Tagged hosted QA records were removed with their audit history retained.
 
 ## Web feed distribution and sales
