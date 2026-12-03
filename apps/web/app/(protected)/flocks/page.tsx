@@ -50,7 +50,7 @@ export default async function FlocksPage({
 
   return (
     <div className="@container mx-auto grid w-full min-w-0 max-w-[1230px] gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 [&>header]:border-0 [&>header]:pb-0">
         <FlockPageHeading />
         {canRegister && <RegisterFlockLink />}
       </div>
@@ -82,7 +82,7 @@ export default async function FlocksPage({
         </Alert>
       )}
       {((canRead && canReadSetup) || canManageVaccinations) && (
-        <Card className="gap-3 py-4">
+        <Card className="gap-3 rounded-2xl py-5">
           <CardHeader className="px-5">
             <CardTitle role="heading" aria-level={2}>
               Vaccination

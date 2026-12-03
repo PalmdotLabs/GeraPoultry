@@ -138,10 +138,13 @@ export default async function FeedProductionPage({
               Finished feed stock
             </h2>
             {stock.data.length ? (
-              <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {stock.data.map((row) => (
-                  <li key={row.id}>
-                    {row.name} · {row.quantity_kg} kg
+                  <li key={row.id} className="metric-tile" data-tone="gold">
+                    <span className="text-sm font-medium">{row.name}</span>
+                    <strong className="text-2xl tabular-nums">
+                      {row.quantity_kg} <span className="text-sm">kg</span>
+                    </strong>
                   </li>
                 ))}
               </ul>
@@ -161,17 +164,46 @@ export default async function FeedProductionPage({
                   row.ingredient_snapshot,
                 );
                 return (
-                  <article key={row.id}>
-                    <h3 className="text-sm font-semibold">
-                      {row.name} · Version {row.version}
-                    </h3>
-                    <p>
-                      {row.produced_on} · {row.produced_kg} kg · ₹
-                      {row.ingredient_cost} total · ₹{row.cost_per_kg}/kg
-                    </p>
+                  <article
+                    key={row.id}
+                    className="grid gap-3 rounded-xl border p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-semibold">
+                        {row.name}{' '}
+                        <span className="text-sm text-muted-foreground">
+                          · Version {row.version}
+                        </span>
+                      </h3>
+                      <time className="text-sm text-muted-foreground">
+                        {row.produced_on}
+                      </time>
+                    </div>
+                    <dl className="grid gap-2 sm:grid-cols-3">
+                      <div className="metric-tile">
+                        <dt className="text-xs">Produced</dt>
+                        <dd className="font-semibold tabular-nums">
+                          {row.produced_kg} kg
+                        </dd>
+                      </div>
+                      <div className="metric-tile" data-tone="gold">
+                        <dt className="text-xs">Ingredient cost</dt>
+                        <dd className="font-semibold tabular-nums">
+                          ₹{row.ingredient_cost}
+                        </dd>
+                      </div>
+                      <div className="metric-tile">
+                        <dt className="text-xs">Cost per kg</dt>
+                        <dd className="font-semibold tabular-nums">
+                          ₹{row.cost_per_kg}
+                        </dd>
+                      </div>
+                    </dl>
                     {ingredients.success && (
                       <details>
-                        <summary>Ingredient cost breakdown</summary>
+                        <summary className="cursor-pointer py-1 text-sm font-semibold text-primary">
+                          Ingredient cost breakdown
+                        </summary>
                         <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                           {ingredients.data.map((line) => (
                             <li key={line.ingredientId}>

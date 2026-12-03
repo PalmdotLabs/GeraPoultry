@@ -1,4 +1,4 @@
-import { AdminPanel } from '@/components/admin/admin-panel';
+import { ArrowUpRight, Egg, Factory, Sprout, Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -32,21 +32,79 @@ export default async function ReportsPage() {
       link.any.some((code) => permissions.includes(code)) &&
       (link.also?.every((code) => permissions.includes(code)) ?? true),
   );
+  const groups = [
+    {
+      title: 'Farm and flock',
+      prefixes: ['/flocks', '/reports/flock-mortality'],
+      icon: Sprout,
+    },
+    {
+      title: 'Eggs and trays',
+      prefixes: ['/egg-', '/reports/egg-production', '/tray-ledger'],
+      icon: Egg,
+      tone: 'gold',
+    },
+    {
+      title: 'Feed mill',
+      prefixes: ['/ingredient-stock', '/feed-'],
+      icon: Factory,
+      tone: 'clay',
+    },
+    {
+      title: 'Finance',
+      prefixes: ['/reports/spending', '/receivables'],
+      icon: Wallet,
+      tone: 'blue',
+    },
+  ];
   return (
     <>
       {header}
       {available.length ? (
-        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
-          {available.map((link) => (
-            <AdminPanel key={link.href} >
-              <h2 className="text-lg font-semibold tracking-tight">
-                <Link className="font-medium text-primary underline underline-offset-4 hover:text-foreground" href={link.href}>
-                  {link.title}
-                </Link>
-              </h2>
-              <p>{link.description}</p>
-            </AdminPanel>
-          ))}
+        <div className="grid min-w-0 items-start gap-4 md:grid-cols-2">
+          {groups.map(({ title, prefixes, icon: Icon, tone }) => {
+            const links = available.filter(({ href }) =>
+              prefixes.some((prefix) => href.startsWith(prefix)),
+            );
+            if (!links.length) return null;
+            return (
+              <section
+                key={title}
+                data-tone={tone}
+                className="overflow-hidden rounded-2xl border bg-card"
+              >
+                <h2 className="flex items-center gap-3 border-b p-4 text-base font-semibold">
+                  <span className="area-icon size-9">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  {title}
+                </h2>
+                <ul className="divide-y">
+                  {links.map(({ href, title, description }) => (
+                    <li key={href}>
+                      <Link
+                        href={href}
+                        className="group flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/45"
+                      >
+                        <span className="grid gap-1">
+                          <span className="text-sm font-semibold group-hover:underline">
+                            {title}
+                          </span>
+                          <span className="text-sm text-muted-foreground">
+                            {description}
+                          </span>
+                        </span>
+                        <ArrowUpRight
+                          className="size-4 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
         </div>
       ) : (
         <AdminForbiddenState />

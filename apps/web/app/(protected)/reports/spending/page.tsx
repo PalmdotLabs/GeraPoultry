@@ -184,19 +184,42 @@ export default async function SpendingReportPage({
               <h2 className="text-lg font-semibold tracking-tight">
                 Spending by category
               </h2>
-              <p>
-                <strong>₹{data.data.total_amount} total</strong> ·{' '}
-                {data.data.entry_count} records
-              </p>
+              <dl className="grid gap-3 sm:grid-cols-2">
+                <div className="metric-tile" data-tone="gold">
+                  <dt className="text-sm">Total spending</dt>
+                  <dd className="text-2xl font-semibold tabular-nums">
+                    ₹{data.data.total_amount}
+                  </dd>
+                </div>
+                <div className="metric-tile">
+                  <dt className="text-sm">Matching records</dt>
+                  <dd className="text-2xl font-semibold tabular-nums">
+                    {data.data.entry_count}
+                  </dd>
+                </div>
+              </dl>
               {data.data.categories.length ? (
                 <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                   {data.data.categories.map((category) => (
-                    <li key={category.category_key}>
-                      {spendingCategoryName(
-                        category.category_key,
-                        category.category_name,
-                      )}{' '}
-                      · ₹{category.amount} · {category.entry_count} records
+                    <li
+                      key={category.category_key}
+                      className="flex flex-wrap items-baseline justify-between gap-2 py-2"
+                    >
+                      <span className="font-medium">
+                        {spendingCategoryName(
+                          category.category_key,
+                          category.category_name,
+                        )}
+                      </span>
+                      <span className="flex items-baseline gap-3">
+                        <span className="text-xs text-muted-foreground">
+                          {category.entry_count}{' '}
+                          {category.entry_count === '1' ? 'record' : 'records'}
+                        </span>
+                        <strong className="tabular-nums">
+                          ₹{category.amount}
+                        </strong>
+                      </span>
                     </li>
                   ))}
                 </ul>

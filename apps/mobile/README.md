@@ -36,6 +36,18 @@ Employees with `flocks.mortality.create` can select **Record loss** in a shed an
 
 Employees with `flocks.movement.create` and `farm.setup.read` can select **Move birds** on the source shed. Choose a different configured shed, then enter the date and quantity. After confirmation the app displays the movement reference and reloads both balances. **Retry submission** sends the same movement details and submission ID if the first result is unconfirmed.
 
+## Flock arrival on Android
+
+Open **Today → Register flock arrival** with `flocks.create` and `farm.setup.read`. Enter the batch code, breed, arrival date, age in days or weeks, and total birds housed. Split the birds across configured sheds and allocate the full total before submitting. The server saves the flock and placements together. A confirmed receipt shows the batch code, bird count and reference.
+
+If the first save result is unconfirmed, **Retry submission** reuses the same payload and submission ID while the form is open. Mobile registration covers the arrival and placement entry. Chick purchase details can be recorded through the web workflow.
+
+## Vaccinations on Android
+
+With `flocks.read`, open **Today → View flock counts → [batch] → Vaccinations**. The schedule shows the server's due dates and marks reminders assigned to the signed-in employee. Employees with `flocks.vaccination.create` can record a scheduled dose with a date and optional remarks. After a confirmed save, the app shows its reference and reloads the schedule and reminder status.
+
+For a vaccination recorded against a shed, open **Today → Record shed vaccination** with `flocks.read`, `flocks.vaccination.create`, and `farm.setup.read`. Choose a configured shed and vaccine. This entry has no batch schedule link. Both forms retain the same request and submission ID for an unconfirmed retry while the screen stays open.
+
 ## Native runtime verification boundary
 
 Hosted transport and storage behavior is verified: all seven workspace typechecks, web production build, and mobile authentication/storage tests pass. A real hosted employee with an active profile was authenticated through Supabase and the Next.js session API, returning zero roles and zero permissions. The fixture was deleted afterward with audit history preserved, and its local test-credentials file was removed.
@@ -53,3 +65,7 @@ For egg collection device acceptance, check lookup permissions, missing setup, s
 For flock counts and mortality device acceptance, check read-only access, switching between batches, a confirmed deduction, a loss above the current balance, and an interrupted submission that replays without a second deduction.
 
 For shed movement device acceptance, move birds to a shed that already holds part of the flock and to one that receives this flock for the first time. Check that the flock total stays the same, both shed balances update, and an identical retry posts once.
+
+For flock arrival device acceptance, register one batch split across two sheds and reconcile the placement counts and receipt in the web dashboard. Check missing setup, duplicate sheds, incorrect totals and interrupted submission replay.
+
+For vaccination device acceptance, check read-only schedule access, assigned reminders before and after recording a matching dose, and that a shed-only entry leaves the batch schedule intact. Check interrupted replay and reconcile references in the web dashboard.

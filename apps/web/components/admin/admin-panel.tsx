@@ -6,7 +6,10 @@ export function AdminPanel({ className, ...props }: ComponentProps<'section'>) {
   return (
     <Card
       asChild
-      className={cn('min-w-0 scroll-mt-4 gap-4 p-4 sm:p-5', className)}
+      className={cn(
+        'workspace-panel min-w-0 scroll-mt-4 gap-4 p-4 sm:p-6',
+        className,
+      )}
     >
       <section {...props} />
     </Card>

@@ -1,3 +1,4 @@
+import { currentFarmDate } from '@/lib/server/report-date';
 import { NextResponse } from 'next/server';
 import {
   flockHealthRequestSchema,
@@ -9,6 +10,7 @@ import {
   handleApiError,
   mapRpcError,
   parseJsonBody,
+  parseUuid,
   requireAdministrativeAccess,
   type AdministrativeContext,
 } from '@/lib/server/admin-api';
@@ -64,6 +66,61 @@ function record(
         p_submission_id: input.submissionId,
         p_request_id,
       });
+  }
+}
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(request: Request) {
+  const requestId = crypto.randomUUID();
+  try {
+    const { supabase } = await requireAdministrativeAccess(
+      request,
+      'flocks.read',
+      { requestId },
+    );
+    const requestedFlock = new URL(request.url).searchParams.get('flockId');
+    if (requestedFlock === null) {
+      const { data: vaccines, error } = await supabase
+        .from('vaccines')
+        .select('id,name')
+        .order('name');
+      if (error) throw mapRpcError(error);
+      return NextResponse.json(
+        { data: { vaccines } },
+        { headers: adminResponseHeaders },
+      );
+    }
+
+    const flockId = parseUuid(requestedFlock);
+    const asOf = currentFarmDate();
+    const [flock, schedule] = await Promise.all([
+      supabase.from('flocks').select('id').eq('id', flockId).maybeSingle(),
+      supabase.rpc('get_flock_vaccine_schedule', {
+        p_flock_id: flockId,
+        p_as_of: asOf,
+      }),
+    ]);
+    if (flock.error) throw mapRpcError(flock.error);
+    if (!flock.data) {
+      throw new AdministrativeHttpError(404, 'NOT_FOUND', 'Flock not found.');
+    }
+    if (schedule.error) throw mapRpcError(schedule.error);
+    const doses = schedule.data.map((dose) => ({
+      id: dose.id,
+      vaccineId: dose.vaccine_id,
+      vaccineName: dose.vaccine_name,
+      doseLabel: dose.dose_label,
+      dueDate: dose.due_date,
+      vaccinationDate: dose.vaccination_date,
+      reminderVisible: dose.reminder_visible,
+    }));
+    return NextResponse.json(
+      { data: { asOf, doses } },
+      { headers: adminResponseHeaders },
+    );
+  } catch (caught) {
+    return handleApiError(caught, requestId);
   }
 }
 

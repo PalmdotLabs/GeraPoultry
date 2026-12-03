@@ -1,12 +1,31 @@
 'use client';
 
 import { type ReactNode, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import {
+  BarChart3,
+  ChevronDown,
+  Egg,
+  Factory,
+  Settings2,
+  ShoppingBasket,
+  Sprout,
+  Wallet,
+} from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { AdministrationLink } from './administration-link';
 
 type NavLink = { href: string; label: string; icon: ReactNode };
-type NavGroup = { label: string; links: NavLink[] };
+const areaIcons = {
+  Farm: Sprout,
+  Eggs: Egg,
+  'Feed Mill': Factory,
+  Purchases: ShoppingBasket,
+  Finance: Wallet,
+  Reporting: BarChart3,
+  Administration: Settings2,
+};
+
+type NavGroup = { label: keyof typeof areaIcons; links: NavLink[] };
 
 export function AdministrationNavigation({
   top,
@@ -17,7 +36,10 @@ export function AdministrationNavigation({
 }) {
   const pathname = usePathname();
   return (
-    <nav className="grid gap-1 overflow-y-auto p-1" aria-label="Administration">
+    <nav
+      className="grid auto-rows-min gap-1.5 overflow-y-auto p-1 [scrollbar-width:thin]"
+      aria-label="Administration"
+    >
       {top.map((link) => (
         <AdministrationLink key={link.href} {...link} />
       ))}
@@ -44,6 +66,7 @@ function NavigationGroup({
         : match,
     undefined,
   );
+  const Icon = areaIcons[group.label];
   const open = choice?.pathname === pathname ? choice.open : Boolean(active);
 
   return (
@@ -51,17 +74,23 @@ function NavigationGroup({
       <button
         type="button"
         aria-expanded={open}
-        className="flex min-h-10 w-full items-center justify-between gap-2 rounded-md px-2 text-left text-sm font-semibold hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2 text-left text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground aria-expanded:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         onClick={() => setChoice({ pathname, open: !open })}
       >
-        {group.label}
+        <span className="flex items-center gap-2.5">
+          <Icon
+            className="size-[18px] text-[var(--rail-icon)]"
+            aria-hidden="true"
+          />
+          {group.label}
+        </span>
         <ChevronDown
           className={`size-4 shrink-0 ${open ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
       </button>
       {open && (
-        <div className="ml-2 grid gap-1 border-l pl-2">
+        <div className="mt-1 ml-4 grid gap-0.5 border-l pl-2">
           {group.links.map((link) => (
             <AdministrationLink
               key={link.href}

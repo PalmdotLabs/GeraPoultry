@@ -1,5 +1,6 @@
 import { AdminForbiddenState } from '@/components/admin/admin-states';
-import { AdminPanel } from '@/components/admin/admin-panel';
+import { DestinationCard } from '@/components/admin/destination-card';
+import { Bird, Egg, Warehouse } from 'lucide-react';
 import { PageHeader } from '@/components/admin/page-header';
 import { getAdminAccess } from '@/components/admin/server-access';
 import { WorkspaceAction } from '@/components/admin/workspace-actions';
@@ -27,11 +28,13 @@ export default async function FarmSetupPage() {
         {[
           {
             kind: 'sheds',
+            icon: Warehouse,
             title: 'Sheds',
             description: 'Locations for flocks and daily records.',
           },
           {
             kind: 'breeds',
+            icon: Bird,
             title: 'Breeds',
             description: 'Breeds available when registering a flock.',
           },
@@ -39,21 +42,19 @@ export default async function FarmSetupPage() {
             ? [
                 {
                   kind: 'egg-grades',
+                  icon: Egg,
+                  tone: 'gold',
                   title: 'Egg grades',
                   description: 'Grades for egg collection and stock.',
                 },
               ]
             : []),
-        ].map(({ kind, title, description }) => (
-          <AdminPanel key={kind}>
-            <h2 className="text-lg font-semibold">{title}</h2>
-            <p className="text-sm text-muted-foreground">{description}</p>
-            <div>
-              <WorkspaceAction href={`/farm-setup/${kind}`}>
-                View {title.toLowerCase()}
-              </WorkspaceAction>
-            </div>
-          </AdminPanel>
+        ].map(({ kind, ...destination }) => (
+          <DestinationCard
+            key={kind}
+            href={`/farm-setup/${kind}`}
+            {...destination}
+          />
         ))}
       </div>
     </>

@@ -6,6 +6,7 @@ import {
   Egg,
   Factory,
   House,
+  LogOut,
   Settings,
   ShoppingBasket,
   Sprout,
@@ -32,8 +33,12 @@ import { safeLocalDestination } from '@/lib/navigation';
 function SignOutButton() {
   return (
     <form action="/auth/sign-out" method="post">
-      <Button variant="outline" type="submit">
-        Sign out
+      <Button
+        variant="ghost"
+        type="submit"
+        className="shrink-0 text-muted-foreground"
+      >
+        <LogOut aria-hidden="true" /> Sign out
       </Button>
     </form>
   );
@@ -154,6 +159,11 @@ function WorkspaceNavigation({
       label: 'Purchases',
       links: [
         purchases && {
+          href: '/other-purchases',
+          label: 'Purchase types',
+          icon: <ShoppingBasket />,
+        },
+        purchases && {
           href: '/ingredient-purchases',
           label: 'Ingredients',
           icon: <ShoppingBasket />,
@@ -231,13 +241,14 @@ function WorkspaceNavigation({
         },
       ],
     },
-  ]
+  ] as const;
+  const visibleGroups = groups
     .map(({ label, links }) => ({
       label,
       links: links.filter((link) => link !== false),
     }))
     .filter(({ links }) => links.length);
-  return <AdministrationNavigation top={top} groups={groups} />;
+  return <AdministrationNavigation top={top} groups={visibleGroups} />;
 }
 
 export default async function ProtectedLayout({
@@ -264,20 +275,26 @@ export default async function ProtectedLayout({
   }
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       <a
         href="#main-content"
         className="sr-only z-50 rounded-md bg-card p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Skip to content
       </a>
-      <aside className="relative flex flex-col gap-4 border-b bg-card p-4 lg:sticky lg:top-0 lg:h-dvh lg:border-r lg:border-b-0">
+      <aside className="workspace-rail relative flex flex-col gap-5 border-b p-4 lg:sticky lg:top-0 lg:h-dvh lg:border-r lg:border-b-0">
         <Link
-          className="w-fit rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex w-fit items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
           href="/dashboard"
           aria-label="Gera-G Eggs dashboard"
         >
-          <BrandLogo />
+          <BrandLogo compact />
+          <span className="grid gap-0.5">
+            <span className="text-sm font-bold tracking-wide">Gera-G Eggs</span>
+            <span className="text-xs text-muted-foreground">
+              Farm administration
+            </span>
+          </span>
           <NavigationNotice label="Dashboard" />
         </Link>
         <AdministrationMenu>
@@ -285,7 +302,7 @@ export default async function ProtectedLayout({
             permissions={result.session.permissions}
             isAdmin={result.session.roles.some(({ code }) => code === 'admin')}
           />
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-1 border-t pt-3">
             <AdministrationLink
               href="/account"
               label="Account"
@@ -297,7 +314,7 @@ export default async function ProtectedLayout({
       </aside>
       <main
         id="main-content"
-        className="mx-auto grid w-full min-w-0 max-w-[1310px] grid-cols-[minmax(0,1fr)] content-start gap-4 p-4 sm:p-6 xl:p-10"
+        className="mx-auto grid w-full min-w-0 max-w-[1440px] grid-cols-[minmax(0,1fr)] content-start gap-5 p-4 sm:p-7 xl:px-10 xl:py-8"
       >
         <div
           id="admin-navigation-status"

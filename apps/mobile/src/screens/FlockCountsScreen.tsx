@@ -23,6 +23,7 @@ import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { farmDate } from '../farm/date';
 import { colors } from '../theme';
+import { VaccinationScreen } from './VaccinationScreen';
 
 type Flock = FlockList['flocks'][number];
 type EntryKind = 'mortality' | 'movement';
@@ -65,6 +66,7 @@ interface Props {
   canReadSetup: boolean;
   canRecord: boolean;
   canMove: boolean;
+  canRecordVaccinations: boolean;
   refreshing: boolean;
   refreshError: string | null;
   onClose: () => void;
@@ -76,12 +78,14 @@ export function FlockCountsScreen({
   canReadSetup,
   canRecord,
   canMove,
+  canRecordVaccinations,
   refreshing,
   refreshError,
   onClose,
   onVerify,
 }: Props) {
   const [page, setPage] = useState(1);
+  const [vaccinationsOpen, setVaccinationsOpen] = useState(false);
   const [flock, setFlock] = useState<Flock | null>(null);
   const [result, setResult] = useState<ReadResult | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -258,6 +262,7 @@ export function FlockCountsScreen({
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
+        if (vaccinationsOpen) return false;
         back();
         return true;
       },
@@ -373,6 +378,20 @@ export function FlockCountsScreen({
       posting.current = false;
       setPending(false);
     }
+  }
+
+  if (vaccinationsOpen && flock) {
+    return (
+      <VaccinationScreen
+        apiClient={apiClient}
+        flock={flock}
+        canRecord={canRecordVaccinations}
+        refreshError={refreshError}
+        refreshing={refreshing}
+        onClose={() => setVaccinationsOpen(false)}
+        onVerify={onVerify}
+      />
+    );
   }
 
   return (
@@ -666,6 +685,12 @@ export function FlockCountsScreen({
                   )}
                 </View>
               ))}
+              <AppButton
+                label="Vaccinations"
+                onPress={() => setVaccinationsOpen(true)}
+                disabled={refreshing}
+                variant="secondary"
+              />
               <AppButton
                 label="Refresh counts"
                 onPress={reload}

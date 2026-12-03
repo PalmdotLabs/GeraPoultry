@@ -27,6 +27,8 @@ The Fieldbook admin page at `/farm-setup` lists both lookups and lets the system
 
 In Fieldbook, open **Flocks** to view arrivals and their original shed allocations. **Register flock** uses the configured breed and shed lists, shows the running allocation total, and preserves the submission ID on an unchanged retry while the form is open. Registering from the web dashboard requires `flocks.create` and `farm.setup.read`. Viewing arrivals requires `flocks.read`. Browser checks verified these boundaries and the split, missing-setup and retry flows through the production-mode web app with an isolated Data API fixture.
 
+On Android, employees with `flocks.create` and `farm.setup.read` can open **Today → Register flock arrival** to register a batch and allocate birds across sheds. The shared API validates the total and saves the arrival and placements together. Android device acceptance is pending. See the [employee app runbook](../../apps/mobile/README.md#flock-arrival-on-android).
+
 Users with purchase-recording access can include the chick supplier, purchase date and cost in flock registration. The purchase uses the same arrival and shed placements. See [the purchase workflow](purchases-feed-mill-costing.md#web-medicine-vaccine-and-chick-purchases) for the atomic posting and replay checks.
 
 ## Mortality and current counts
@@ -68,6 +70,8 @@ The owner deferred these topics because they were outside the original walkthrou
 - Confirm any collection uniqueness rules by date, shift, shed, batch and grade. Submission replay protection is required independently.
 
 ## Follow-on flock work
+
+On Android, the selected flock's **Vaccinations** screen shows the server schedule and assigned reminders. After a scheduled dose is recorded, the app reloads the schedule to reflect the server's completion and reminder status. **Today → Record shed vaccination** submits a shed-only entry. Mobile device acceptance is pending. See the [employee app runbook](../../apps/mobile/README.md#vaccinations-on-android).
 
 On Android, choose **Move birds** from a source shed on the flock counts screen with `flocks.movement.create` and `farm.setup.read`. The destination picker includes configured sheds that have yet to receive the flock. Confirmed movements reload the flock and shed balances. Device acceptance is pending.
 

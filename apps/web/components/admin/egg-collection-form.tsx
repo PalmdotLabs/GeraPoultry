@@ -358,11 +358,18 @@ function EggCollectionFields({
           </p>
           {qualityKeys.map((quality) => (
             <FormSection
-              className="rounded-lg border bg-muted/30 p-3 sm:p-4 [&>legend]:px-1"
+              data-tone={
+                quality === 'cracked'
+                  ? 'clay'
+                  : quality === 'dirty'
+                    ? 'gold'
+                    : undefined
+              }
+              className="rounded-xl border bg-[var(--tone-wash,var(--sage))]/50 p-3 sm:p-4 [&>legend]:px-1"
               key={quality}
             >
               <legend>{qualities[quality]}</legend>
-              <FormFields>
+              <FormFields className="grid-cols-2">
                 {(['trays', 'looseEggs'] as const).map((key) => {
                   const id = `egg-${quality}-${key}`;
                   const label = key === 'trays' ? 'Trays' : 'Loose eggs';
@@ -395,7 +402,10 @@ function EggCollectionFields({
               </FormFields>
             </FormSection>
           ))}
-          <p className="text-lg font-semibold tabular-nums" role="status">
+          <p
+            className="metric-tile w-fit text-lg font-semibold tabular-nums"
+            role="status"
+          >
             {total.toLocaleString('en-IN')} total eggs
           </p>
         </FormSection>

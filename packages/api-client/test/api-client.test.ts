@@ -556,3 +556,81 @@ test('hen-day requests distinguish an omitted laying-hen count from zero', async
   );
   assert.deepEqual(seen, [basePath, basePath + '&liveLayingHens=0']);
 });
+
+test('vaccination reads preserve optional dates and writes distinguish scheduled doses from shed-only entries', async () => {
+  const dose = {
+    id: roleId,
+    vaccineId: permissionId,
+    vaccineName: 'Configured vaccine',
+    doseLabel: 'Dose 1',
+    dueDate: '2026-12-04',
+    vaccinationDate: null,
+    reminderVisible: true,
+  };
+  const scheduled = {
+    action: 'vaccination',
+    flockId: userId,
+    scheduleId: dose.id,
+    vaccineId: dose.vaccineId,
+    date: '2026-12-03',
+    submissionId: requestId,
+  } as const;
+  const shedOnly = {
+    action: 'vaccination',
+    shedId: roleId,
+    vaccineId: dose.vaccineId,
+    date: '2026-12-03',
+    submissionId: 'f1a97b99-35ac-4eef-a024-7a4b75810fdd',
+  } as const;
+  let completed = false;
+  const fetchMock: typeof fetch = async (input, init) => {
+    assert.equal(
+      new Headers(init?.headers).get('authorization'),
+      'Bearer test-token',
+    );
+    if (init?.method === 'POST') {
+      assert.equal(input, '/api/v1/flock-health');
+      const body = JSON.parse(String(init.body));
+      if ('scheduleId' in body) {
+        assert.deepEqual(body, scheduled);
+        completed = true;
+      } else {
+        assert.deepEqual(body, shedOnly);
+      }
+      return Response.json({ data: { id: requestId } }, { status: 201 });
+    }
+    if (input === '/api/v1/flock-health') {
+      return Response.json({
+        data: { vaccines: [{ id: dose.vaccineId, name: dose.vaccineName }] },
+      });
+    }
+    assert.equal(input, `/api/v1/flock-health?flockId=${userId}`);
+    const schedule = {
+      asOf: '2026-12-03',
+      doses: [
+        completed
+          ? { ...dose, vaccinationDate: scheduled.date, reminderVisible: false }
+          : dose,
+        { ...dose, id: requestId, dueDate: null, reminderVisible: false },
+      ],
+    };
+    return Response.json({ data: schedule });
+  };
+  const client = createApiClient({
+    fetch: fetchMock,
+    getAccessToken: () => 'test-token',
+  });
+  assert.deepEqual(await client.listVaccines(), [
+    { id: dose.vaccineId, name: dose.vaccineName },
+  ]);
+  assert.deepEqual(await client.recordFlockHealth(shedOnly), { id: requestId });
+  const before = await client.getFlockVaccinationSchedule(userId);
+  assert.equal(before.doses[0]?.reminderVisible, true);
+  assert.equal(before.doses[1]?.dueDate, null);
+  assert.deepEqual(await client.recordFlockHealth(scheduled), {
+    id: requestId,
+  });
+  const after = await client.getFlockVaccinationSchedule(userId);
+  assert.equal(after.doses[0]?.vaccinationDate, scheduled.date);
+  assert.equal(after.doses[0]?.reminderVisible, false);
+});

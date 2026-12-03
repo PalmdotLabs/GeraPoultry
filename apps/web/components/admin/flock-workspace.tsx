@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export function FlockPageHeading({ register }: { register?: boolean }) {
   return (
-    <header className="mb-4">
+    <header className="workspace-heading mb-2">
       {register && (
         <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3">
           <Link href="/flocks">

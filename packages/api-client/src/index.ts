@@ -12,6 +12,7 @@ import {
   feedProductionResponseSchema,
   flockHealthResponseSchema,
   flockLiveCountsResponseSchema,
+  flockVaccinationScheduleResponseSchema,
   getUserResponseSchema,
   henDayResponseSchema,
   inviteUserResponseSchema,
@@ -31,6 +32,7 @@ import {
   setUserActiveResponseSchema,
   setUserRolesResponseSchema,
   updateRoleResponseSchema,
+  vaccineCatalogResponseSchema,
   type ApiErrorCode,
   type ApiErrorIssue,
   type AuditEventList,
@@ -51,6 +53,7 @@ import {
   type FlockHealthRequest,
   type FlockLiveCounts,
   type FlockMovementList,
+  type FlockVaccinationSchedule,
   type HenDayQuery,
   type HenDayReport,
   type InviteUserRequest,
@@ -144,6 +147,11 @@ export interface ApiClient {
     input: IngredientPurchaseRequest,
     options?: RequestOptions,
   ): Promise<{ id: string }>;
+  getFlockVaccinationSchedule(
+    flockId: string,
+    options?: RequestOptions,
+  ): Promise<FlockVaccinationSchedule>;
+  listVaccines(options?: RequestOptions): Promise<FarmSetupRecord[]>;
   recordFlockHealth(
     input: FlockHealthRequest,
     options?: RequestOptions,
@@ -458,6 +466,26 @@ export const createApiClient = ({
         },
         input,
       ),
+
+    getFlockVaccinationSchedule: (flockId, { signal } = {}) =>
+      request(
+        `/api/v1/flock-health?flockId=${encodeURIComponent(flockId)}`,
+        'GET',
+        signal,
+        (payload, status) => {
+          const result =
+            flockVaccinationScheduleResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+      ),
+
+    listVaccines: ({ signal } = {}) =>
+      request('/api/v1/flock-health', 'GET', signal, (payload, status) => {
+        const result = vaccineCatalogResponseSchema.safeParse(payload);
+        if (!result.success) throw invalidResponse(status);
+        return result.data.data.vaccines;
+      }),
 
     recordFlockHealth: (input, { signal } = {}) =>
       request(

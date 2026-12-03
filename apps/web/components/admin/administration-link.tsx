@@ -47,11 +47,11 @@ export function AdministrationLink({
     <Button
       asChild
       variant="ghost"
-      className="h-auto min-h-10 justify-start px-2 text-left whitespace-normal text-muted-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+      className="h-auto min-h-10 justify-start gap-2.5 rounded-lg px-2 text-left whitespace-normal text-muted-foreground aria-[current=page]:bg-[var(--rail-selected)] aria-[current=page]:text-[var(--rail-selected-ink)]"
     >
       <Link href={href} aria-current={current ? 'page' : undefined}>
         <span
-          className="grid size-5 shrink-0 place-items-center [&>svg]:size-5"
+          className="grid size-5 shrink-0 place-items-center [&>svg]:size-[17px]"
           aria-hidden="true"
         >
           {icon}

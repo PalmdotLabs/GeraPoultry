@@ -13,9 +13,9 @@ export function AdministrationMenu({ children }: { children: ReactNode }) {
   return (
     <>
       <Button
-        className="absolute top-5 right-4 lg:hidden"
+        className="absolute top-4 right-4 h-10 rounded-lg border border-[var(--line)] bg-[var(--sage)] text-foreground lg:hidden"
         type="button"
-        variant="outline"
+        variant="ghost"
         aria-expanded={open}
         aria-controls="administration-menu"
         onClick={() => setOpenPath(open ? null : path)}

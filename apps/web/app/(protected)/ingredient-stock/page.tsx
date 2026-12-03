@@ -1,3 +1,5 @@
+import { AlertTriangle, Wheat } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { redirect } from 'next/navigation';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { AdminTable } from '@/components/admin/admin-table';
@@ -50,6 +52,24 @@ export default async function IngredientStockPage() {
         />
       ) : (
         <AdminPanel>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 className="flex items-center gap-3 text-lg font-semibold">
+              <span className="area-icon size-9">
+                <Wheat className="size-5" aria-hidden="true" />
+              </span>
+              Ingredient balances
+            </h2>
+            {data.length > 0 && (
+              <span
+                data-tone="gold"
+                className="flex items-center gap-2 rounded-full bg-[var(--tone-wash)] px-3 py-1.5 text-sm font-medium text-[var(--tone-ink)]"
+              >
+                <AlertTriangle className="size-4" aria-hidden="true" />
+                {data.filter(({ low_stock }) => low_stock).length} below
+                threshold
+              </span>
+            )}
+          </div>
           {data.length ? (
             <AdminTable aria-label="Ingredient stock">
               <thead>
@@ -62,13 +82,31 @@ export default async function IngredientStockPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.map(
-                  ({ id, name, quantity_kg, low_stock_kg, low_stock }) => (
+                {[...data]
+                  .sort(
+                    (left, right) =>
+                      Number(Boolean(right.low_stock)) -
+                      Number(Boolean(left.low_stock)),
+                  )
+                  .map(({ id, name, quantity_kg, low_stock_kg, low_stock }) => (
                     <tr key={id}>
                       <td>{name}</td>
-                      <td>{quantity_kg}</td>
+                      <td className="font-semibold tabular-nums">
+                        {quantity_kg}
+                      </td>
                       <td>{low_stock_kg ?? 'Off'}</td>
-                      <td>{low_stock ? 'Low stock' : '—'}</td>
+                      <td>
+                        {low_stock ? (
+                          <Badge
+                            data-tone="gold"
+                            className="bg-[var(--tone-wash)] text-[var(--tone-ink)]"
+                          >
+                            Low stock
+                          </Badge>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
                       {canCreate && (
                         <td>
                           <WorkspaceAction
@@ -79,8 +117,7 @@ export default async function IngredientStockPage() {
                         </td>
                       )}
                     </tr>
-                  ),
-                )}
+                  ))}
               </tbody>
             </AdminTable>
           ) : (

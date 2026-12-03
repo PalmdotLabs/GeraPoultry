@@ -2,7 +2,45 @@ import { getCookieSession } from '@/lib/server/session-context';
 import { redirect } from 'next/navigation';
 import { PageHeader } from '@/components/admin/page-header';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
-import { WorkspaceAction } from '@/components/admin/workspace-actions';
+import { Bird, Egg, Grid2X2, Syringe, Wheat } from 'lucide-react';
+import { DestinationCard } from '@/components/admin/destination-card';
+
+const categories = [
+  {
+    href: '/ingredient-purchases',
+    title: 'Ingredients',
+    description: 'Receive feed ingredients by supplier and quantity.',
+    icon: Wheat,
+    tone: 'gold',
+  },
+  {
+    href: '/medicine-purchases',
+    title: 'Medicines and vaccines',
+    description: 'Review and record supplier purchases for flock care.',
+    icon: Syringe,
+    tone: 'blue',
+  },
+  {
+    href: '/chick-purchases',
+    title: 'Chicks',
+    description: 'Link purchase costs and suppliers to flock arrivals.',
+    icon: Bird,
+  },
+  {
+    href: '/egg-purchases',
+    title: 'Eggs',
+    description: 'Receive externally sourced eggs into stock by grade.',
+    icon: Egg,
+    tone: 'gold',
+  },
+  {
+    href: '/paper-tray-purchases',
+    title: 'Paper trays',
+    description: 'Record purchases of disposable trays.',
+    icon: Grid2X2,
+    tone: 'clay',
+  },
+];
 
 export const metadata = { title: 'Purchases' };
 
@@ -23,18 +61,10 @@ export default async function OtherPurchasesPage() {
         title="Purchases"
         description="Choose the type of purchase you want to review or record."
       />
-      <div className="flex flex-wrap gap-2">
-        <WorkspaceAction href="/ingredient-purchases">
-          Ingredients
-        </WorkspaceAction>
-        <WorkspaceAction href="/medicine-purchases">
-          Medicines and vaccines
-        </WorkspaceAction>
-        <WorkspaceAction href="/chick-purchases">Chicks</WorkspaceAction>
-        <WorkspaceAction href="/egg-purchases">Eggs</WorkspaceAction>
-        <WorkspaceAction href="/paper-tray-purchases">
-          Paper trays
-        </WorkspaceAction>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {categories.map((category) => (
+          <DestinationCard key={category.href} {...category} />
+        ))}
       </div>
     </>
   );

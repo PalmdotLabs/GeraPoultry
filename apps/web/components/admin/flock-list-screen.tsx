@@ -1,5 +1,11 @@
 import Link from 'next/link';
-import { ArrowRight, ChevronLeft, ChevronRight, Layers3 } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Bird,
+  Warehouse,
+} from 'lucide-react';
 import type { AuthenticatedSession } from '@/lib/server/session-context';
 import { AdministrativeHttpError } from '@/lib/server/admin-api';
 import { listFlocks, listFarmSetup } from '@/lib/server/farm-lists';
@@ -93,9 +99,16 @@ export async function FlockListScreen({
   );
 
   return (
-    <Card className="min-w-0 gap-0 py-0">
+    <Card className="min-w-0 overflow-hidden rounded-2xl gap-0 py-0">
       <CardHeader className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
-        <CardTitle role="heading" aria-level={2}>
+        <CardTitle
+          role="heading"
+          aria-level={2}
+          className="flex items-center gap-3"
+        >
+          <span className="area-icon size-9">
+            <Warehouse className="size-5" aria-hidden="true" />
+          </span>
           Arrivals
         </CardTitle>
         <Badge variant="secondary">
@@ -114,10 +127,10 @@ export async function FlockListScreen({
         )}
       {flocks.length === 0 ? (
         <CardContent className="border-t p-0">
-          <Empty className="min-h-68">
-            <EmptyHeader>
+          <Empty className="min-h-60 items-start bg-gradient-to-br from-muted/40 to-transparent text-left">
+            <EmptyHeader className="items-start text-left">
               <EmptyMedia variant="icon" className="size-12 rounded-xl">
-                <Layers3 aria-hidden="true" />
+                <Bird aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>
                 {total ? 'No arrivals on this page' : 'No flock arrivals yet'}
@@ -130,14 +143,14 @@ export async function FlockListScreen({
               )}
             </EmptyHeader>
             {total > 0 ? (
-              <EmptyContent>
+              <EmptyContent className="items-start">
                 <Button asChild variant="outline">
                   <Link href="/flocks">Go to first page</Link>
                 </Button>
               </EmptyContent>
             ) : (
               canRegister && (
-                <EmptyContent>
+                <EmptyContent className="items-start">
                   <RegisterFlockLink />
                 </EmptyContent>
               )
@@ -202,7 +215,10 @@ export async function FlockListScreen({
                       {flock.placements
                         .filter(({ birdCount }) => birdCount > 0)
                         .map(({ shedId, birdCount }) => (
-                          <li key={shedId} className="wrap-anywhere">
+                          <li
+                            key={shedId}
+                            className="w-fit rounded-md bg-muted/60 px-2 py-1 wrap-anywhere"
+                          >
                             {shedNames.get(shedId) ?? shedId}
                             {' · '}
                             <span className="font-medium tabular-nums">

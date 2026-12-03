@@ -121,10 +121,14 @@ export default async function EggProductionPage({
         <AdminPanel aria-label="Egg production results">
           <h2 className="text-lg font-semibold">Period totals</h2>
           <dl className="grid grid-cols-2 gap-4 md:grid-cols-4 tabular-nums">
-            {counts.map(([key, label]) => (
-              <div key={key}>
-                <dt className="text-sm text-muted-foreground">{label}</dt>
-                <dd className="text-xl font-semibold">
+            {counts.map(([key, label], index) => (
+              <div
+                key={key}
+                className="metric-tile"
+                data-tone={[undefined, 'clay', 'gold', 'blue'][index]}
+              >
+                <dt className="text-sm">{label}</dt>
+                <dd className="text-2xl font-semibold">
                   {formatCount(report[key])}
                 </dd>
               </div>

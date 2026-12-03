@@ -8,7 +8,9 @@ import { RoleList } from '../components/RoleList';
 import { colors } from '../theme';
 import { EggCollectionRecords } from './EggCollectionRecords';
 import { EggCollectionScreen } from './EggCollectionScreen';
+import { FlockArrivalScreen } from './FlockArrivalScreen';
 import { FlockCountsScreen } from './FlockCountsScreen';
+import { VaccinationScreen } from './VaccinationScreen';
 
 const tabLabels = { today: 'Today', records: 'Records', account: 'Account' };
 type Tab = keyof typeof tabLabels;
@@ -27,17 +29,24 @@ export function EmployeeShell({
   refreshError,
 }: EmployeeShellProps) {
   const [tab, setTab] = useState<Tab>('today');
-  const [task, setTask] = useState<'eggCollection' | 'flockCounts' | null>(
-    null,
-  );
+  const [task, setTask] = useState<
+    'eggCollection' | 'flockCounts' | 'flockArrival' | 'shedVaccination' | null
+  >(null);
   const { apiClient, refresh, signOut } = useAuth();
   const canReadFlocks = account.permissions.includes('flocks.read');
+  const canRecordVaccinations = account.permissions.includes(
+    'flocks.vaccination.create',
+  );
   const canReadSetup = account.permissions.includes('farm.setup.read');
   const canReadCollections = account.permissions.includes(
     'eggs.collection.read',
   );
   const canCollect =
     canReadSetup && account.permissions.includes('eggs.collection.create');
+  const canRegisterFlock =
+    canReadSetup && account.permissions.includes('flocks.create');
+  const canRecordShedVaccination =
+    canReadFlocks && canReadSetup && canRecordVaccinations;
   const activeTab = tab === 'records' && !canReadCollections ? 'today' : tab;
   const destinations: Tab[] = canReadCollections
     ? ['today', 'records', 'account']
@@ -65,6 +74,32 @@ export function EmployeeShell({
     );
   }
 
+  if (task === 'flockArrival' && canRegisterFlock && apiClient) {
+    return (
+      <FlockArrivalScreen
+        apiClient={apiClient}
+        refreshing={refreshing}
+        refreshError={refreshError}
+        onClose={() => setTask(null)}
+        onVerify={refresh}
+        onViewFlocks={canReadFlocks ? () => setTask('flockCounts') : undefined}
+      />
+    );
+  }
+
+  if (task === 'shedVaccination' && canRecordShedVaccination && apiClient) {
+    return (
+      <VaccinationScreen
+        apiClient={apiClient}
+        canRecord={canRecordVaccinations}
+        refreshError={refreshError}
+        refreshing={refreshing}
+        onClose={() => setTask(null)}
+        onVerify={refresh}
+      />
+    );
+  }
+
   if (task === 'flockCounts' && canReadFlocks && apiClient) {
     return (
       <FlockCountsScreen
@@ -72,6 +107,7 @@ export function EmployeeShell({
         canReadSetup={canReadSetup}
         canRecord={account.permissions.includes('flocks.mortality.create')}
         canMove={account.permissions.includes('flocks.movement.create')}
+        canRecordVaccinations={canRecordVaccinations}
         refreshing={refreshing}
         refreshError={refreshError}
         onClose={() => setTask(null)}
@@ -133,7 +169,25 @@ export function EmployeeShell({
                   variant={canCollect ? 'secondary' : 'primary'}
                 />
               )}
-              {!canCollect && !canReadFlocks && (
+              {canRegisterFlock && (
+                <AppButton
+                  disabled={refreshing || !!refreshError}
+                  label="Register flock arrival"
+                  onPress={() => setTask('flockArrival')}
+                  variant={
+                    canCollect || canReadFlocks ? 'secondary' : 'primary'
+                  }
+                />
+              )}
+              {canRecordShedVaccination && (
+                <AppButton
+                  disabled={refreshing || !!refreshError}
+                  label="Record shed vaccination"
+                  onPress={() => setTask('shedVaccination')}
+                  variant="secondary"
+                />
+              )}
+              {!canCollect && !canReadFlocks && !canRegisterFlock && (
                 <Text style={styles.body}>
                   No daily tasks are available for your account.
                 </Text>

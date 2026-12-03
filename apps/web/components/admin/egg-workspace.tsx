@@ -363,11 +363,24 @@ async function receivablesPanel(
         (!receivables?.data?.length ? (
           <EmptyRecords>No outstanding customer balances.</EmptyRecords>
         ) : (
-          <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {receivables.data.map((row) => (
-              <li key={row.customer_id}>
-                {row.customer_name} · ₹{row.outstanding} outstanding · ₹
-                {row.overdue_amount} overdue
+              <li key={row.customer_id} className="metric-tile">
+                <h3 className="text-sm font-semibold">{row.customer_name}</h3>
+                <dl className="mt-1 flex flex-wrap gap-3">
+                  <div>
+                    <dt className="text-xs">Outstanding</dt>
+                    <dd className="font-semibold tabular-nums">
+                      ₹{row.outstanding}
+                    </dd>
+                  </div>
+                  <div data-tone="clay" className="text-[var(--tone-ink)]">
+                    <dt className="text-xs">Overdue</dt>
+                    <dd className="font-semibold tabular-nums">
+                      ₹{row.overdue_amount}
+                    </dd>
+                  </div>
+                </dl>
               </li>
             ))}
           </ul>

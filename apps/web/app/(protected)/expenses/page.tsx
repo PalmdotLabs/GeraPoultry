@@ -135,10 +135,17 @@ export default async function ExpensesPage({
               ) : (
                 <>
                   <h3 className="text-sm font-semibold">Category totals</h3>
-                  <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
+                  <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {totals.data.map((row) => (
-                      <li key={row.category_id}>
-                        {row.category_name} · ₹{row.total_amount}
+                      <li
+                        key={row.category_id}
+                        data-tone="gold"
+                        className="metric-tile"
+                      >
+                        <span className="text-sm">{row.category_name}</span>
+                        <strong className="text-2xl tabular-nums">
+                          ₹{row.total_amount}
+                        </strong>
                       </li>
                     ))}
                   </ul>

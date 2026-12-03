@@ -1,3 +1,9 @@
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Boxes,
+  Snowflake,
+} from 'lucide-react';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { SetupRequired, WorkspaceAction } from './workspace-actions';
 import { cache } from 'react';
@@ -147,7 +153,7 @@ async function stockByGrade(db: FarmDatabase, canMove: boolean) {
   if (stock.error || settings.error) return <EggRecordsUnavailable />;
   return (
     <>
-      <p>
+      <p className="text-sm text-muted-foreground">
         Dirty or stained eggs are{' '}
         {settings.data.include_dirty ? 'included in' : 'excluded from'} these
         totals.
@@ -155,47 +161,111 @@ async function stockByGrade(db: FarmDatabase, canMove: boolean) {
       {stock.data.length === 0 ? (
         <EmptyRecords>No egg grades have been configured.</EmptyRecords>
       ) : (
-        (
-          [
-            ['available', 'Available stock'],
-            ['cold', 'Cold storage'],
-          ] as const
-        ).map(([location, label]) => (
-          <div key={location}>
-            <h3 className="text-sm font-semibold">{label}</h3>
-            <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
-              {stock.data
-                .filter((row) => row.location === location)
-                .map((row) => (
-                  <li
-                    className="flex flex-wrap items-center justify-between gap-3 py-2"
-                    key={row.grade_id}
-                  >
-                    <div>
-                      <strong>
-                        {row.grade_name} · {row.stock_count} eggs
-                      </strong>
-                      <p className="text-muted-foreground">
-                        Good farm eggs {row.farm_good_count} · Dirty or stained{' '}
-                        {row.farm_dirty_count} · Purchased {row.purchased_count}
-                      </p>
-                    </div>
-                    {canMove &&
-                      (Number(row.stock_count) > 0 ||
-                        Number(row.farm_dirty_count) > 0) && (
-                        <WorkspaceAction
-                          href={`/egg-stock?entry=new&direction=${location === 'cold' ? 'recover' : 'store'}&grade=${row.grade_id}`}
-                        >
-                          {location === 'cold'
-                            ? 'Recover eggs'
-                            : 'Move to cold storage'}
-                        </WorkspaceAction>
-                      )}
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ))
+        <div className="grid min-w-0 gap-4 md:grid-cols-2">
+          {(
+            [
+              {
+                location: 'available',
+                label: 'Available stock',
+                icon: Boxes,
+                tone: 'gold',
+                action: 'Move to cold storage',
+                direction: 'store',
+                arrow: ArrowDownToLine,
+              },
+              {
+                location: 'cold',
+                label: 'Cold storage',
+                icon: Snowflake,
+                tone: 'blue',
+                action: 'Recover eggs',
+                direction: 'recover',
+                arrow: ArrowUpFromLine,
+              },
+            ] as const
+          ).map(
+            ({
+              location,
+              label,
+              icon: Icon,
+              tone,
+              action,
+              direction,
+              arrow: Arrow,
+            }) => {
+              const rows = stock.data.filter(
+                (row) => row.location === location,
+              );
+              const format = new Intl.NumberFormat('en-IN');
+              const total = rows.reduce(
+                (count, row) => count + BigInt(row.stock_count),
+                0n,
+              );
+              return (
+                <section
+                  key={location}
+                  data-tone={tone}
+                  className="min-w-0 overflow-hidden rounded-xl border"
+                >
+                  <div className="flex flex-wrap items-center gap-3 bg-[var(--tone-wash)] p-4 text-[var(--tone-ink)]">
+                    <Icon className="size-5 shrink-0" aria-hidden="true" />
+                    <h3 className="text-sm font-semibold">{label}</h3>
+                    <p className="ml-auto text-2xl font-semibold tabular-nums">
+                      {format.format(total)}{' '}
+                      <span className="text-sm font-medium">eggs</span>
+                    </p>
+                  </div>
+                  <ul className="grid divide-y">
+                    {rows.map((row) => (
+                      <li
+                        className="grid gap-3 p-4 wrap-anywhere"
+                        key={row.grade_id}
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <strong className="text-sm">{row.grade_name}</strong>
+                          <span className="text-lg font-semibold tabular-nums">
+                            {format.format(BigInt(row.stock_count))}
+                          </span>
+                        </div>
+                        <dl className="grid grid-cols-3 gap-1 text-xs text-muted-foreground">
+                          <div>
+                            <dt>Good farm</dt>
+                            <dd className="mt-1 font-semibold text-foreground">
+                              {format.format(BigInt(row.farm_good_count))}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Dirty or stained</dt>
+                            <dd className="mt-1 font-semibold text-foreground">
+                              {format.format(BigInt(row.farm_dirty_count))}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Purchased</dt>
+                            <dd className="mt-1 font-semibold text-foreground">
+                              {format.format(BigInt(row.purchased_count))}
+                            </dd>
+                          </div>
+                        </dl>
+                        {canMove &&
+                          (Number(row.stock_count) > 0 ||
+                            Number(row.farm_dirty_count) > 0) && (
+                            <div>
+                              <WorkspaceAction
+                                href={`/egg-stock?entry=new&direction=${direction}&grade=${row.grade_id}`}
+                              >
+                                <Arrow aria-hidden="true" /> {action}
+                              </WorkspaceAction>
+                            </div>
+                          )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            },
+          )}
+        </div>
       )}
     </>
   );

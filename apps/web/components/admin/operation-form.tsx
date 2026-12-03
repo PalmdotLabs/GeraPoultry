@@ -87,7 +87,7 @@ export function OperationForm<Input>({
 
   return (
     <form
-      className="grid min-w-0 gap-4"
+      className="operation-form grid min-w-0 gap-4"
       method="post"
       onSubmit={save}
       onChange={() => {
@@ -108,9 +108,11 @@ export function OperationForm<Input>({
       <FormSection disabled={pending}>
         <legend className="sr-only">{label}</legend>
         <FormFields>{children}</FormFields>
-        <Button className="justify-self-start" type="submit">
-          {pending ? 'Saving…' : label}
-        </Button>
+        <div className="flex border-t pt-4 sm:justify-end">
+          <Button className="max-sm:w-full" type="submit">
+            {pending ? 'Saving…' : label}
+          </Button>
+        </div>
       </FormSection>
     </form>
   );

@@ -26,18 +26,24 @@
 
 :root {
   color-scheme: light;
-  --forest: #526540;
-  --forest-strong: #3f5131;
-  --forest-on: #fffdf6;
-  --ink: #29352a;
-  --muted: #697364;
-  --paper: #f0efe5;
-  --surface: #fffdf6;
-  --sage: #e7eadc;
+  --forest: #315c45;
+  --forest-strong: #274c39;
+  --forest-on: #fffdf8;
+  --ink: #25332b;
+  --muted: #546356;
+  --paper: #f5f2e8;
+  --surface: #fffdf8;
+  --sage: #e7ede1;
   --sage-strong: #d6ddc6;
-  --line: #dfe2d5;
+  --line: #e2e0d4;
   --field-line: #a7af9d;
-  --clay: #9d5e40;
+  --clay: #934929;
+  --gold-wash: #fbefd3;
+  --gold-ink: #795012;
+  --blue-wash: #e3edf1;
+  --blue-ink: #305b6c;
+  --clay-wash: #f7e9de;
+  --heading-marker: #c5a35e;
   --danger: #a23e37;
   --danger-wash: #f8e9e4;
   --success: #3f693e;
@@ -46,18 +52,24 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --forest: #91a77b;
-    --forest-strong: #b5c7a2;
+    --forest: #aace9e;
+    --forest-strong: #c4dfb7;
     --forest-on: #1a2519;
     --ink: #edf0e7;
     --muted: #b3bbad;
-    --paper: #1c241d;
-    --surface: #252e25;
-    --sage: #344130;
+    --paper: #1b231f;
+    --surface: #242f29;
+    --sage: #304238;
     --sage-strong: #485641;
     --line: #3b4639;
     --field-line: #71806a;
-    --clay: #e2a17e;
+    --clay: #efb594;
+    --gold-wash: #473a25;
+    --gold-ink: #f0d29b;
+    --blue-wash: #283d47;
+    --blue-ink: #abdbe9;
+    --clay-wash: #473329;
+    --heading-marker: #d6b46e;
     --danger: #f0a098;
     --danger-wash: #462c2a;
     --success: #b1d4a9;
@@ -86,5 +98,137 @@
 
   [data-slot='button']:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+@layer components {
+  .workspace-rail {
+    --ink: #f8f5e9;
+    --muted: #c0cbbc;
+    --surface: #20332b;
+    --sage: #31483a;
+    --line: #415347;
+    --forest-strong: #e5bf71;
+    --rail-icon: #e3bd77;
+    --rail-selected: #f1deaf;
+    --rail-selected-ink: #302b20;
+    color: var(--ink);
+    background: linear-gradient(172deg, #233a30, #172920 86%);
+  }
+
+  .workspace-heading {
+    padding-block: 0.375rem 1.125rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .workspace-heading h1,
+  .dashboard-hero h1,
+  .auth-card h1 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 500;
+    letter-spacing: -0.045em;
+  }
+
+  .workspace-panel {
+    border-radius: 1rem;
+    box-shadow: 0 2px 7px #2b352709;
+  }
+
+  .workspace-panel > h2:first-child {
+    display: flex;
+    align-items: baseline;
+    gap: 0.65rem;
+  }
+
+  .workspace-panel > h2:first-child::before {
+    content: '';
+    width: 0.3rem;
+    height: 0.78em;
+    border-radius: 1rem;
+    flex: none;
+    background: var(--heading-marker);
+  }
+
+  .area-icon {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    border-radius: 0.7rem;
+    color: var(--tone-ink, var(--forest-strong));
+    background: var(--tone-wash, var(--sage));
+  }
+
+  [data-tone='gold'] {
+    --tone-wash: var(--gold-wash);
+    --tone-ink: var(--gold-ink);
+  }
+
+  [data-tone='blue'] {
+    --tone-wash: var(--blue-wash);
+    --tone-ink: var(--blue-ink);
+  }
+
+  [data-tone='clay'] {
+    --tone-wash: var(--clay-wash);
+    --tone-ink: var(--clay);
+  }
+
+  .empty-records {
+    background: color-mix(in srgb, var(--sage) 45%, var(--surface));
+  }
+
+  .operation-form > fieldset {
+    gap: 1.5rem;
+  }
+
+  .dashboard-hero,
+  .auth-image {
+    background: #20372e url('/branding/farm-eggs.jpg') right 54% / auto 160%
+      no-repeat;
+    color: #fffaed;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .dashboard-hero::before,
+  .auth-image::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    content: '';
+    background: linear-gradient(
+      90deg,
+      #1c332a 22%,
+      #1c332af2 40%,
+      #1c332a24 83%
+    );
+  }
+
+  .auth-image {
+    background-size: cover;
+  }
+
+  .auth-image::before {
+    background: linear-gradient(0deg, #192d24eb, transparent 85%);
+  }
+
+  @media (max-width: 639px) {
+    .dashboard-hero::before {
+      background: linear-gradient(90deg, #1c332a, #1c332ad9 78%, #1c332a80);
+    }
+  }
+}
+
+@layer components {
+  .metric-tile {
+    display: grid;
+    min-width: 0;
+    gap: 0.35rem;
+    padding: 0.85rem 1rem;
+    overflow-wrap: anywhere;
+    border-radius: 0.75rem;
+    background: var(--tone-wash, var(--sage));
+    color: var(--tone-ink, var(--forest-strong));
   }
 }

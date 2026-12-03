@@ -6,7 +6,19 @@ import { redirect } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
 import { spendingReportSchema } from '@poultry/validation';
 import { AdminLoadingState } from '@/components/admin/admin-states';
-import { PageHeader } from '@/components/admin/page-header';
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  Boxes,
+  CalendarDays,
+  Egg,
+  Factory,
+  Sprout,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { reportLinks } from '@/lib/report-links';
 import { currentFarmDate } from '@/lib/server/report-date';
 import {
@@ -23,24 +35,73 @@ function Insight({
   detail,
   href,
   linkLabel,
+  icon: Icon,
+  tone,
 }: {
   title: string;
   value?: ReactNode;
   detail: string;
   href: string;
   linkLabel: string;
+  icon: LucideIcon;
+  tone?: string;
 }) {
   return (
-    <AdminPanel >
-      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-      {value !== undefined && <p className="text-3xl font-semibold tracking-tight tabular-nums">{value}</p>}
-      <p className="text-sm text-muted-foreground">{detail}</p>
-      <Link className="font-medium text-primary underline underline-offset-4 hover:text-foreground" href={href}>
-        {linkLabel}
+    <AdminPanel className="gap-3" data-tone={tone}>
+      <span className="area-icon size-10">
+        <Icon className="size-5" aria-hidden="true" />
+      </span>
+      <div className="grid gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <p className="text-[1.85rem]/none font-semibold tracking-tight tabular-nums">
+          {value || '—'}
+        </p>
+        <p className="text-sm text-muted-foreground">{detail}</p>
+      </div>
+      <Link
+        className="mt-auto flex items-center justify-between gap-2 border-t pt-3 text-sm font-semibold text-primary hover:underline"
+        href={href}
+      >
+        {linkLabel}{' '}
+        <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
       </Link>
     </AdminPanel>
   );
 }
+
+const quickActions = [
+  {
+    label: 'Record egg collection',
+    description: 'Log eggs by shed, shift and grade.',
+    href: '/egg-collections/new',
+    requires: ['eggs.collection.create', 'farm.setup.read'],
+    icon: Egg,
+    tone: 'gold',
+  },
+  {
+    label: 'Register flock',
+    description: 'Add a new arrival and assign birds to sheds.',
+    href: '/flocks/new',
+    requires: ['flocks.create', 'farm.setup.read'],
+    icon: Sprout,
+  },
+  {
+    label: 'Record feed batch',
+    description: 'Select a formula and enter production weight.',
+    href: '/feed-production?entry=new',
+    requires: ['feed.production.create'],
+    icon: Factory,
+    tone: 'clay',
+  },
+  {
+    label: 'Record expense',
+    description: 'Log an operating cost and payment method.',
+    href: '/expenses?entry=new',
+    requires: ['expenses.create'],
+    icon: Wallet,
+    tone: 'blue',
+  },
+];
 
 const quantity = new Intl.NumberFormat('en-IN');
 
@@ -67,24 +128,72 @@ export default async function DashboardPage() {
     timeZone: 'Asia/Kolkata',
   }).format(new Date(today));
 
+  const actions = quickActions.filter(({ requires }) =>
+    requires.every((code) => permissions.includes(code)),
+  );
+
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        description={`Farm and feed mill insights · ${dateLabel}`}
-        actions={
-          canReadReports && (
-            <Button asChild variant="outline"><Link  href="/reports">
-              View reports
-            </Link></Button>
-          )
-        }
-      />
+      <header className="dashboard-hero rounded-2xl px-5 py-8 sm:px-8 sm:py-10">
+        <p className="flex items-center gap-2 text-sm font-medium text-[#f2daaa]">
+          <CalendarDays className="size-4" aria-hidden="true" /> {dateLabel}
+        </p>
+        <h1 className="mt-3 text-4xl sm:text-6xl">Farm dashboard</h1>
+        <p className="mt-2 max-w-sm text-sm/relaxed text-[#e5e8dc]">
+          Egg collection, stock, feed production and spending at a glance.
+        </p>
+        {canReadReports && (
+          <Button
+            asChild
+            className="mt-5 bg-[#f0d9a3] text-[#302b20] hover:bg-[#f9e9bf]"
+          >
+            <Link href="/reports">
+              <BarChart3 aria-hidden="true" /> View reports
+            </Link>
+          </Button>
+        )}
+      </header>
       <Suspense
         fallback={<AdminLoadingState title="Loading dashboard insights" />}
       >
         <DashboardInsights access={access} today={today} />
       </Suspense>
+      {actions.length > 0 && (
+        <section aria-labelledby="quick-actions" className="grid gap-3">
+          <h2
+            id="quick-actions"
+            className="text-lg font-semibold tracking-tight"
+          >
+            Quick actions
+          </h2>
+          <div className="grid gap-3 md:grid-cols-2">
+            {actions.map(({ label, description, href, icon: Icon, tone }) => (
+              <Link
+                key={href}
+                href={href}
+                data-tone={tone}
+                className="group flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-input"
+              >
+                <span className="area-icon size-10">
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <span className="grid min-w-0 flex-1 gap-1">
+                  <span className="text-sm font-semibold group-hover:underline">
+                    {label}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {description}
+                  </span>
+                </span>
+                <ArrowRight
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }
@@ -165,91 +274,110 @@ async function DashboardInsights({
   return (
     <>
       {canReadProduction || canReadStock || canReadFeed || canReadSpending ? (
-        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] items-stretch gap-4">
-          {canReadProduction && (
-            <Insight
-              title="Egg production today"
-              value={
-                productionRows?.length
-                  ? quantity.format(
-                      productionRows.reduce(
-                        (total, row) => total + BigInt(row.total_egg_count),
-                        0n,
-                      ),
-                    )
-                  : undefined
-              }
-              detail={
-                !productionRows
-                  ? 'Production data is unavailable.'
-                  : productionRows.length
-                    ? 'Eggs collected across all grades and quality categories.'
-                    : 'No egg collections recorded today.'
-              }
-              href={`/reports/egg-production?date=${today}`}
-              linkLabel="Daily egg production"
-            />
-          )}
-          {canReadStock && (
-            <Insight
-              title="Egg stock"
-              value={
-                stockRows?.length && stockTotals
-                  ? `${quantity.format(stockTotals.available)} eggs`
-                  : undefined
-              }
-              detail={
-                !stockRows
-                  ? 'Stock data is unavailable.'
-                  : stockRows.length && stockTotals
-                    ? `Available stock · ${quantity.format(stockTotals.cold)} eggs in cold storage`
-                    : 'No egg grades configured.'
-              }
-              href="/egg-stock"
-              linkLabel="View egg stock"
-            />
-          )}
-          {canReadFeed && (
-            <Insight
-              title="Latest feed batch"
-              value={
-                latestBatch?.data?.produced_kg &&
-                `${latestBatch.data.produced_kg} kg`
-              }
-              detail={
-                latestBatch?.error
-                  ? 'Feed production data is unavailable.'
-                  : latestBatch?.data
-                    ? `${latestBatch.data.name} · ${latestBatch.data.produced_on}`
-                    : 'No feed batches posted.'
-              }
-              href="/feed-production"
-              linkLabel="View feed production"
-            />
-          )}
-          {canReadSpending && (
-            <Insight
-              title={`${spendingLabel} this month`}
-              value={
-                spendingSummary?.success &&
-                spendingSummary.data.entry_count !== '0'
-                  ? `₹${spendingSummary.data.total_amount}`
-                  : undefined
-              }
-              detail={
-                !spendingSummary?.success
-                  ? 'Spending data is unavailable.'
-                  : spendingSummary.data.entry_count === '0'
-                    ? 'No matching records this month.'
-                    : `${quantity.format(BigInt(spendingSummary.data.entry_count))} records this month`
-              }
-              href={`/reports/spending?${spendingQuery({ from, to: today, category: '', page: 1 })}`}
-              linkLabel="View spending report"
-            />
-          )}
-        </div>
+        <section aria-labelledby="operations-overview" className="grid gap-3">
+          <h2
+            id="operations-overview"
+            className="flex items-center gap-2 text-lg font-semibold tracking-tight"
+          >
+            <ArrowDownRight
+              className="size-4 text-primary"
+              aria-hidden="true"
+            />{' '}
+            Operations overview
+          </h2>
+          <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-stretch gap-3">
+            {canReadProduction && (
+              <Insight
+                title="Egg production today"
+                icon={Egg}
+                tone="gold"
+                value={
+                  productionRows?.length
+                    ? quantity.format(
+                        productionRows.reduce(
+                          (total, row) => total + BigInt(row.total_egg_count),
+                          0n,
+                        ),
+                      )
+                    : undefined
+                }
+                detail={
+                  !productionRows
+                    ? 'Production data is unavailable.'
+                    : productionRows.length
+                      ? 'Eggs collected across all grades and quality categories.'
+                      : 'No egg collections recorded today.'
+                }
+                href={`/reports/egg-production?date=${today}`}
+                linkLabel="Daily egg production"
+              />
+            )}
+            {canReadStock && (
+              <Insight
+                title="Egg stock"
+                icon={Boxes}
+                tone="blue"
+                value={
+                  stockRows?.length && stockTotals
+                    ? `${quantity.format(stockTotals.available)} eggs`
+                    : undefined
+                }
+                detail={
+                  !stockRows
+                    ? 'Stock data is unavailable.'
+                    : stockRows.length && stockTotals
+                      ? `Available stock · ${quantity.format(stockTotals.cold)} eggs in cold storage`
+                      : 'No egg grades configured.'
+                }
+                href="/egg-stock"
+                linkLabel="View egg stock"
+              />
+            )}
+            {canReadFeed && (
+              <Insight
+                title="Latest feed batch"
+                icon={Factory}
+                value={
+                  latestBatch?.data?.produced_kg &&
+                  `${latestBatch.data.produced_kg} kg`
+                }
+                detail={
+                  latestBatch?.error
+                    ? 'Feed production data is unavailable.'
+                    : latestBatch?.data
+                      ? `${latestBatch.data.name} · ${latestBatch.data.produced_on}`
+                      : 'No feed batches posted.'
+                }
+                href="/feed-production"
+                linkLabel="View feed production"
+              />
+            )}
+            {canReadSpending && (
+              <Insight
+                title={`${spendingLabel} this month`}
+                icon={Wallet}
+                tone="clay"
+                value={
+                  spendingSummary?.success &&
+                  spendingSummary.data.entry_count !== '0'
+                    ? `₹${spendingSummary.data.total_amount}`
+                    : undefined
+                }
+                detail={
+                  !spendingSummary?.success
+                    ? 'Spending data is unavailable.'
+                    : spendingSummary.data.entry_count === '0'
+                      ? 'No matching records this month.'
+                      : `${quantity.format(BigInt(spendingSummary.data.entry_count))} ${spendingSummary.data.entry_count === '1' ? 'record' : 'records'} this month`
+                }
+                href={`/reports/spending?${spendingQuery({ from, to: today, category: '', page: 1 })}`}
+                linkLabel="View spending report"
+              />
+            )}
+          </div>
+        </section>
       ) : (
-        <AdminPanel >
+        <AdminPanel>
           No dashboard insights are available for your current access.
         </AdminPanel>
       )}

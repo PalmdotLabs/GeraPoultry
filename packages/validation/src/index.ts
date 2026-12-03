@@ -525,6 +525,30 @@ export const flockHealthResponseSchema = apiResponseSchema(
   z.strictObject({ id: uuidSchema }),
 );
 
+const flockVaccinationScheduleSchema = z.strictObject({
+  asOf: operationalDateSchema,
+  doses: z.array(
+    z.strictObject({
+      id: uuidSchema,
+      vaccineId: uuidSchema,
+      vaccineName: nonEmptyStringSchema,
+      doseLabel: nonEmptyStringSchema,
+      dueDate: operationalDateSchema.nullable(),
+      vaccinationDate: operationalDateSchema.nullable(),
+      reminderVisible: z.boolean(),
+    }),
+  ),
+});
+export const flockVaccinationScheduleResponseSchema = apiResponseSchema(
+  flockVaccinationScheduleSchema,
+);
+export const vaccineCatalogResponseSchema = apiResponseSchema(
+  z.strictObject({ vaccines: z.array(farmSetupRecordSchema) }),
+);
+export type FlockVaccinationSchedule = z.infer<
+  typeof flockVaccinationScheduleSchema
+>;
+
 const positiveExactDecimalSchema = exactNonnegativeDecimalSchema.refine(
   (value) => /[1-9]/.test(value),
 );

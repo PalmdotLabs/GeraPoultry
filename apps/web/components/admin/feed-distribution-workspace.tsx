@@ -152,7 +152,13 @@ export async function FeedDistributionWorkspace({
   return (
     <>
       {header}
-      <div className="grid min-w-0 gap-4">
+      <div
+        className={
+          canMove && stock?.data
+            ? 'grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)]'
+            : 'grid min-w-0 gap-4'
+        }
+      >
         {!salesView && stock?.data && (
           <AdminPanel id="mill-stock" aria-labelledby="mill-stock-label">
             <h2
@@ -164,8 +170,14 @@ export async function FeedDistributionWorkspace({
             {stock.data.length ? (
               <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {stock.data.map((row) => (
-                  <li key={row.id}>
-                    {row.name} · {row.quantity_kg} kg
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-baseline justify-between gap-3"
+                  >
+                    <span className="font-medium">{row.name}</span>
+                    <strong className="tabular-nums">
+                      {row.quantity_kg} kg
+                    </strong>
                   </li>
                 ))}
               </ul>
@@ -191,6 +203,7 @@ export async function FeedDistributionWorkspace({
         )}
         {summary?.data && movements?.data && (
           <AdminPanel
+            className="xl:col-span-full"
             id="feed-movements"
             aria-labelledby="feed-movements-label"
           >
