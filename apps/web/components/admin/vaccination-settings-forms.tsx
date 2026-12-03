@@ -5,10 +5,8 @@ import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
 
 import { FlockHealthForm, type NamedRecord } from './flock-health-form';
 
@@ -58,21 +56,19 @@ export function VaccineSettingsForms({
           >
             <FormField>
               <Label htmlFor="vaccination-settings-vaccineId">Vaccine</Label>
-              <NativeSelect
+              <FormSelect
                 id="vaccination-settings-vaccineId"
                 name="vaccineId"
                 required
                 defaultValue=""
+                placeholder="Choose a vaccine"
               >
-                <NativeSelectOption value="">
-                  Choose a vaccine
-                </NativeSelectOption>
                 {vaccines.map(({ id, name }) => (
-                  <NativeSelectOption key={id} value={id}>
+                  <SelectItem key={id} value={id}>
                     {name}
-                  </NativeSelectOption>
+                  </SelectItem>
                 ))}
-              </NativeSelect>{' '}
+              </FormSelect>{' '}
             </FormField>
             <FormFieldLabel>
               Dose label <Input name="doseLabel" required maxLength={120} />
@@ -121,7 +117,7 @@ export function VaccineReminderForm({
           defaultValue={days ?? ''}
         />
       </FormFieldLabel>
-      <fieldset className="grid min-w-0 content-start gap-2 text-sm font-medium [&_[data-slot=native-select-wrapper]]:w-full">
+      <fieldset className="grid min-w-0 content-start gap-2 text-sm font-medium">
         <legend>In-app recipients</legend>
         {profiles
           .filter(({ id, is_active }) => is_active || recipients.includes(id))

@@ -658,6 +658,14 @@ export const feedFormulaResponseSchema = apiResponseSchema(
   z.strictObject({ id: uuidSchema }),
 );
 
+const feedProductionVersionSchema = farmSetupRecordSchema.extend({
+  version: z.number().int().min(1).max(pgIntegerMax),
+});
+export type FeedProductionVersion = z.infer<typeof feedProductionVersionSchema>;
+export const listFeedProductionVersionsResponseSchema = apiResponseSchema(
+  z.strictObject({ versions: z.array(feedProductionVersionSchema) }),
+);
+
 export const feedProductionRequestSchema = z.strictObject({
   formulaVersionId: uuidSchema,
   producedOn: operationalDateSchema,

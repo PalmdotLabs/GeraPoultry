@@ -487,6 +487,54 @@ test('farm setup lists and creates records using the shared API contract', async
   );
 });
 
+test('feed production lists version choices with bearer authorization and pagination', async () => {
+  const version = { id: roleId, name: 'Grower', version: 2 };
+  const controller = new AbortController();
+  const client = createApiClient({
+    getAccessToken: () => 'employee-token',
+    fetch: async (url, init) => {
+      assert.equal(url, '/api/v1/feed-production?page=2&perPage=100');
+      assert.equal(init?.method, 'GET');
+      assert.equal(init?.signal, controller.signal);
+      assert.equal(
+        new Headers(init?.headers).get('authorization'),
+        'Bearer employee-token',
+      );
+      return Response.json({ data: { versions: [version] } });
+    },
+  });
+
+  assert.deepEqual(
+    await client.listFeedProductionVersions({
+      page: 2,
+      perPage: 100,
+      signal: controller.signal,
+    }),
+    [version],
+  );
+});
+
+test('feed production preserves the server shortage message', async () => {
+  const message = 'Insufficient maize. Need 40 kg and have 10 kg.';
+  const client = createApiClient({
+    fetch: async () =>
+      Response.json(
+        { error: { code: 'CONFLICT', message, requestId } },
+        { status: 409 },
+      ),
+  });
+
+  await assert.rejects(
+    client.recordFeedProduction({
+      formulaVersionId: roleId,
+      producedOn: '2026-12-03',
+      producedKg: '40',
+      submissionId: userId,
+    }),
+    { name: 'ApiClientError', status: 409, code: 'CONFLICT', message },
+  );
+});
+
 test('mortality and live count requests preserve the flock ID and zero balance', async () => {
   const input = {
     shedId: roleId,

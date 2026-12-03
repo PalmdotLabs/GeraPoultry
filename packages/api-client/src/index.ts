@@ -19,6 +19,7 @@ import {
   ingredientPurchaseResponseSchema,
   listAuditEventsResponseSchema,
   listEggCollectionsResponseSchema,
+  listFeedProductionVersionsResponseSchema,
   listFarmSetupResponseSchema,
   listFlocksResponseSchema,
   listFlockMovementsResponseSchema,
@@ -47,6 +48,7 @@ import {
   type FeedFormulaRequest,
   type FeedDistributionRequest,
   type FeedProductionRequest,
+  type FeedProductionVersion,
   type FarmSetupKind,
   type FarmSetupRecord,
   type FlockList,
@@ -130,6 +132,9 @@ export interface ApiClient {
     input: FeedProductionRequest,
     options?: RequestOptions,
   ): Promise<{ id: string }>;
+  listFeedProductionVersions(
+    options?: ListOptions,
+  ): Promise<FeedProductionVersion[]>;
   recordFeedFormula(
     input: FeedFormulaRequest,
     options?: RequestOptions,
@@ -374,6 +379,19 @@ export const createApiClient = ({
           return result.data.data;
         },
         input,
+      ),
+
+    listFeedProductionVersions: ({ page = 1, perPage = 50, signal } = {}) =>
+      request(
+        listPath('/api/v1/feed-production', page, perPage),
+        'GET',
+        signal,
+        (payload, status) => {
+          const result =
+            listFeedProductionVersionsResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data.versions;
+        },
       ),
 
     recordFeedProduction: (input, { signal } = {}) =>

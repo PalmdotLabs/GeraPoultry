@@ -16,7 +16,9 @@
     "@poultry/validation": "workspace:*",
     "@radix-ui/react-checkbox": "^1.4.1",
     "@radix-ui/react-label": "^2.1.17",
+    "@radix-ui/react-popover": "^1.3.1",
     "@radix-ui/react-progress": "^1.2.1",
+    "@radix-ui/react-select": "^2.4.1",
     "@radix-ui/react-slot": "^1.5.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
@@ -26,6 +28,7 @@
     "lucide-react": "^1.84.0",
     "next": "16.4.6",
     "react": "19.3.0",
+    "react-day-picker": "^10.0.2",
     "react-dom": "19.3.0",
     "tailwind-merge": "^3.7.1",
     "tailwindcss": "^4.3.5"

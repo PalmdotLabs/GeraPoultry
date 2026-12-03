@@ -1,10 +1,9 @@
 'use client';
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 
 import { useId } from 'react';
@@ -26,16 +25,19 @@ export function Choose({
   return (
     <FormField>
       <Label htmlFor={id}>{label}</Label>
-      <NativeSelect id={id} name={name} required defaultValue={selected ?? ''}>
-        <NativeSelectOption value="">
-          Choose {label.toLowerCase()}
-        </NativeSelectOption>
+      <FormSelect
+        id={id}
+        name={name}
+        required
+        defaultValue={selected ?? ''}
+        placeholder={`Choose ${label.toLowerCase()}`}
+      >
         {choices.map((choice) => (
-          <NativeSelectOption key={choice.id} value={choice.id}>
+          <SelectItem key={choice.id} value={choice.id}>
             {choice.name}
-          </NativeSelectOption>
+          </SelectItem>
         ))}
-      </NativeSelect>
+      </FormSelect>
     </FormField>
   );
 }
@@ -50,10 +52,9 @@ export function DateField({
   today?: string;
 }) {
   return (
-    <FormFieldLabel>
-      {label}
-      <Input type="date" name={name} defaultValue={today} required />
-    </FormFieldLabel>
+    <FormField>
+      <DatePicker label={label} name={name} defaultValue={today} required />
+    </FormField>
   );
 }
 

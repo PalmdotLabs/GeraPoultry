@@ -8,10 +8,9 @@ import type { AdminRead } from '@/lib/server/admin-read';
 import type { FarmSetupRecord, FlockLiveCounts } from '@poultry/validation';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { FormFeedback } from '@/components/admin/form-feedback';
 import { Button } from '@/components/ui/button';
@@ -115,25 +114,23 @@ export function HenDayScreen({
             <FormFields>
               <FormField>
                 <Label htmlFor="hen-day-shed">Shed</Label>
-                <NativeSelect
+                <FormSelect
                   id="hen-day-shed"
                   name="shedId"
                   required
                   defaultValue=""
+                  placeholder="Choose a shed"
                 >
-                  <NativeSelectOption value="" disabled>
-                    Choose a shed
-                  </NativeSelectOption>
                   {placements.data.placements.map(({ shedId }) => (
-                    <NativeSelectOption key={shedId} value={shedId}>
+                    <SelectItem key={shedId} value={shedId}>
                       {names.get(shedId) ?? shedId}
-                    </NativeSelectOption>
+                    </SelectItem>
                   ))}
-                </NativeSelect>
+                </FormSelect>
               </FormField>
               <FormField>
                 <Label htmlFor="hen-day-date">Collection date</Label>
-                <Input id="hen-day-date" name="date" type="date" required />
+                <DatePicker id="hen-day-date" name="date" required />
               </FormField>
               <FormField>
                 <Label htmlFor="hen-day-hens">

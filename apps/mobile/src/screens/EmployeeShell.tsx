@@ -10,6 +10,7 @@ import { RoleList } from '../components/RoleList';
 import { colors, panel, screenTitle } from '../theme';
 import { EggCollectionRecords } from './EggCollectionRecords';
 import { EggCollectionScreen } from './EggCollectionScreen';
+import { FeedProductionScreen } from './FeedProductionScreen';
 import { FlockArrivalScreen } from './FlockArrivalScreen';
 import { FlockCountsScreen } from './FlockCountsScreen';
 import { VaccinationScreen } from './VaccinationScreen';
@@ -37,7 +38,12 @@ export function EmployeeShell({
 }: EmployeeShellProps) {
   const [tab, setTab] = useState<Tab>('today');
   const [task, setTask] = useState<
-    'eggCollection' | 'flockCounts' | 'flockArrival' | 'shedVaccination' | null
+    | 'eggCollection'
+    | 'feedProduction'
+    | 'flockCounts'
+    | 'flockArrival'
+    | 'shedVaccination'
+    | null
   >(null);
   const { apiClient, refresh, signOut } = useAuth();
   const canReadFlocks = account.permissions.includes('flocks.read');
@@ -50,6 +56,7 @@ export function EmployeeShell({
   );
   const canCollect =
     canReadSetup && account.permissions.includes('eggs.collection.create');
+  const canRecordFeed = account.permissions.includes('feed.production.create');
   const canRegisterFlock =
     canReadSetup && account.permissions.includes('flocks.create');
   const canRecordShedVaccination =
@@ -90,6 +97,18 @@ export function EmployeeShell({
         onClose={() => setTask(null)}
         onVerify={refresh}
         onViewFlocks={canReadFlocks ? () => setTask('flockCounts') : undefined}
+      />
+    );
+  }
+
+  if (task === 'feedProduction' && canRecordFeed && apiClient) {
+    return (
+      <FeedProductionScreen
+        apiClient={apiClient}
+        onClose={() => setTask(null)}
+        onVerify={refresh}
+        refreshError={refreshError}
+        refreshing={refreshing}
       />
     );
   }
@@ -156,6 +175,7 @@ export function EmployeeShell({
               />
               {refreshError && <Message tone="error">{refreshError}</Message>}
               {canCollect ||
+              canRecordFeed ||
               canReadFlocks ||
               canRegisterFlock ||
               canRecordShedVaccination ? (
@@ -170,6 +190,15 @@ export function EmployeeShell({
                       description="Count eggs by shed, shift and grade."
                       tone="gold"
                       onPress={() => setTask('eggCollection')}
+                    />
+                  )}
+                  {canRecordFeed && (
+                    <TaskCard
+                      disabled={refreshing || !!refreshError}
+                      title="Record feed production"
+                      description="Post a batch using a saved formula version."
+                      tone="gold"
+                      onPress={() => setTask('feedProduction')}
                     />
                   )}
                   {canReadFlocks && (

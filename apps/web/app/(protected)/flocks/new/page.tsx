@@ -1,3 +1,4 @@
+import { flockBatchCodeFromUuid } from '@poultry/domain';
 import {
   SetupRequired,
   WorkspaceAction,
@@ -28,7 +29,7 @@ export default function RegisterFlockPage({
   searchParams: Promise<{ purchase?: string }>;
 }) {
   return (
-    <div className="@container mx-auto w-full min-w-0 max-w-[1230px] [&_[data-slot=native-select-wrapper]]:w-full">
+    <div className="@container mx-auto w-full min-w-0 max-w-[1230px]">
       <FlockPageHeading register />
       <Suspense fallback={<FlockLoading label="Loading breeds and sheds" />}>
         <Registration searchParams={searchParams} />
@@ -124,7 +125,12 @@ async function Registration({
             Back to chick purchases
           </WorkspaceAction>
         </div>
-        <FlockArrivalForm breeds={breeds} sheds={sheds} purchaseRequired>
+        <FlockArrivalForm
+          initialBatchCode={flockBatchCodeFromUuid(crypto.randomUUID())}
+          breeds={breeds}
+          sheds={sheds}
+          purchaseRequired
+        >
           <FlockPurchaseFields suppliers={purchaseSuppliers} required />
         </FlockArrivalForm>
       </>
@@ -132,7 +138,11 @@ async function Registration({
   }
 
   return (
-    <FlockArrivalForm breeds={breeds} sheds={sheds}>
+    <FlockArrivalForm
+      initialBatchCode={flockBatchCodeFromUuid(crypto.randomUUID())}
+      breeds={breeds}
+      sheds={sheds}
+    >
       {suppliers && (
         <Suspense
           fallback={<FlockLoading label="Loading chick purchase options" />}

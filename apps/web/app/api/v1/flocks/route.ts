@@ -70,6 +70,16 @@ export async function POST(request: Request) {
           p_purchase_cost: input.purchase.purchaseCost,
         })
       : await supabase.rpc('register_flock', arrival);
+    if (
+      error?.code === '23505' &&
+      error.message.includes('flocks_batch_code_unique')
+    ) {
+      const message =
+        'This batch ID is already in use. Enter a different batch ID.';
+      throw new AdministrativeHttpError(409, 'CONFLICT', message, [
+        { path: ['batchCode'], message },
+      ]);
+    }
     if (error) throw mapRpcError(error);
     if (!id) throw new Error('Flock registration did not return an ID.');
     return NextResponse.json(

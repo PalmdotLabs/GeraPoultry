@@ -21,7 +21,7 @@ The Fieldbook admin page at `/farm-setup` lists both lookups and lets the system
 
 ## Flock arrival and initial placement
 
-`POST /api/v1/flocks` requires `flocks.create` and saves the arrival, placements and one audit event in a single transaction. The batch code is unique regardless of case. Record the entered arrival age in days or weeks. Initial placements use distinct configured sheds and must account for every housed bird. The submission ID is scoped to the submitting user. Retrying the same submission returns the original flock ID, including when placement rows arrive in a different order. Reusing the submission ID with changed details returns a conflict.
+`POST /api/v1/flocks` requires `flocks.create` and saves the arrival, placements and one audit event in a single transaction. The batch code is unique regardless of case. The dashboard and Android app prefill an editable batch ID for each new registration. A duplicate returns a conflict so the user can enter a different ID. Record the entered arrival age in days or weeks. Initial placements use distinct configured sheds and must account for every housed bird. The submission ID is scoped to the submitting user. Retrying the same submission returns the original flock ID, including when placement rows arrive in a different order. Reusing the submission ID with changed details returns a conflict.
 
 `GET /api/v1/flocks` requires `flocks.read` and lists the initial placements. Both permissions are available to assign to employee roles and are granted to the system admin. The original placement records provide the baseline for the later mortality and movement workflows. Disposable PostgreSQL checks passed for access, atomicity, validation, and overlapping retries.
 

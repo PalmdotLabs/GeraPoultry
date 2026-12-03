@@ -3,10 +3,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 
 import {
@@ -75,26 +74,26 @@ export function EggPurchaseForm({
     >
       <FormField>
         <Label htmlFor="egg-purchase-grade">Egg grade</Label>
-        <NativeSelect
+        <FormSelect
           id="egg-purchase-grade"
           name="gradeId"
           required
           defaultValue=""
+          placeholder="Choose an egg grade"
         >
-          <NativeSelectOption value="">Choose an egg grade</NativeSelectOption>
           {grades.map(({ id, name }) => (
-            <NativeSelectOption key={id} value={id}>
+            <SelectItem key={id} value={id}>
               {name}
-            </NativeSelectOption>
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </FormField>
       <FormFieldLabel>
         Supplier or source <Input name="sourceName" maxLength={120} required />
       </FormFieldLabel>
-      <FormFieldLabel>
-        Purchase date <Input name="purchasedOn" type="date" required />
-      </FormFieldLabel>
+      <FormField>
+        <DatePicker label="Purchase date" name="purchasedOn" required />
+      </FormField>
       <FormFieldLabel>
         Egg count{' '}
         <Input
@@ -157,56 +156,56 @@ export function EggStorageForm({
     >
       <FormField>
         <Label htmlFor="egg-storage-direction">Movement</Label>
-        <NativeSelect
+        <FormSelect
           id="egg-storage-direction"
           name="direction"
           defaultValue={direction}
         >
-          <NativeSelectOption value="store">
-            Move to cold storage
-          </NativeSelectOption>
-          <NativeSelectOption value="recover">
-            Recover to available stock
-          </NativeSelectOption>
-        </NativeSelect>
+          <SelectItem value="store">Move to cold storage</SelectItem>
+          <SelectItem value="recover">Recover to available stock</SelectItem>
+        </FormSelect>
       </FormField>
       <FormField>
         <Label htmlFor="egg-storage-grade">Grade to move</Label>
-        <NativeSelect
+        <FormSelect
           id="egg-storage-grade"
           name="gradeId"
           required
           defaultValue={selectedGrade ?? ''}
+          placeholder="Choose an egg grade"
         >
-          <NativeSelectOption value="">Choose an egg grade</NativeSelectOption>
           {grades.map(({ id, name }) => (
-            <NativeSelectOption key={id} value={id}>
+            <SelectItem key={id} value={id}>
               {name}
-            </NativeSelectOption>
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </FormField>
       {!includeDirty && (
         <FormField>
           <Label htmlFor="egg-storage-pool">Stock category</Label>
-          <NativeSelect
+          <FormSelect
             id="egg-storage-pool"
             name="stockPool"
             defaultValue="counted"
           >
-            <NativeSelectOption value="counted">
+            <SelectItem value="counted">
               Eggs counted in the stock total
-            </NativeSelectOption>
-            <NativeSelectOption value="dirty">
+            </SelectItem>
+            <SelectItem value="dirty">
               Separately counted dirty or stained eggs
-            </NativeSelectOption>
-          </NativeSelect>
+            </SelectItem>
+          </FormSelect>
         </FormField>
       )}
-      <FormFieldLabel>
-        Movement date
-        <Input name="movedOn" type="date" defaultValue={today} required />
-      </FormFieldLabel>
+      <FormField>
+        <DatePicker
+          label="Movement date"
+          name="movedOn"
+          defaultValue={today}
+          required
+        />
+      </FormField>
       <FormFieldLabel>
         Eggs to move
         <Input

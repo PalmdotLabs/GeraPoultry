@@ -42,6 +42,16 @@ Open **Today → Register flock arrival** with `flocks.create` and `farm.setup.r
 
 If the first save result is unconfirmed, **Retry submission** reuses the same payload and submission ID while the form is open. Mobile registration covers the arrival and placement entry. Chick purchase details can be recorded through the web workflow.
 
+## Feed production on Android
+
+Open **Today → Record feed production** with `feed.production.create`. The same permission lets the app load saved formula names and versions. Choose a version, enter the production date (initially today in Asia/Kolkata) and enter the output weight in kg. Administrators save and manage formulas in the web dashboard.
+
+The server scales the selected recipe, checks ingredient stock, and posts consumption, finished stock and batch costs together. A shortage displays the server's ingredient and quantity message so the employee can review the requested weight. A confirmed save shows the output weight and batch reference.
+
+If the response is interrupted, leave the form open and tap **Retry submission** when connected. The app resends the original details and submission ID. Android Back prompts before discarding edits or leaving an unconfirmed save. If the form closes before confirmation, ask an administrator to reconcile the batch in the web dashboard before recording it again.
+
+For device acceptance, verify that a create-only account can select an older formula version and submit a batch, and that a read-only or ungranted account has no Today task. Check loading, lookup retry, and the setup message when no formula versions exist. Check invalid dates and weights, decimal entry, narrow screens, enlarged text, TalkBack, keyboard and Android Back. Confirm a shortage leaves both stock balances unchanged, then compare the successful batch reference, scaled consumption, finished stock and costs in the web dashboard. Interrupt a response after posting and retry in the open form. Verify that the retry returns the original reference and stock moves only once.
+
 ## Vaccinations on Android
 
 With `flocks.read`, open **Today → View flock counts → [batch] → Vaccinations**. The schedule shows the server's due dates and marks reminders assigned to the signed-in employee. Employees with `flocks.vaccination.create` can record a scheduled dose with a date and optional remarks. After a confirmed save, the app shows its reference and reloads the schedule and reminder status.

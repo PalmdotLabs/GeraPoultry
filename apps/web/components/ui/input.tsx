@@ -17,4 +17,14 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
   );
 }
 
-export { Input };
+function setInputValue(input: HTMLInputElement, value: string) {
+  // Use the native setter so React observes the change from the picker.
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )?.set;
+  setter?.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+export { Input, setInputValue };

@@ -10,6 +10,8 @@
   --color-foreground: var(--ink);
   --color-card: var(--surface);
   --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
   --color-primary: var(--forest);
   --color-primary-foreground: var(--forest-on);
   --color-secondary: var(--sage);

@@ -1,12 +1,11 @@
 'use client';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
 
 import {
   ingredientPurchaseRequestSchema,
@@ -109,39 +108,39 @@ export function IngredientPurchaseForm({
     >
       <FormField>
         <Label htmlFor="purchase-ingredientId">Ingredient</Label>
-        <NativeSelect
+        <FormSelect
           id="purchase-ingredientId"
           name="ingredientId"
           required
           defaultValue={selectedIngredient ?? ''}
+          placeholder="Choose an ingredient"
         >
-          <NativeSelectOption value="">Choose an ingredient</NativeSelectOption>
           {ingredients.map(({ id, name }) => (
-            <NativeSelectOption key={id} value={id}>
+            <SelectItem key={id} value={id}>
               {name}
-            </NativeSelectOption>
+            </SelectItem>
           ))}
-        </NativeSelect>{' '}
+        </FormSelect>{' '}
       </FormField>
       <FormField>
         <Label htmlFor="purchase-supplierId">Supplier</Label>
-        <NativeSelect
+        <FormSelect
           id="purchase-supplierId"
           name="supplierId"
           required
           defaultValue=""
+          placeholder="Choose a supplier"
         >
-          <NativeSelectOption value="">Choose a supplier</NativeSelectOption>
           {suppliers.map(({ id, name }) => (
-            <NativeSelectOption key={id} value={id}>
+            <SelectItem key={id} value={id}>
               {name}
-            </NativeSelectOption>
+            </SelectItem>
           ))}
-        </NativeSelect>{' '}
+        </FormSelect>{' '}
       </FormField>
-      <FormFieldLabel>
-        Purchase date <Input name="purchasedOn" type="date" required />
-      </FormFieldLabel>
+      <FormField>
+        <DatePicker label="Purchase date" name="purchasedOn" required />
+      </FormField>
       <FormFieldLabel>
         Quantity (kg)
         <Input

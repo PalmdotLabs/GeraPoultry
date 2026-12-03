@@ -1,3 +1,4 @@
+import { flockBatchCodeFromUuid } from '@poultry/domain';
 import {
   createFlockRequestSchema,
   type CreateFlockRequest,
@@ -22,7 +23,7 @@ export interface FlockArrivalDraft {
 
 export function newFlockArrivalDraft(rowId: string): FlockArrivalDraft {
   return {
-    batchCode: '',
+    batchCode: flockBatchCodeFromUuid(rowId),
     breedId: '',
     arrivalDate: farmDate(),
     ageAtArrival: '',

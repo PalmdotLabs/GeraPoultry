@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { FormFieldLabel } from './form-layout';
+import { DatePicker } from '@/components/ui/date-picker';
+import { FormField } from './form-layout';
 import { WorkspaceAction } from './workspace-actions';
 
 export function ReportRangeForm({
@@ -14,14 +14,12 @@ export function ReportRangeForm({
 }) {
   return (
     <form action={path} method="get" className="flex flex-wrap items-end gap-3">
-      <FormFieldLabel>
-        From
-        <Input type="date" name="from" defaultValue={from} required />
-      </FormFieldLabel>
-      <FormFieldLabel>
-        Through
-        <Input type="date" name="to" defaultValue={to} required />
-      </FormFieldLabel>
+      <FormField>
+        <DatePicker label="From" name="from" defaultValue={from} required />
+      </FormField>
+      <FormField>
+        <DatePicker label="Through" name="to" defaultValue={to} required />
+      </FormField>
       <Button type="submit">Apply date range</Button>
       <WorkspaceAction href={path}>Today</WorkspaceAction>
     </form>

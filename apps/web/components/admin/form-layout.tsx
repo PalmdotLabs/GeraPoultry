@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 const fieldClass =
-  'grid min-w-0 content-start gap-2 text-sm leading-none font-medium [&_[data-slot=native-select-wrapper]]:w-full';
+  'grid min-w-0 content-start gap-2 text-sm leading-none font-medium';
 
 export function FormField({ className, ...props }: ComponentProps<'div'>) {
   return <div className={cn(fieldClass, className)} {...props} />;

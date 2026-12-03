@@ -1,12 +1,11 @@
 'use client';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
 
 import { expenseRequestSchema, type ExpenseRequest } from '@poultry/validation';
 import { adminApi } from './admin-api';
@@ -63,19 +62,19 @@ export function ExpenseForm({
     >
       <FormField>
         <Label htmlFor="expense-category">Category</Label>
-        <NativeSelect
+        <FormSelect
           id="expense-category"
           name="categoryId"
           required
           defaultValue=""
+          placeholder="Choose a category"
         >
-          <NativeSelectOption value="">Choose a category</NativeSelectOption>
           {categories.map(({ id, name }) => (
-            <NativeSelectOption key={id} value={id}>
+            <SelectItem key={id} value={id}>
               {name}
-            </NativeSelectOption>
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </FormField>
       <FormFieldLabel>
         Amount (₹)
@@ -87,10 +86,14 @@ export function ExpenseForm({
           required
         />
       </FormFieldLabel>
-      <FormFieldLabel>
-        Expense date{' '}
-        <Input name="date" type="date" defaultValue={date} required />
-      </FormFieldLabel>
+      <FormField>
+        <DatePicker
+          label="Expense date"
+          name="date"
+          defaultValue={date}
+          required
+        />
+      </FormField>
       <FormFieldLabel>
         Payment method <Input name="paymentMethod" required maxLength={120} />
       </FormFieldLabel>

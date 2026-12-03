@@ -2,19 +2,13 @@ import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormFeedback } from '@/components/admin/form-feedback';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { AdminTable } from '@/components/admin/admin-table';
-import {
-  FormField,
-  FormFieldLabel,
-  FormFields,
-} from '@/components/admin/form-layout';
+import { FormField, FormFields } from '@/components/admin/form-layout';
 import { Button } from '@/components/ui/button';
 import { AdminPanel } from '@/components/admin/admin-panel';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
 import {
   TableBody,
   TableCaption,
@@ -122,10 +116,9 @@ export default async function SpendingReportPage({
           </h2>
           <form className="grid min-w-0 gap-4" method="get" action={path}>
             <FormFields>
-              <FormFieldLabel>
-                From date{' '}
-                <Input
-                  type="date"
+              <FormField>
+                <DatePicker
+                  label="From date"
                   name="from"
                   required
                   defaultValue={
@@ -133,11 +126,10 @@ export default async function SpendingReportPage({
                     (typeof input.from === 'string' ? input.from : undefined)
                   }
                 />
-              </FormFieldLabel>
-              <FormFieldLabel>
-                To date{' '}
-                <Input
-                  type="date"
+              </FormField>
+              <FormField>
+                <DatePicker
+                  label="To date"
                   name="to"
                   required
                   defaultValue={
@@ -145,23 +137,22 @@ export default async function SpendingReportPage({
                     (typeof input.to === 'string' ? input.to : undefined)
                   }
                 />
-              </FormFieldLabel>
+              </FormField>
               <FormField>
                 <Label htmlFor="spending-category">Category</Label>
-                <NativeSelect
+                <FormSelect
                   id="spending-category"
                   name="category"
                   defaultValue={typeof selected === 'string' ? selected : ''}
+                  allowEmpty
+                  placeholder="All categories"
                 >
-                  <NativeSelectOption value="">
-                    All categories
-                  </NativeSelectOption>
                   {choices.map((choice) => (
-                    <NativeSelectOption key={choice.id} value={choice.id}>
+                    <SelectItem key={choice.id} value={choice.id}>
                       {choice.name}
-                    </NativeSelectOption>
+                    </SelectItem>
                   ))}
-                </NativeSelect>
+                </FormSelect>
               </FormField>
               <Button type="submit">Apply filters</Button>
             </FormFields>

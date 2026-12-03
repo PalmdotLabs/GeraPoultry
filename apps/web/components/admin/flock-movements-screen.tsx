@@ -15,10 +15,9 @@ import { FormFeedback } from '@/components/admin/form-feedback';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -215,53 +214,44 @@ export function FlockMovementsScreen({
                   <FormFields>
                     <FormField>
                       <Label htmlFor="move-source">Source shed</Label>
-                      <NativeSelect
+                      <FormSelect
                         id="move-source"
                         name="sourceShedId"
                         value={sourceId}
                         required
-                        onChange={(event) => setSourceId(event.target.value)}
+                        onValueChange={setSourceId}
+                        placeholder="Choose a source"
                       >
-                        <NativeSelectOption value="" disabled>
-                          Choose a source
-                        </NativeSelectOption>
                         {sources.map(({ shedId, liveBirdCount }) => (
-                          <NativeSelectOption key={shedId} value={shedId}>
+                          <SelectItem key={shedId} value={shedId}>
                             {shedLabel(shedId)} · {liveBirdCount} live
-                          </NativeSelectOption>
+                          </SelectItem>
                         ))}
-                      </NativeSelect>
+                      </FormSelect>
                     </FormField>
                     <FormField>
                       <Label htmlFor="move-destination">Destination shed</Label>
-                      <NativeSelect
+                      <FormSelect
                         id="move-destination"
                         name="destinationShedId"
                         defaultValue=""
                         required
+                        placeholder="Choose a destination"
                       >
-                        <NativeSelectOption value="" disabled>
-                          Choose a destination
-                        </NativeSelectOption>
                         {sheds.data.map(({ id, name }) => (
-                          <NativeSelectOption
+                          <SelectItem
                             key={id}
                             value={id}
                             disabled={id === sourceId}
                           >
                             {name}
-                          </NativeSelectOption>
+                          </SelectItem>
                         ))}
-                      </NativeSelect>
+                      </FormSelect>
                     </FormField>
                     <FormField>
                       <Label htmlFor="move-date">Movement date</Label>
-                      <Input
-                        id="move-date"
-                        name="movementDate"
-                        type="date"
-                        required
-                      />
+                      <DatePicker id="move-date" name="movementDate" required />
                     </FormField>
                     <FormField>
                       <Label htmlFor="move-count">Birds to move</Label>

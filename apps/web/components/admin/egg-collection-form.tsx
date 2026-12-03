@@ -10,11 +10,10 @@ import { AdminPanel } from '@/components/admin/admin-panel';
 import { Button } from '@/components/ui/button';
 import { FormFeedback } from '@/components/admin/form-feedback';
 import { Label } from '@/components/ui/label';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
 
 import { Suspense, use, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -141,18 +140,19 @@ function FlockChoice({
   return (
     <FormField>
       <Label htmlFor="egg-flock">Flock (optional)</Label>
-      <NativeSelect
+      <FormSelect
         id="egg-flock"
         value={flockId}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={onChange}
+        allowEmpty
+        placeholder="Record against shed"
       >
-        <NativeSelectOption value="">Record against shed</NativeSelectOption>
         {choices.map(({ id, batchCode }) => (
-          <NativeSelectOption key={id} value={id}>
+          <SelectItem key={id} value={id}>
             {batchCode}
-          </NativeSelectOption>
+          </SelectItem>
         ))}
-      </NativeSelect>
+      </FormSelect>
     </FormField>
   );
 }
@@ -280,7 +280,7 @@ function EggCollectionFields({
           <FormFields>
             <FormField>
               <Label htmlFor="egg-date">Collection date</Label>
-              <Input id="egg-date" name="collectionDate" type="date" required />
+              <DatePicker id="egg-date" name="collectionDate" required />
             </FormField>
             <FormField>
               <Label htmlFor="egg-shift">Shift</Label>
@@ -294,42 +294,38 @@ function EggCollectionFields({
             </FormField>
             <FormField>
               <Label htmlFor="egg-shed">Shed</Label>
-              <NativeSelect
+              <FormSelect
                 id="egg-shed"
                 required
                 value={shedId}
-                onChange={(event) => {
-                  setShedId(event.target.value);
+                onValueChange={(value) => {
+                  setShedId(value);
                   setFlockId('');
                 }}
+                placeholder="Choose a shed"
               >
-                <NativeSelectOption value="" disabled>
-                  Choose a shed
-                </NativeSelectOption>
                 {sheds.map(({ id, name }) => (
-                  <NativeSelectOption key={id} value={id}>
+                  <SelectItem key={id} value={id}>
                     {name}
-                  </NativeSelectOption>
+                  </SelectItem>
                 ))}
-              </NativeSelect>
+              </FormSelect>
             </FormField>
             <FormField>
               <Label htmlFor="egg-grade">Egg grade</Label>
-              <NativeSelect
+              <FormSelect
                 id="egg-grade"
                 name="gradeId"
                 required
                 defaultValue=""
+                placeholder="Choose a grade"
               >
-                <NativeSelectOption value="" disabled>
-                  Choose a grade
-                </NativeSelectOption>
                 {grades.map(({ id, name }) => (
-                  <NativeSelectOption key={id} value={id}>
+                  <SelectItem key={id} value={id}>
                     {name}
-                  </NativeSelectOption>
+                  </SelectItem>
                 ))}
-              </NativeSelect>
+              </FormSelect>
             </FormField>
             <Suspense
               fallback={

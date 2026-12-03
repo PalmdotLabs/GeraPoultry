@@ -2,10 +2,9 @@
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 
 import {
@@ -42,26 +41,28 @@ export function FeedProductionForm({
     >
       <FormField>
         <Label htmlFor="feed-batch-recipe">Formula version</Label>
-        <NativeSelect
+        <FormSelect
           id="feed-batch-recipe"
           name="formulaVersionId"
           defaultValue=""
           required
+          placeholder="Choose a formula version"
         >
-          <NativeSelectOption value="">
-            Choose a formula version
-          </NativeSelectOption>
           {versions.map(({ id, name, version }) => (
-            <NativeSelectOption key={id} value={id}>
+            <SelectItem key={id} value={id}>
               {name} · Version {version}
-            </NativeSelectOption>
+            </SelectItem>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </FormField>
-      <FormFieldLabel>
-        Production date
-        <Input type="date" name="producedOn" defaultValue={date} required />
-      </FormFieldLabel>
+      <FormField>
+        <DatePicker
+          label="Production date"
+          name="producedOn"
+          defaultValue={date}
+          required
+        />
+      </FormField>
       <FormFieldLabel>
         Batch weight (kg)
         <Input

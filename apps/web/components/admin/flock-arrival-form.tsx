@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
+import { flockBatchCodeFromUuid } from '@poultry/domain';
 import { ApiClientError } from '@poultry/api-client';
 import {
   createFlockRequestSchema,
@@ -24,12 +25,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { FlockLoading } from './flock-workspace';
 import { useAdminApiErrors } from './use-admin-data';
@@ -45,16 +45,21 @@ function asNumber(value: FormDataEntryValue | string | null) {
 type PlacementDraft = typeof emptyPlacement;
 
 export function FlockArrivalForm({
+  initialBatchCode,
   breeds,
   sheds,
   children,
   purchaseRequired = false,
 }: {
+  initialBatchCode: string;
   purchaseRequired?: boolean;
   breeds: FarmSetupRecord[];
   sheds: FarmSetupRecord[];
   children?: ReactNode;
 }) {
+  const [batchCode, setBatchCode] = useState(initialBatchCode);
+  const [batchError, setBatchError] = useState<string | null>(null);
+  const batchInput = useRef<HTMLInputElement>(null);
   const [birdsHoused, setBirdsHoused] = useState('');
   const [placements, setPlacements] = useState<PlacementDraft[]>([
     emptyPlacement,
@@ -99,6 +104,7 @@ export function FlockArrivalForm({
     event.preventDefault();
     if (pending || saved) return;
     resetFeedback();
+    setBatchError(null);
 
     const form = new FormData(event.currentTarget);
     const withAttemptId = createFlockRequestSchema.safeParse({
@@ -155,11 +161,19 @@ export function FlockArrivalForm({
     attempt.current = { payload, id };
     const input: CreateFlockRequest = { ...values, submissionId: id };
     setPending(true);
+    let duplicateBatch = false;
     try {
       await adminApi.createFlock(input);
       setSaved(input.batchCode);
     } catch (caught) {
-      if (
+      const batchIssue =
+        caught instanceof ApiClientError
+          ? caught.issues.find(({ path }) => path[0] === 'batchCode')
+          : undefined;
+      if (batchIssue) {
+        duplicateBatch = true;
+        setBatchError(batchIssue.message);
+      } else if (
         caught instanceof ApiClientError &&
         (caught.status === null ||
           caught.status >= 500 ||
@@ -175,6 +189,8 @@ export function FlockArrivalForm({
       }
     } finally {
       setPending(false);
+      if (duplicateBatch)
+        requestAnimationFrame(() => batchInput.current?.focus());
     }
   }
 
@@ -202,6 +218,7 @@ export function FlockArrivalForm({
               type="button"
               onClick={() => {
                 attempt.current = null;
+                setBatchCode(flockBatchCodeFromUuid(crypto.randomUUID()));
                 setBirdsHoused('');
                 setPlacements([emptyPlacement]);
                 setSaved(null);
@@ -229,37 +246,47 @@ export function FlockArrivalForm({
             <Input
               id="flock-batch-code"
               name="batchCode"
+              ref={batchInput}
+              value={batchCode}
+              onChange={(event) => {
+                setBatchCode(event.target.value);
+                setBatchError(null);
+              }}
+              aria-invalid={Boolean(batchError)}
+              aria-describedby={batchError ? 'flock-batch-error' : undefined}
               required
               maxLength={120}
               autoComplete="off"
             />
+            {batchError && (
+              <p
+                id="flock-batch-error"
+                className="text-sm text-destructive"
+                role="alert"
+              >
+                {batchError}
+              </p>
+            )}
           </div>
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-breed">Breed</Label>
-            <NativeSelect
+            <FormSelect
               id="flock-breed"
               name="breedId"
               required
               defaultValue=""
+              placeholder="Choose a breed"
             >
-              <NativeSelectOption value="" disabled>
-                Choose a breed
-              </NativeSelectOption>
               {breeds.map(({ id, name }) => (
-                <NativeSelectOption key={id} value={id}>
+                <SelectItem key={id} value={id}>
                   {name}
-                </NativeSelectOption>
+                </SelectItem>
               ))}
-            </NativeSelect>
+            </FormSelect>
           </div>
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-arrival-date">Arrival date</Label>
-            <Input
-              id="flock-arrival-date"
-              name="arrivalDate"
-              type="date"
-              required
-            />
+            <DatePicker id="flock-arrival-date" name="arrivalDate" required />
           </div>
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-birds-housed">Birds housed</Label>
@@ -287,14 +314,10 @@ export function FlockArrivalForm({
           </div>
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-age-unit">Age unit</Label>
-            <NativeSelect
-              id="flock-age-unit"
-              name="ageUnit"
-              defaultValue="days"
-            >
-              <NativeSelectOption value="days">Days</NativeSelectOption>
-              <NativeSelectOption value="weeks">Weeks</NativeSelectOption>
-            </NativeSelect>
+            <FormSelect id="flock-age-unit" name="ageUnit" defaultValue="days">
+              <SelectItem value="days">Days</SelectItem>
+              <SelectItem value="weeks">Weeks</SelectItem>
+            </FormSelect>
           </div>
         </div>
       </FormSection>
@@ -329,27 +352,23 @@ export function FlockArrivalForm({
           <div className="flex flex-wrap items-end gap-3" key={row.key}>
             <div className="grid min-w-0 flex-[2_1_180px] gap-2">
               <Label htmlFor={`flock-shed-${row.key}`}>Shed {index + 1}</Label>
-              <NativeSelect
+              <FormSelect
                 id={`flock-shed-${row.key}`}
                 required
                 value={row.shedId}
-                onChange={(event) =>
-                  updateRow(row.key, { shedId: event.target.value })
-                }
+                onValueChange={(value) => updateRow(row.key, { shedId: value })}
+                placeholder="Choose a shed"
               >
-                <NativeSelectOption value="" disabled>
-                  Choose a shed
-                </NativeSelectOption>
                 {sheds.map(({ id, name }) => (
-                  <NativeSelectOption
+                  <SelectItem
                     key={id}
                     value={id}
                     disabled={id !== row.shedId && selectedSheds.has(id)}
                   >
                     {name}
-                  </NativeSelectOption>
+                  </SelectItem>
                 ))}
-              </NativeSelect>
+              </FormSelect>
             </div>
             <div className="grid min-w-0 flex-[1_1_140px] gap-2">
               <Label htmlFor={`flock-count-${row.key}`}>
@@ -492,30 +511,23 @@ export function FlockPurchaseFields({
         <div className="grid gap-4 @min-[560px]:grid-cols-3">
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-supplier">Supplier</Label>
-            <NativeSelect
+            <FormSelect
               id="flock-supplier"
               name="purchaseSupplier"
               required
               defaultValue=""
+              placeholder="Choose supplier"
             >
-              <NativeSelectOption value="" disabled>
-                Choose supplier
-              </NativeSelectOption>
               {suppliers.map(({ id, name }) => (
-                <NativeSelectOption key={id} value={id}>
+                <SelectItem key={id} value={id}>
                   {name}
-                </NativeSelectOption>
+                </SelectItem>
               ))}
-            </NativeSelect>
+            </FormSelect>
           </div>
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-purchase-date">Purchase date</Label>
-            <Input
-              id="flock-purchase-date"
-              name="purchaseDate"
-              type="date"
-              required
-            />
+            <DatePicker id="flock-purchase-date" name="purchaseDate" required />
           </div>
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-purchase-cost">Total purchase cost (₹)</Label>

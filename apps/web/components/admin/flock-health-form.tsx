@@ -1,13 +1,13 @@
 'use client';
+
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
-import { Input } from '@/components/ui/input';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Input, setInputValue } from '@/components/ui/input';
 
-import { useState, type ComponentProps } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import {
   flockHealthRequestSchema,
   type FlockHealthRequest,
@@ -62,66 +62,64 @@ export function VaccinationForm({
     >
       <FormField>
         <Label htmlFor="health-vaccineId">Vaccine</Label>
-        <NativeSelect
+        <FormSelect
           id="health-vaccineId"
           name="vaccineId"
           required
           value={vaccineId}
-          onChange={(event) => setVaccineId(event.target.value)}
+          onValueChange={setVaccineId}
+          placeholder="Choose a vaccine"
         >
-          <NativeSelectOption value="">Choose a vaccine</NativeSelectOption>
           {vaccines.map(({ id, name }) => (
-            <NativeSelectOption key={id} value={id}>
+            <SelectItem key={id} value={id}>
               {name}
-            </NativeSelectOption>
+            </SelectItem>
           ))}
-        </NativeSelect>{' '}
+        </FormSelect>{' '}
       </FormField>
       {flockId && (
         <FormField>
           <Label htmlFor="health-scheduleId">Scheduled dose</Label>
-          <NativeSelect
+          <FormSelect
             id="health-scheduleId"
             name="scheduleId"
             key={vaccineId}
             defaultValue=""
+            allowEmpty
+            placeholder="Unscheduled vaccination"
           >
-            <NativeSelectOption value="">
-              Unscheduled vaccination
-            </NativeSelectOption>
             {schedules
               .filter((schedule) => schedule.vaccine_id === vaccineId)
               .map((schedule) => (
-                <NativeSelectOption key={schedule.id} value={schedule.id}>
+                <SelectItem key={schedule.id} value={schedule.id}>
                   {schedule.dose_label}
-                </NativeSelectOption>
+                </SelectItem>
               ))}
-          </NativeSelect>{' '}
+          </FormSelect>{' '}
         </FormField>
       )}
       {(!flockId || sheds.length > 0) && (
         <FormField>
           <Label htmlFor="health-shedId">Shed {flockId && '(optional)'}</Label>
-          <NativeSelect
+          <FormSelect
             id="health-shedId"
             name="shedId"
             defaultValue=""
             required={!flockId}
+            allowEmpty
+            placeholder={flockId ? 'Whole flock' : 'Choose a shed'}
           >
-            <NativeSelectOption value="">
-              {flockId ? 'Whole flock' : 'Choose a shed'}
-            </NativeSelectOption>
             {sheds.map(({ id, name }) => (
-              <NativeSelectOption key={id} value={id}>
+              <SelectItem key={id} value={id}>
                 {name}
-              </NativeSelectOption>
+              </SelectItem>
             ))}
-          </NativeSelect>{' '}
+          </FormSelect>{' '}
         </FormField>
       )}
-      <FormFieldLabel>
-        Vaccination date <Input name="date" type="date" required />
-      </FormFieldLabel>
+      <FormField>
+        <DatePicker label="Vaccination date" name="date" required />
+      </FormField>
       <FormFieldLabel>
         Remarks (optional) <Input name="remarks" maxLength={500} />
       </FormFieldLabel>
@@ -130,6 +128,7 @@ export function VaccinationForm({
 }
 
 export function StageForm({ flockId }: { flockId: string }) {
+  const stageInput = useRef<HTMLInputElement>(null);
   return (
     <FlockHealthForm
       label="Record stage"
@@ -140,20 +139,31 @@ export function StageForm({ flockId }: { flockId: string }) {
         submissionId,
       })}
     >
-      <FormFieldLabel>
-        New stage
+      <FormField>
+        <Label htmlFor="health-stage">New stage</Label>
         <Input
+          ref={stageInput}
+          id="health-stage"
           name="stage"
-          list="flock-stage-examples"
           required
           maxLength={120}
         />
-        <datalist id="flock-stage-examples">
-          <NativeSelectOption>Chicks</NativeSelectOption>
-          <NativeSelectOption>Growers</NativeSelectOption>
-          <NativeSelectOption>Layers</NativeSelectOption>
-        </datalist>
-      </FormFieldLabel>
+        <FormSelect
+          aria-label="Stage examples"
+          placeholder="Stage examples"
+          value=""
+          onValueChange={(stage) => {
+            if (!stageInput.current) return;
+            setInputValue(stageInput.current, stage);
+          }}
+        >
+          {['Chicks', 'Growers', 'Layers'].map((stage) => (
+            <SelectItem key={stage} value={stage}>
+              {stage}
+            </SelectItem>
+          ))}
+        </FormSelect>
+      </FormField>
     </FlockHealthForm>
   );
 }

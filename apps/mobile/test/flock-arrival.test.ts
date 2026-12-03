@@ -25,6 +25,14 @@ function splitDraft() {
   };
 }
 
+test('new mobile flock drafts receive distinct batch codes', () => {
+  const first = newFlockArrivalDraft(shedA);
+  const second = newFlockArrivalDraft(shedB);
+  assert.match(first.batchCode, /^FLK-[A-F0-9]{16}$/);
+  assert.match(second.batchCode, /^FLK-[A-F0-9]{16}$/);
+  assert.notEqual(first.batchCode, second.batchCode);
+});
+
 test('mobile flock arrival sends the reconciled split without UI row IDs', () => {
   const draft = splitDraft();
   assert.deepEqual(flockAllocation(draft), { allocated: 150, remaining: 0 });

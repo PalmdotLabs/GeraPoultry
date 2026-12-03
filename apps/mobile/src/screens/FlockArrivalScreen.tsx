@@ -194,7 +194,14 @@ export function FlockArrivalScreen({
         birdsHoused: request.birdsHoused,
       });
     } catch (error) {
-      if (
+      const batchIssue =
+        error instanceof ApiClientError
+          ? error.issues.find(({ path }) => path[0] === 'batchCode')
+          : undefined;
+      if (batchIssue) {
+        setUnconfirmed(null);
+        setIssues({ batchCode: batchIssue.message });
+      } else if (
         !(error instanceof ApiClientError) ||
         error.status === null ||
         error.status === 408 ||

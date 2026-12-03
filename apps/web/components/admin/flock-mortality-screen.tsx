@@ -19,10 +19,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Label } from '@/components/ui/label';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { FormSelect } from '@/components/ui/form-select';
+import { SelectItem } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
@@ -241,24 +240,22 @@ export function FlockMortalityScreen({
               <FormFields>
                 <FormField>
                   <Label htmlFor="mortality-shed">Shed</Label>
-                  <NativeSelect
+                  <FormSelect
                     id="mortality-shed"
                     required
                     value={shedId}
-                    onChange={(event) => setShedId(event.target.value)}
+                    onValueChange={setShedId}
                     aria-describedby={
                       selected ? 'mortality-available' : undefined
                     }
+                    placeholder="Choose a shed"
                   >
-                    <NativeSelectOption value="" disabled>
-                      Choose a shed
-                    </NativeSelectOption>
                     {placements.map(({ shedId: id }) => (
-                      <NativeSelectOption key={id} value={id}>
+                      <SelectItem key={id} value={id}>
                         {title(id)}
-                      </NativeSelectOption>
+                      </SelectItem>
                     ))}
-                  </NativeSelect>
+                  </FormSelect>
                   {selected && (
                     <p
                       id="mortality-available"
@@ -271,10 +268,9 @@ export function FlockMortalityScreen({
                 </FormField>
                 <FormField>
                   <Label htmlFor="mortality-date">Recorded date</Label>
-                  <Input
+                  <DatePicker
                     id="mortality-date"
                     name="recordedDate"
-                    type="date"
                     required
                   />
                 </FormField>
