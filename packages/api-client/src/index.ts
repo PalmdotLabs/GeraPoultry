@@ -9,6 +9,7 @@ import {
   expenseResponseSchema,
   feedFormulaResponseSchema,
   feedDistributionResponseSchema,
+  feedMovementSetupResponseSchema,
   feedProductionResponseSchema,
   flockHealthResponseSchema,
   flockLiveCountsResponseSchema,
@@ -47,6 +48,7 @@ import {
   type ExpenseRequest,
   type FeedFormulaRequest,
   type FeedDistributionRequest,
+  type FeedMovementSetup,
   type FeedProductionRequest,
   type FeedProductionVersion,
   type FarmSetupKind,
@@ -125,6 +127,7 @@ export interface ListOptions extends RequestOptions {
 
 export interface ApiClient {
   getSession(options?: GetSessionOptions): Promise<Session>;
+  listFeedMovementSetup(options?: ListOptions): Promise<FeedMovementSetup>;
   recordFeedDistribution(
     input: FeedDistributionRequest,
     options?: RequestOptions,
@@ -372,6 +375,18 @@ export const createApiClient = ({
           return result.data.data;
         },
         input,
+      ),
+
+    listFeedMovementSetup: ({ page = 1, perPage = 50, signal } = {}) =>
+      request(
+        listPath('/api/v1/feed-distribution', page, perPage),
+        'GET',
+        signal,
+        (payload, status) => {
+          const result = feedMovementSetupResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
       ),
 
     recordFeedDistribution: (input, { signal } = {}) =>

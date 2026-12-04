@@ -785,6 +785,18 @@ export const feedDistributionRequestSchema = z.discriminatedUnion('action', [
 export type FeedDistributionRequest = z.infer<
   typeof feedDistributionRequestSchema
 >;
+export const feedMovementSetupResponseSchema = apiResponseSchema(
+  z.strictObject({
+    formulas: z.array(farmSetupRecordSchema),
+    sheds: z.array(farmSetupRecordSchema),
+    millStock: z.array(
+      z.strictObject({ id: uuidSchema, quantityKg: nonEmptyStringSchema }),
+    ),
+  }),
+);
+export type FeedMovementSetup = z.infer<
+  typeof feedMovementSetupResponseSchema
+>['data'];
 export const feedDistributionResponseSchema = apiResponseSchema(
   z.strictObject({ id: uuidSchema }),
 );

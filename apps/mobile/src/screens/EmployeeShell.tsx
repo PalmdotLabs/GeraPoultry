@@ -10,6 +10,7 @@ import { RoleList } from '../components/RoleList';
 import { colors, panel, screenTitle } from '../theme';
 import { EggCollectionRecords } from './EggCollectionRecords';
 import { EggCollectionScreen } from './EggCollectionScreen';
+import { FeedMovementScreen } from './FeedMovementScreen';
 import { FeedProductionScreen } from './FeedProductionScreen';
 import { FlockArrivalScreen } from './FlockArrivalScreen';
 import { FlockCountsScreen } from './FlockCountsScreen';
@@ -40,6 +41,8 @@ export function EmployeeShell({
   const [task, setTask] = useState<
     | 'eggCollection'
     | 'feedProduction'
+    | 'feedTransfer'
+    | 'feedReturn'
     | 'flockCounts'
     | 'flockArrival'
     | 'shedVaccination'
@@ -57,6 +60,7 @@ export function EmployeeShell({
   const canCollect =
     canReadSetup && account.permissions.includes('eggs.collection.create');
   const canRecordFeed = account.permissions.includes('feed.production.create');
+  const canMoveFeed = account.permissions.includes('feed.distribution.create');
   const canRegisterFlock =
     canReadSetup && account.permissions.includes('flocks.create');
   const canRecordShedVaccination =
@@ -109,6 +113,23 @@ export function EmployeeShell({
         onVerify={refresh}
         refreshError={refreshError}
         refreshing={refreshing}
+      />
+    );
+  }
+
+  if (
+    (task === 'feedTransfer' || task === 'feedReturn') &&
+    canMoveFeed &&
+    apiClient
+  ) {
+    return (
+      <FeedMovementScreen
+        apiClient={apiClient}
+        direction={task === 'feedReturn' ? 'return' : 'transfer'}
+        onClose={() => setTask(null)}
+        onVerify={refresh}
+        refreshing={refreshing}
+        refreshError={refreshError}
       />
     );
   }
@@ -176,6 +197,7 @@ export function EmployeeShell({
               {refreshError && <Message tone="error">{refreshError}</Message>}
               {canCollect ||
               canRecordFeed ||
+              canMoveFeed ||
               canReadFlocks ||
               canRegisterFlock ||
               canRecordShedVaccination ? (
@@ -200,6 +222,24 @@ export function EmployeeShell({
                       tone="gold"
                       onPress={() => setTask('feedProduction')}
                     />
+                  )}
+                  {canMoveFeed && (
+                    <>
+                      <TaskCard
+                        disabled={refreshing || !!refreshError}
+                        title="Transfer feed to shed"
+                        description="Send finished feed from the mill."
+                        tone="gold"
+                        onPress={() => setTask('feedTransfer')}
+                      />
+                      <TaskCard
+                        disabled={refreshing || !!refreshError}
+                        title="Return unused feed to mill"
+                        description="Record unused feed sent back from a shed."
+                        tone="gold"
+                        onPress={() => setTask('feedReturn')}
+                      />
+                    </>
                   )}
                   {canReadFlocks && (
                     <TaskCard

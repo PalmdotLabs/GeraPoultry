@@ -43,6 +43,8 @@ External sales post the customer, formula, weight, unit price, sale date, terms 
 
 Hosted Chrome verified production of 100 kg, a 30 kg transfer, a 5 kg unused return and a 20 kg external sale, leaving 55 kg at the mill. The ₹500 sale had ₹350 outstanding after a ₹150 payment. Hosted rollback-only SQL verified stock limits, unchanged retries, permissions and audit. Disposable concurrency checks preserved the mill and shed balances during competing postings.
 
+The employee app exposes transfers and unused-feed returns from Today to employees with `feed.distribution.create`. It uses the same posting API as the web dashboard. The app can load saved formula and shed choices and the mill balance with that grant. Device acceptance is pending. See the [mobile runbook](../../apps/mobile/README.md#shed-feed-transfers-and-returns).
+
 ## Web medicine, vaccine and chick purchases
 
 In **Medicine and chick purchases**, record a medicine or vaccine purchase against the configured item and supplier, with date, exact recorded cost and an optional positive quantity. Administrators can add medicines. Vaccine purchases reuse the configured vaccine name. Vaccination administration remains a separate flock record.

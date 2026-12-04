@@ -8,7 +8,7 @@ Copy `.env.example` to `.env.local` and provide only public values:
 
 - `EXPO_PUBLIC_SUPABASE_URL`: hosted Supabase project URL.
 - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: hosted publishable key, not a service-role or secret key.
-- `EXPO_PUBLIC_API_URL`: Next.js API origin. Use `http://10.0.2.2:3000` from the standard Android emulator when Next runs on the development host. For a physical device or production build, replace this with the reachable development host or deployed HTTPS API origin. If omitted, development defaults to `http://localhost:3000` for non-emulator environments.
+- `EXPO_PUBLIC_API_URL`: Next.js API origin. When Next runs on this workstation, set this in `.env.local` to `http://127.0.0.1:3000` for the iOS simulator or `http://10.0.2.2:3000` for the standard Android emulator. Restart Metro after switching targets and reopen the app. A physical device needs a reachable development host, and production builds require an HTTPS API origin. If omitted, development defaults to `http://localhost:3000`.
 
 Do not copy web server secrets, database URLs, administrator passwords, or service-role keys into mobile configuration. Do not commit `.env.local`.
 
@@ -52,6 +52,14 @@ If the response is interrupted, leave the form open and tap **Retry submission**
 
 For device acceptance, verify that a create-only account can select an older formula version and submit a batch, and that a read-only or ungranted account has no Today task. Check loading, lookup retry, and the setup message when no formula versions exist. Check invalid dates and weights, decimal entry, narrow screens, enlarged text, TalkBack, keyboard and Android Back. Confirm a shortage leaves both stock balances unchanged, then compare the successful batch reference, scaled consumption, finished stock and costs in the web dashboard. Interrupt a response after posting and retry in the open form. Verify that the retry returns the original reference and stock moves only once.
 
+## Shed feed transfers and returns
+
+Employees with `feed.distribution.create` can open **Today → Transfer feed to shed** or **Today → Return unused feed to mill**. Select a saved feed formula and a shed, then enter the movement date and weight in kg. Transfers show the mill balance from when the form loaded. The server checks the current balances on submission. It completes a transfer when the sender submits and credits an unused return back to the mill, up to the net quantity transferred to that shed for the selected formula.
+
+A confirmed save shows the movement reference. After an interrupted save, **Retry submission** resends the original details and submission ID while the form is open. If you leave before confirmation, reconcile the movement in the web dashboard before recording it again.
+
+For device acceptance, check both actions with an employee who has create access, and confirm they are absent for employees without it. Post a transfer and a smaller return, reconcile the references and balances in the web dashboard, and check that an overdraw is rejected and an interrupted replay posts only once.
+
 ## Vaccinations on Android
 
 With `flocks.read`, open **Today → View flock counts → [batch] → Vaccinations**. The schedule shows the server's due dates and marks reminders assigned to the signed-in employee. Employees with `flocks.vaccination.create` can record a scheduled dose with a date and optional remarks. After a confirmed save, the app shows its reference and reloads the schedule and reminder status.
@@ -66,7 +74,9 @@ Device acceptance is pending. In the earlier emulator attempt, Android emulator 
 
 When next performing Android runtime acceptance, allow enough disk for a fresh system image and debug artifacts. The original preflight required approximately 7.4 GB before userdata creation, and the available 4.8 GB was insufficient. A new image will need to be installed when that space is available. Configure only public Auth values with `npx --yes pnpm@11.25.0 mobile:env`, run Next locally on port 3000, and use the local build command in the package manifest if desired; no cloud service is required.
 
-For an existing iOS simulator, set `EXPO_PUBLIC_API_URL=http://localhost:3000` for that run and keep the standard Android emulator API URL unchanged elsewhere. Xcode and CocoaPods are present on this workstation, but a reliable local build additionally needs enough free space for the native artifacts. There was no acceptance proof after the failed preflight, so no UI assertion is inferred from the implementation.
+For an iOS simulator run against Next.js on this workstation, set `EXPO_PUBLIC_API_URL` to the reachable loopback origin. On 4 December 2026, the iPhone 17 simulator on iOS 26.5 opened Fieldbook in Expo Go 58.0.7. With a disposable Auth fixture and the real Next.js routes and PostgreSQL workflow, the app showed required-field errors, signed in as a scoped employee, restored the verified session after restart, and signed out locally. One egg submission posted 32 good eggs and one cracked egg. The fixture dropped the first response after commit. Retrying returned the same reference and left one collection row. Mobile Records and the rendered admin collection page reconciled to that result. Hosted development Auth was checked separately through the session API.
+
+Full device acceptance remains open for Android, and the iOS run did not cover background token refresh, permission changes mid-session, or the feed movement UI. The earlier CocoaPods attempt remains separate from the successful Expo Go run.
 
 Expected device checks when runtime is possible: failed/successful sign-in, accurate identity and roles, secure restoration and token refresh, foreground role changes, inactive/missing profiles, no-role employees, explicit refresh, local sign-out, and complete cleanup after corrupt SecureStore chunks or expired/revoked credentials.
 

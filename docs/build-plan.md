@@ -56,6 +56,11 @@ Finish the flock web workflows first. Then prioritize the approved demos for fee
 - Started the Android portion of B-08 with egg collection from Today. The form uses the existing employee permissions, farm lookups, and collection API. It shows a running total and the confirmed record reference. In-form retries reuse the original submission ID after an unconfirmed result.
 - B-04 device acceptance and B-08 end-to-end Android acceptance are open. ADB had no connected device and the emulator listed no configured virtual device. See the [employee app runbook](../apps/mobile/README.md#egg-collection-on-android) for the current draft behavior and device checks.
 
+## Mobile verification checkpoint · 4 December 2026
+
+- The owner directed simulator verification on iOS while an Android phone is unavailable. The iPhone 17 simulator verified scoped employee sign-in, restart restoration, local sign-out, and egg collection through a simulated lost response after commit. The retry returned the original reference. Mobile Records, the rendered admin page and disposable PostgreSQL showed one 33-egg collection. B-04 and the Android portion of B-08 remain open.
+- Today now exposes shed feed transfers and unused-feed returns to employees with `feed.distribution.create`. Hosted development verified the lookup with an authorized account and rejected anonymous access. The disposable fixture denied access to an employee without the create grant, and the existing feed distribution SQL suite passed. The feed movement UI still needs device verification.
+
 ## First work to finish
 
 | ID   | Deliverable                                 | Dependencies                                                 | Acceptance criteria                                                                                                                                                                                                                                                                                                   |

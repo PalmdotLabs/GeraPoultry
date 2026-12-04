@@ -6,8 +6,60 @@ import {
   handleApiError,
   mapRpcError,
   parseJsonBody,
+  parsePagination,
   requireAdministrativeAccess,
 } from '@/lib/server/admin-api';
+
+export async function GET(request: Request) {
+  const requestId = crypto.randomUUID();
+  try {
+    const { supabase } = await requireAdministrativeAccess(
+      request,
+      'feed.distribution.create',
+      { requestId },
+    );
+    const { page, perPage } = parsePagination(request);
+    const from = (page - 1) * perPage;
+    const to = from + perPage - 1;
+    const [formulas, sheds, stock] = await Promise.all([
+      supabase
+        .from('feed_formulas')
+        .select('id,name')
+        .order('name')
+        .order('id')
+        .range(from, to),
+      supabase
+        .from('sheds')
+        .select('id,name')
+        .order('name')
+        .order('id')
+        .range(from, to),
+      supabase
+        .from('finished_feed_stock')
+        .select('id,quantity_kg')
+        .order('id')
+        .range(from, to),
+    ]);
+    for (const result of [formulas, sheds, stock]) {
+      if (result.error && result.error.code !== 'PGRST103') throw result.error;
+    }
+    return NextResponse.json(
+      {
+        data: {
+          formulas: formulas.data ?? [],
+          sheds: sheds.data ?? [],
+          millStock: (stock.data ?? []).map(({ id, quantity_kg }) => ({
+            id,
+            quantityKg: quantity_kg,
+          })),
+        },
+      },
+      { headers: adminResponseHeaders },
+    );
+  } catch (caught) {
+    return handleApiError(caught, requestId);
+  }
+}
 
 export async function POST(request: Request) {
   const requestId = crypto.randomUUID();
