@@ -4,19 +4,23 @@ select '1..1';
 insert into auth.users(id,email) values
   ('d9000000-0000-4000-8000-000000000001','feed-distribution-admin@example.test'),
   ('d9000000-0000-4000-8000-000000000002','feed-distribution-reader@example.test'),
-  ('d9000000-0000-4000-8000-000000000003','feed-egg-sales-reader@example.test');
+  ('d9000000-0000-4000-8000-000000000003','feed-egg-sales-reader@example.test'),
+  ('d9000000-0000-4000-8000-000000000006','feed-distribution-worker@example.test');
 insert into public.roles(code,name) values
   ('feed_distribution_test_reader','Feed distribution test reader'),
-  ('feed_egg_sales_test_reader','Egg-only sales test reader');
+  ('feed_egg_sales_test_reader','Egg-only sales test reader'),
+  ('feed_distribution_test_worker','Feed distribution test worker');
 insert into public.role_permissions(role_id,permission_id)
 select r.id,p.id from public.roles r cross join public.permissions p
 where (r.code='feed_distribution_test_reader' and p.code='feed.distribution.read')
-   or (r.code='feed_egg_sales_test_reader' and p.code='eggs.sales.read');
+   or (r.code='feed_egg_sales_test_reader' and p.code='eggs.sales.read')
+   or (r.code='feed_distribution_test_worker' and p.code='feed.distribution.create');
 insert into public.user_roles(user_id,role_id)
 select f.user_id,r.id from (values
   ('d9000000-0000-4000-8000-000000000001'::uuid,'admin'),
   ('d9000000-0000-4000-8000-000000000002'::uuid,'feed_distribution_test_reader'),
-  ('d9000000-0000-4000-8000-000000000003'::uuid,'feed_egg_sales_test_reader')
+  ('d9000000-0000-4000-8000-000000000003'::uuid,'feed_egg_sales_test_reader'),
+  ('d9000000-0000-4000-8000-000000000006'::uuid,'feed_distribution_test_worker')
 ) f(user_id,code) join public.roles r on r.code=f.code;
 insert into public.sheds(id,name) values
   ('d9000000-0000-4000-8000-000000000004','Distribution test shed'),
@@ -98,7 +102,24 @@ begin
     raise exception 'Shared partial payment, balance or audit did not reconcile';
   end if;
 
+  perform set_config('request.jwt.claims','{"sub":"d9000000-0000-4000-8000-000000000006"}',true);
+  if public.get_feed_return_availability(formula,shed) is distinct from '25'
+    or public.get_feed_return_availability(formula,other_shed) is distinct from '0'
+    or exists (select 1 from public.feed_shed_history) then
+    raise exception 'Movement-only access must see the specific return balance without gaining movement history';
+  end if;
+  begin
+    perform public.get_feed_return_availability(formula,gen_random_uuid());
+    raise exception 'A nonexistent shed returned an available weight';
+  exception when sqlstate 'P0404' then null;
+  end;
+
   perform set_config('request.jwt.claims','{"sub":"d9000000-0000-4000-8000-000000000002"}',true);
+  begin
+    perform public.get_feed_return_availability(formula,shed);
+    raise exception 'Distribution reader accessed the return entry lookup';
+  exception when insufficient_privilege then null;
+  end;
   if not exists (select 1 from public.finished_feed_stock where id=formula and quantity_kg='55')
     or not exists (select 1 from public.feed_shed_summary where formula_id=formula and shed_id=shed)
     or exists (select 1 from public.feed_sale_history) or exists (select 1 from public.feed_batch_history) then

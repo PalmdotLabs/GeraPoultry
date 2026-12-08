@@ -2099,6 +2099,10 @@ export type Database = {
           total_amount: string;
         }[];
       };
+      get_feed_return_availability: {
+        Args: { p_formula_id: string; p_shed_id: string };
+        Returns: string;
+      };
       get_flock_mortality_report: {
         Args: { p_from: string; p_offset: number; p_to: string };
         Returns: {

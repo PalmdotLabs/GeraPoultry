@@ -17,6 +17,7 @@ import {
   type FlockVaccinationSchedule,
 } from '@poultry/validation';
 import { AppButton } from '../components/AppButton';
+import { DateField } from '../components/DateField';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { farmDate } from '../farm/date';
@@ -173,7 +174,7 @@ export function VaccinationScreen({
         submissionId: randomUUID(),
       });
       if (!input.success || input.data.action !== 'vaccination') {
-        setError('Check the date in YYYY-MM-DD format and the remarks.');
+        setError('Check the vaccination date and remarks.');
         return;
       }
       request = input.data;
@@ -242,7 +243,7 @@ export function VaccinationScreen({
               ? 'Back to schedule'
               : flock
                 ? 'Back to flock counts'
-                : 'Back to Today'
+                : 'Back to Work'
         }
         disabled={pending}
         onPress={back}
@@ -426,13 +427,11 @@ export function VaccinationScreen({
                         />
                       </>
                     )}
-                    <FormField
-                      label="Vaccination date (YYYY-MM-DD)"
-                      maxLength={10}
-                      autoCorrect={false}
+                    <DateField
+                      label="Vaccination date"
                       value={date}
-                      editable={!locked}
-                      onChangeText={(value) => {
+                      disabled={locked}
+                      onChange={(value) => {
                         setReceipt(null);
                         setError(null);
                         setDate(value);

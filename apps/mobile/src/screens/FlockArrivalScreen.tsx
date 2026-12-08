@@ -13,6 +13,7 @@ import {
 import { ApiClientError, type ApiClient } from '@poultry/api-client';
 import type { CreateFlockRequest, FarmSetupRecord } from '@poultry/validation';
 import { AppButton } from '../components/AppButton';
+import { DateField } from '../components/DateField';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import {
@@ -32,7 +33,7 @@ type Setup =
 const labels: Record<string, string> = {
   batchCode: 'Enter the batch code.',
   breedId: 'Choose a breed.',
-  arrivalDate: 'Enter a valid date in YYYY-MM-DD format.',
+  arrivalDate: 'Choose a valid date.',
   ageAtArrival: 'Enter the age as a whole number, including zero.',
   birdsHoused: 'Enter a positive whole number of birds.',
 };
@@ -258,7 +259,7 @@ export function FlockArrivalScreen({
       keyboardShouldPersistTaps="handled"
     >
       <AppButton
-        label={picker ? 'Back to arrival' : 'Back to Today'}
+        label={picker ? 'Back to arrival' : 'Back to Work'}
         onPress={back}
         disabled={pending}
         variant="secondary"
@@ -381,14 +382,12 @@ export function FlockArrivalScreen({
             />
             {issues.breedId && <Message tone="error">{issues.breedId}</Message>}
           </View>
-          <FormField
-            label="Arrival date (YYYY-MM-DD)"
-            maxLength={10}
-            autoCorrect={false}
+          <DateField
+            label="Arrival date"
             value={draft.arrivalDate}
-            editable={!locked}
+            disabled={locked}
             error={issues.arrivalDate}
-            onChangeText={(arrivalDate) => edit({ arrivalDate })}
+            onChange={(arrivalDate) => edit({ arrivalDate })}
           />
           <FormField
             label="Age at arrival"

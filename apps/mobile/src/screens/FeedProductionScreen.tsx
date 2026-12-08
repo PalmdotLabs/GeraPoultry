@@ -16,6 +16,7 @@ import type {
   FeedProductionVersion,
 } from '@poultry/validation';
 import { AppButton } from '../components/AppButton';
+import { DateField } from '../components/DateField';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { MetricTile } from '../components/MetricTile';
@@ -36,7 +37,7 @@ interface Props {
 
 const fieldMessages = {
   formulaVersionId: 'Choose a saved formula version.',
-  producedOn: 'Enter a valid date in YYYY-MM-DD format.',
+  producedOn: 'Choose a valid date.',
   producedKg: 'Enter a positive weight in kg, using a decimal point if needed.',
 };
 
@@ -282,7 +283,7 @@ export function FeedProductionScreen({
       keyboardShouldPersistTaps="handled"
     >
       <AppButton
-        label="Back to Today"
+        label="Back to Work"
         onPress={back}
         disabled={pending}
         variant="secondary"
@@ -391,14 +392,11 @@ export function FeedProductionScreen({
               <Message tone="error">{fieldErrors.formulaVersionId}</Message>
             )}
           </View>
-          <FormField
-            label="Production date (YYYY-MM-DD)"
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={10}
-            editable={!locked}
+          <DateField
+            label="Production date"
+            disabled={locked}
             value={draft.producedOn}
-            onChangeText={(value) => edit('producedOn', value)}
+            onChange={(value) => edit('producedOn', value)}
             error={fieldErrors.producedOn}
           />
           <FormField

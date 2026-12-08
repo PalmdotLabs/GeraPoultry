@@ -1,8 +1,10 @@
-import { MetricTile } from '../components/MetricTile';
 import { randomUUID } from 'expo-crypto';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Alert,
   BackHandler,
   ScrollView,
@@ -19,9 +21,10 @@ import {
   type RecordEggCollectionRequest,
 } from '@poultry/validation';
 import { AppButton } from '../components/AppButton';
+import { DateField } from '../components/DateField';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
-import { colors, panel, screenTitle, tones } from '../theme';
+import { colors, panel, workTitle } from '../theme';
 import {
   draftEggTotal,
   eggQualities,
@@ -40,7 +43,7 @@ const pickerLabels: Record<Picker, string> = {
   flockId: 'Flock (optional)',
 };
 const detailErrors: Record<string, string> = {
-  collectionDate: 'Enter a valid date in YYYY-MM-DD format.',
+  collectionDate: 'Choose a valid collection date.',
   shift: 'Enter the shift.',
   shedId: 'Choose a shed.',
   gradeId: 'Choose an egg grade.',
@@ -98,10 +101,16 @@ export function EggCollectionScreen({
   const [unconfirmed, setUnconfirmed] =
     useState<RecordEggCollectionRequest | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [receipt, setReceipt] = useState<{ id: string; total: number } | null>(
-    null,
-  );
+  const [receipt, setReceipt] = useState<{
+    id: string;
+    total: number;
+    date: string;
+    shift: string;
+    shed: string;
+    grade: string;
+  } | null>(null);
   const posting = useRef(false);
+  const formScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const needsVerification = !!refreshError;
 
   useEffect(() => {
@@ -235,6 +244,10 @@ export function EggCollectionScreen({
         }
         setFieldErrors(errors);
         setSaveError('Check the highlighted fields.');
+        if (Object.keys(errors).some((field) => field in detailErrors)) {
+          Keyboard.dismiss();
+          formScroll.current?.scrollTo({ y: 0 });
+        }
         return;
       }
       const unavailable = (['shedId', 'gradeId', 'flockId'] as const).find(
@@ -245,6 +258,8 @@ export function EggCollectionScreen({
       if (unavailable) {
         setFieldErrors({ [unavailable]: detailErrors[unavailable] });
         setSaveError('Check the highlighted fields.');
+        Keyboard.dismiss();
+        formScroll.current?.scrollTo({ y: 0 });
         return;
       }
       request = input.data;
@@ -258,6 +273,14 @@ export function EggCollectionScreen({
       setUnconfirmed(null);
       setReceipt({
         id: result.id,
+        date: request.collectionDate,
+        shift: request.shift,
+        shed:
+          setup?.sheds.find(({ id }) => id === request.shedId)?.name ??
+          request.shedId,
+        grade:
+          setup?.grades.find(({ id }) => id === request.gradeId)?.name ??
+          request.gradeId,
         total: eggQualities.reduce(
           (sum, { key }) => sum + countCollectedEggs(request[key]),
           0,
@@ -337,229 +360,271 @@ export function EggCollectionScreen({
     );
   }
 
+  const showingForm =
+    !needsVerification &&
+    !activePicker &&
+    !receipt &&
+    !unconfirmed &&
+    !setupError &&
+    !!setup?.sheds.length &&
+    !!setup.grades.length;
+
   return (
-    <ScrollView
-      key={activePicker ?? 'collection'}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <AppButton
-        label={picker ? 'Back to collection' : 'Back to Today'}
-        onPress={back}
-        disabled={pending}
-        variant="secondary"
-      />
-      <Text accessibilityRole="header" style={styles.title}>
-        {activePicker && !needsVerification
-          ? pickerLabels[activePicker]
-          : 'Record egg collection'}
-      </Text>
-      {needsVerification ? (
-        <>
-          <Message tone="error">
-            Verify your account to continue with this collection.
-          </Message>
-          <AppButton
-            label="Retry account verification"
-            onPress={onVerify}
-            pending={refreshing}
-          />
-        </>
-      ) : activePicker ? (
-        choices[activePicker].map(({ id, name }) => (
-          <AppButton
-            key={id}
-            label={name}
-            onPress={() => {
-              edit(
-                activePicker === 'shedId' && id !== shedId
-                  ? { ...draft, shedId: id, flockId: '' }
-                  : { ...draft, [activePicker]: id },
-              );
-              setPicker(null);
-            }}
-            disabled={locked}
-            variant={draft[activePicker] === id ? 'primary' : 'secondary'}
-          />
-        ))
-      ) : receipt ? (
-        <>
-          <Message tone="success">{`Collection recorded. ${receipt.total.toLocaleString('en-IN')} eggs.`}</Message>
-          <Text selectable style={styles.body}>
-            Reference {receipt.id}
-          </Text>
-          <AppButton
-            label="Record another collection"
-            disabled={refreshing}
-            onPress={() => {
-              setDraft(newCollectionDraft());
-              setEdited(false);
-              setReceipt(null);
-            }}
-          />
-          {onViewRecords && (
+      <ScrollView
+        ref={formScroll}
+        key={activePicker ?? 'collection'}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <AppButton
+          label={picker ? 'Back to collection' : 'Back to Work'}
+          onPress={back}
+          disabled={pending}
+          variant="secondary"
+        />
+        <Text accessibilityRole="header" style={styles.title}>
+          {activePicker && !needsVerification
+            ? pickerLabels[activePicker]
+            : 'Record egg collection'}
+        </Text>
+        {needsVerification ? (
+          <>
+            <Message tone="error">
+              Verify your account to continue with this collection.
+            </Message>
             <AppButton
-              label="View egg collections"
-              onPress={onViewRecords}
+              label="Retry account verification"
+              onPress={onVerify}
+              pending={refreshing}
+            />
+          </>
+        ) : activePicker ? (
+          choices[activePicker].map(({ id, name }) => (
+            <AppButton
+              key={id}
+              label={name}
+              onPress={() => {
+                edit(
+                  activePicker === 'shedId' && id !== shedId
+                    ? { ...draft, shedId: id, flockId: '' }
+                    : { ...draft, [activePicker]: id },
+                );
+                setPicker(null);
+              }}
+              disabled={locked}
+              variant={draft[activePicker] === id ? 'primary' : 'secondary'}
+            />
+          ))
+        ) : receipt ? (
+          <>
+            <Message tone="success">{`Collection recorded. ${receipt.total.toLocaleString('en-IN')} eggs.`}</Message>
+            <Text selectable style={styles.body}>
+              {receipt.shed} · {receipt.shift}
+            </Text>
+            <Text style={styles.body}>
+              {receipt.date} · {receipt.grade}
+            </Text>
+            <Text selectable style={styles.body}>
+              Reference {receipt.id}
+            </Text>
+            <AppButton
+              label="Record another collection"
               disabled={refreshing}
+              onPress={() => {
+                const next = newCollectionDraft();
+                setDraft({
+                  ...next,
+                  shift:
+                    next.collectionDate === draft.collectionDate
+                      ? draft.shift
+                      : '',
+                });
+                setFieldErrors({});
+                setSaveError(null);
+                setEdited(false);
+                setReceipt(null);
+              }}
+            />
+            {onViewRecords && (
+              <AppButton
+                label="View egg collections"
+                onPress={onViewRecords}
+                disabled={refreshing}
+                variant="secondary"
+              />
+            )}
+          </>
+        ) : unconfirmed ? (
+          <>
+            <Message tone="error">
+              {saveError ?? 'The save is awaiting confirmation.'}
+            </Message>
+            <Text style={styles.body}>
+              {unconfirmed.collectionDate} · {unconfirmed.shift} ·{' '}
+              {total?.toLocaleString('en-IN')} eggs
+            </Text>
+            <AppButton
+              label="Retry submission"
+              pending={pending}
+              disabled={refreshing}
+              onPress={() => void submit()}
+            />
+          </>
+        ) : setupError ? (
+          <>
+            <Message tone="error">{setupError}</Message>
+            <AppButton
+              label="Retry loading setup"
+              onPress={retrySetup}
               variant="secondary"
             />
-          )}
-        </>
-      ) : unconfirmed ? (
-        <>
-          <Message tone="error">
-            {saveError ?? 'The save is awaiting confirmation.'}
-          </Message>
-          <Text style={styles.body}>
-            {unconfirmed.collectionDate} · {unconfirmed.shift} ·{' '}
-            {total?.toLocaleString('en-IN')} eggs
-          </Text>
-          <AppButton
-            label="Retry submission"
-            pending={pending}
-            disabled={refreshing}
-            onPress={() => void submit()}
-          />
-        </>
-      ) : setupError ? (
-        <>
-          <Message tone="error">{setupError}</Message>
-          <AppButton
-            label="Retry loading setup"
-            onPress={retrySetup}
-            variant="secondary"
-          />
-        </>
-      ) : !setup ? (
-        <>
-          <ActivityIndicator color={colors.greenDark} />
-          <Text accessibilityLiveRegion="polite" style={styles.body}>
-            Loading sheds and grades…
-          </Text>
-        </>
-      ) : !setup.sheds.length || !setup.grades.length ? (
-        <>
-          <Message>
-            {`Ask an administrator to add ${!setup.sheds.length && !setup.grades.length ? 'a shed and an egg grade' : !setup.sheds.length ? 'a shed' : 'an egg grade'} in Fieldbook settings.`}
-          </Message>
-          <AppButton
-            label="Reload setup"
-            onPress={retrySetup}
-            variant="secondary"
-          />
-        </>
-      ) : (
-        <>
-          <FormField
-            label="Collection date (YYYY-MM-DD)"
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={10}
-            editable={!locked}
-            value={draft.collectionDate}
-            onChangeText={(value) => edit({ ...draft, collectionDate: value })}
-            error={fieldErrors.collectionDate}
-          />
-          <FormField
-            label="Shift"
-            autoCapitalize="sentences"
-            maxLength={80}
-            editable={!locked}
-            value={draft.shift}
-            onChangeText={(value) => edit({ ...draft, shift: value })}
-            error={fieldErrors.shift}
-          />
-          {pickerField('shedId')}
-          {pickerField('gradeId')}
-          {canReadFlocks && shedId && (
-            <>
-              {flockError && (
-                <>
-                  <Message>
-                    Could not load flocks. You can still record against the
-                    shed.
-                  </Message>
-                  <AppButton
-                    label="Retry loading flocks"
-                    disabled={locked}
-                    onPress={() => {
-                      setFlockError(false);
-                      setFlockRetry((previous) => previous + 1);
-                    }}
-                    variant="secondary"
-                  />
-                </>
-              )}
-              {!flocks && !flockError && (
-                <Text style={styles.body}>Loading optional flocks…</Text>
-              )}
-              {(choices.flockId.length > 1 || draft.flockId) &&
-                pickerField('flockId')}
-            </>
-          )}
-          <Text style={styles.body}>
-            One tray holds {eggsPerTray} eggs. Blank counts are zero.
-          </Text>
-          {eggQualities.map(({ key, label }) => (
-            <View
-              key={key}
-              style={[
-                styles.card,
-                { backgroundColor: tones[qualityTone[key]].wash },
-              ]}
-            >
-              <Text accessibilityRole="header" style={styles.label}>
-                {label}
-              </Text>
-              <View style={styles.quantityRow}>
-                {quantityFields.map(({ key: field, label: fieldLabel }) => (
-                  <View key={field} style={styles.quantityField}>
-                    <FormField
-                      testID={`egg-${key}-${field}`}
-                      label={fieldLabel}
-                      accessibilityLabel={`${fieldLabel} for ${label.toLowerCase()}`}
-                      keyboardType="number-pad"
-                      maxLength={10}
-                      editable={!locked}
-                      value={draft.quantities[key][field]}
-                      onChangeText={(value) => editQuantity(key, field, value)}
+          </>
+        ) : !setup ? (
+          <>
+            <ActivityIndicator color={colors.greenDark} />
+            <Text accessibilityLiveRegion="polite" style={styles.body}>
+              Loading sheds and grades…
+            </Text>
+          </>
+        ) : !setup.sheds.length || !setup.grades.length ? (
+          <>
+            <Message>
+              {`Ask an administrator to add ${!setup.sheds.length && !setup.grades.length ? 'a shed and an egg grade' : !setup.sheds.length ? 'a shed' : 'an egg grade'} in Fieldbook settings.`}
+            </Message>
+            <AppButton
+              label="Reload setup"
+              onPress={retrySetup}
+              variant="secondary"
+            />
+          </>
+        ) : (
+          <>
+            <Text accessibilityRole="header" style={styles.label}>
+              Collection details
+            </Text>
+            {pickerField('shedId')}
+            <DateField
+              label="Collection date"
+              disabled={locked}
+              value={draft.collectionDate}
+              onChange={(value) => edit({ ...draft, collectionDate: value })}
+              error={fieldErrors.collectionDate}
+            />
+            <FormField
+              label="Shift"
+              autoCapitalize="sentences"
+              maxLength={80}
+              editable={!locked}
+              value={draft.shift}
+              onChangeText={(value) => edit({ ...draft, shift: value })}
+              error={fieldErrors.shift}
+            />
+            {pickerField('gradeId')}
+            {canReadFlocks && shedId && (
+              <>
+                {flockError && (
+                  <>
+                    <Message>
+                      Could not load flocks. You can still record against the
+                      shed.
+                    </Message>
+                    <AppButton
+                      label="Retry loading flocks"
+                      disabled={locked}
+                      onPress={() => {
+                        setFlockError(false);
+                        setFlockRetry((previous) => previous + 1);
+                      }}
+                      variant="secondary"
                     />
-                  </View>
-                ))}
+                  </>
+                )}
+                {!flocks && !flockError && (
+                  <Text style={styles.body}>Loading optional flocks…</Text>
+                )}
+                {(choices.flockId.length > 1 || draft.flockId) &&
+                  pickerField('flockId')}
+              </>
+            )}
+            <Text accessibilityRole="header" style={styles.label}>
+              Egg quantities
+            </Text>
+            <Text style={styles.body}>
+              One tray holds {eggsPerTray} eggs. Blank counts are zero.
+            </Text>
+            {eggQualities.map(({ key, label }) => (
+              <View key={key} style={styles.card}>
+                <Text accessibilityRole="header" style={styles.label}>
+                  {label}
+                </Text>
+                <View style={styles.quantityRow}>
+                  {quantityFields.map(({ key: field, label: fieldLabel }) => (
+                    <View key={field} style={styles.quantityField}>
+                      <FormField
+                        testID={`egg-${key}-${field}`}
+                        label={fieldLabel}
+                        accessibilityLabel={`${fieldLabel} for ${label.toLowerCase()}`}
+                        keyboardType="number-pad"
+                        maxLength={10}
+                        editable={!locked}
+                        value={draft.quantities[key][field]}
+                        onChangeText={(value) =>
+                          editQuantity(key, field, value)
+                        }
+                      />
+                    </View>
+                  ))}
+                </View>
+                {fieldErrors[key] && (
+                  <Message tone="error">{fieldErrors[key]}</Message>
+                )}
               </View>
-              {fieldErrors[key] && (
-                <Message tone="error">{fieldErrors[key]}</Message>
-              )}
-            </View>
-          ))}
-          <MetricTile
-            label="Total eggs"
-            value={
-              total === null
-                ? 'Check quantities'
-                : total.toLocaleString('en-IN')
-            }
-            live
-          />
+            ))}
+          </>
+        )}
+      </ScrollView>
+      {showingForm && (
+        <View style={styles.footer}>
           {saveError && <Message tone="error">{saveError}</Message>}
+          <Text accessibilityLiveRegion="polite" style={styles.total}>
+            {total === null
+              ? 'Check quantities'
+              : `Total eggs: ${total.toLocaleString('en-IN')}`}
+          </Text>
           <AppButton
-            label="Record collection"
+            label="Save collection"
             pending={pending}
             disabled={refreshing}
             onPress={() => void submit()}
           />
-        </>
+        </View>
       )}
-    </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
-const qualityTone = { good: 'green', cracked: 'clay', dirty: 'gold' } as const;
-
 const styles = StyleSheet.create({
   content: { gap: 16, padding: 20, paddingBottom: 32 },
-  title: screenTitle,
+  title: workTitle,
+  screen: { flex: 1 },
+  footer: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderTopWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 6,
+  },
+  total: {
+    color: colors.greenDark,
+    fontSize: 17,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
   label: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   field: { gap: 7 },

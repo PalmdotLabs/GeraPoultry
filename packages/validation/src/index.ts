@@ -797,6 +797,9 @@ export const feedMovementSetupResponseSchema = apiResponseSchema(
 export type FeedMovementSetup = z.infer<
   typeof feedMovementSetupResponseSchema
 >['data'];
+export const feedReturnAvailabilityResponseSchema = apiResponseSchema(
+  z.strictObject({ quantityKg: z.string().regex(/^\d+(?:\.\d+)?$/) }),
+);
 export const feedDistributionResponseSchema = apiResponseSchema(
   z.strictObject({ id: uuidSchema }),
 );

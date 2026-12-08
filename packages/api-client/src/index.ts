@@ -10,6 +10,7 @@ import {
   feedFormulaResponseSchema,
   feedDistributionResponseSchema,
   feedMovementSetupResponseSchema,
+  feedReturnAvailabilityResponseSchema,
   feedProductionResponseSchema,
   flockHealthResponseSchema,
   flockLiveCountsResponseSchema,
@@ -128,6 +129,11 @@ export interface ListOptions extends RequestOptions {
 export interface ApiClient {
   getSession(options?: GetSessionOptions): Promise<Session>;
   listFeedMovementSetup(options?: ListOptions): Promise<FeedMovementSetup>;
+  getFeedReturnAvailability(
+    formulaId: string,
+    shedId: string,
+    options?: RequestOptions,
+  ): Promise<{ quantityKg: string }>;
   recordFeedDistribution(
     input: FeedDistributionRequest,
     options?: RequestOptions,
@@ -384,6 +390,19 @@ export const createApiClient = ({
         signal,
         (payload, status) => {
           const result = feedMovementSetupResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+      ),
+
+    getFeedReturnAvailability: (formulaId, shedId, { signal } = {}) =>
+      request(
+        `/api/v1/feed-distribution/return-availability?${new URLSearchParams({ formulaId, shedId })}`,
+        'GET',
+        signal,
+        (payload, status) => {
+          const result =
+            feedReturnAvailabilityResponseSchema.safeParse(payload);
           if (!result.success) throw invalidResponse(status);
           return result.data.data;
         },

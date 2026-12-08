@@ -1,27 +1,28 @@
-import { TaskCard } from '../components/TaskCard';
-import { FarmBanner } from '../components/FarmBanner';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import type { Session } from '@poultry/api-client';
 import { useAuth } from '../auth/AuthProvider';
 import { AppButton } from '../components/AppButton';
 import { Message } from '../components/Message';
 import { RoleList } from '../components/RoleList';
-import { colors, panel, screenTitle } from '../theme';
+import { colors, panel, workTitle } from '../theme';
 import { EggCollectionRecords } from './EggCollectionRecords';
 import { EggCollectionScreen } from './EggCollectionScreen';
 import { FeedMovementScreen } from './FeedMovementScreen';
 import { FeedProductionScreen } from './FeedProductionScreen';
 import { FlockArrivalScreen } from './FlockArrivalScreen';
 import { FlockCountsScreen } from './FlockCountsScreen';
+import { FarmOverview } from './FarmOverview';
 import { VaccinationScreen } from './VaccinationScreen';
 
-const farmDay = new Intl.DateTimeFormat('en-IN', {
-  dateStyle: 'full',
-  timeZone: 'Asia/Kolkata',
-});
-
-const tabLabels = { today: 'Today', records: 'Records', account: 'Account' };
+const tabLabels = { work: 'Work', overview: 'Overview' };
 type Tab = keyof typeof tabLabels;
 
 interface EmployeeShellProps {
@@ -37,12 +38,17 @@ export function EmployeeShell({
   refreshing,
   refreshError,
 }: EmployeeShellProps) {
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTab] = useState<Tab | null>(null);
+  const [overviewShedId, setOverviewShedId] = useState('');
+  const [accountOpen, setAccountOpen] = useState(false);
   const [task, setTask] = useState<
     | 'eggCollection'
     | 'feedProduction'
     | 'feedTransfer'
     | 'feedReturn'
+    | 'eggHistory'
+    | 'birdLoss'
+    | 'birdMovement'
     | 'flockCounts'
     | 'flockArrival'
     | 'shedVaccination'
@@ -65,11 +71,85 @@ export function EmployeeShell({
     canReadSetup && account.permissions.includes('flocks.create');
   const canRecordShedVaccination =
     canReadFlocks && canReadSetup && canRecordVaccinations;
-  const activeTab = tab === 'records' && !canReadCollections ? 'today' : tab;
-  const destinations: Tab[] = canReadCollections
-    ? ['today', 'records', 'account']
-    : ['today', 'account'];
+  const canRecordLoss =
+    canReadFlocks && account.permissions.includes('flocks.mortality.create');
+  const canMoveBirds =
+    canReadFlocks &&
+    canReadSetup &&
+    account.permissions.includes('flocks.movement.create');
+  const workGroups = [
+    {
+      label: 'Eggs',
+      actions: [
+        {
+          title: 'Record egg collection',
+          task: 'eggCollection',
+          enabled: canCollect,
+        },
+      ],
+    },
+    {
+      label: 'Birds & health',
+      actions: [
+        { title: 'Record bird loss', task: 'birdLoss', enabled: canRecordLoss },
+        { title: 'Move birds', task: 'birdMovement', enabled: canMoveBirds },
+        {
+          title: 'Record shed vaccination',
+          task: 'shedVaccination',
+          enabled: canRecordShedVaccination,
+        },
+        {
+          title: 'Register flock arrival',
+          task: 'flockArrival',
+          enabled: canRegisterFlock,
+        },
+      ],
+    },
+    {
+      label: 'Feed mill',
+      actions: [
+        {
+          title: 'Record feed batch',
+          task: 'feedProduction',
+          enabled: canRecordFeed,
+        },
+        {
+          title: 'Send feed to shed',
+          task: 'feedTransfer',
+          enabled: canMoveFeed,
+        },
+        {
+          title: 'Return feed to mill',
+          task: 'feedReturn',
+          enabled: canMoveFeed,
+        },
+      ],
+    },
+  ] as const;
+  const canWork = workGroups.some(({ actions }) =>
+    actions.some(({ enabled }) => enabled),
+  );
+  const canOverview = canReadCollections || canReadFlocks;
+  const destinations: Tab[] = [];
+  if (canWork || !canOverview) destinations.push('work');
+  if (canOverview) destinations.push('overview');
+  const activeTab = tab && destinations.includes(tab) ? tab : destinations[0];
+  const blocked = refreshing || !!refreshError;
   const verificationText = `Live account verification succeeded ${new Date(verifiedAt).toLocaleString()}.`;
+
+  const historyOpen = task === 'eggHistory' && canReadCollections;
+  useEffect(() => {
+    if (!accountOpen && !historyOpen) return;
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (accountOpen) setAccountOpen(false);
+        else setTask(null);
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [accountOpen, historyOpen]);
 
   if (task === 'eggCollection' && canCollect && apiClient) {
     return (
@@ -80,8 +160,8 @@ export function EmployeeShell({
         onViewRecords={
           canReadCollections
             ? () => {
-                setTask(null);
-                setTab('records');
+                setTab('overview');
+                setTask('eggHistory');
               }
             : undefined
         }
@@ -147,13 +227,26 @@ export function EmployeeShell({
     );
   }
 
-  if (task === 'flockCounts' && canReadFlocks && apiClient) {
+  if (
+    (task === 'flockCounts' ||
+      (task === 'birdLoss' && canRecordLoss) ||
+      (task === 'birdMovement' && canMoveBirds)) &&
+    canReadFlocks &&
+    apiClient
+  ) {
     return (
       <FlockCountsScreen
         apiClient={apiClient}
         canReadSetup={canReadSetup}
+        entryKind={
+          task === 'birdLoss'
+            ? 'mortality'
+            : task === 'birdMovement'
+              ? 'movement'
+              : undefined
+        }
         canRecord={account.permissions.includes('flocks.mortality.create')}
-        canMove={account.permissions.includes('flocks.movement.create')}
+        canMove={canMoveBirds}
         canRecordVaccinations={canRecordVaccinations}
         refreshing={refreshing}
         refreshError={refreshError}
@@ -165,134 +258,119 @@ export function EmployeeShell({
 
   return (
     <View style={styles.shell}>
-      {activeTab === 'records' && canReadCollections && apiClient ? (
-        refreshError || refreshing ? (
-          <ScrollView contentContainerStyle={styles.content}>
-            <Text accessibilityRole="header" style={styles.title}>
-              Egg collections
-            </Text>
-            {refreshError && <Message tone="error">{refreshError}</Message>}
-            <AppButton
-              label="Verify account"
-              onPress={() => void refresh()}
-              pending={refreshing}
-            />
-          </ScrollView>
-        ) : (
-          <EggCollectionRecords
-            apiClient={apiClient}
-            canReadSetup={canReadSetup}
-            onVerify={refresh}
+      <View style={styles.topBar}>
+        <Text accessibilityRole="header" style={styles.title}>
+          {accountOpen ? 'Account' : tabLabels[activeTab]}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setAccountOpen(!accountOpen)}
+          style={styles.accountButton}
+        >
+          <Text style={styles.actionText}>
+            {accountOpen ? 'Done' : 'Account'}
+          </Text>
+        </Pressable>
+      </View>
+      {historyOpen && !accountOpen ? (
+        <>
+          <AppButton
+            label="Back to overview"
+            variant="secondary"
+            onPress={() => setTask(null)}
           />
-        )
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          {activeTab === 'today' ? (
-            <>
-              <FarmBanner
-                title="Today"
-                context={farmDay.format(new Date())}
-                description={`Welcome, ${account.user.displayName}.`}
-              />
+          {blocked ? (
+            <View style={styles.content}>
               {refreshError && <Message tone="error">{refreshError}</Message>}
-              {canCollect ||
-              canRecordFeed ||
-              canMoveFeed ||
-              canReadFlocks ||
-              canRegisterFlock ||
-              canRecordShedVaccination ? (
-                <View style={styles.taskList}>
-                  <Text accessibilityRole="header" style={styles.cardTitle}>
-                    Farm tasks
-                  </Text>
-                  {canCollect && (
-                    <TaskCard
-                      disabled={refreshing || !!refreshError}
-                      title="Record egg collection"
-                      description="Count eggs by shed, shift and grade."
-                      tone="gold"
-                      onPress={() => setTask('eggCollection')}
-                    />
-                  )}
-                  {canRecordFeed && (
-                    <TaskCard
-                      disabled={refreshing || !!refreshError}
-                      title="Record feed production"
-                      description="Post a batch using a saved formula version."
-                      tone="gold"
-                      onPress={() => setTask('feedProduction')}
-                    />
-                  )}
-                  {canMoveFeed && (
-                    <>
-                      <TaskCard
-                        disabled={refreshing || !!refreshError}
-                        title="Transfer feed to shed"
-                        description="Send finished feed from the mill."
-                        tone="gold"
-                        onPress={() => setTask('feedTransfer')}
-                      />
-                      <TaskCard
-                        disabled={refreshing || !!refreshError}
-                        title="Return unused feed to mill"
-                        description="Record unused feed sent back from a shed."
-                        tone="gold"
-                        onPress={() => setTask('feedReturn')}
-                      />
-                    </>
-                  )}
-                  {canReadFlocks && (
-                    <TaskCard
-                      disabled={refreshing || !!refreshError}
-                      title="View flock counts"
-                      description="Review live birds and shed placements."
-                      tone="green"
-                      onPress={() => setTask('flockCounts')}
-                    />
-                  )}
-                  {canRegisterFlock && (
-                    <TaskCard
-                      disabled={refreshing || !!refreshError}
-                      title="Register flock arrival"
-                      description="Add an arrival and assign birds to sheds."
-                      tone="clay"
-                      onPress={() => setTask('flockArrival')}
-                    />
-                  )}
-                  {canRecordShedVaccination && (
-                    <TaskCard
-                      disabled={refreshing || !!refreshError}
-                      title="Record shed vaccination"
-                      description="Log a vaccine given to birds in a shed."
-                      tone="blue"
-                      onPress={() => setTask('shedVaccination')}
-                    />
-                  )}
-                </View>
-              ) : (
-                <Message>
-                  No daily tasks are available for your account.
-                </Message>
-              )}
-              {refreshError ? (
+              <AppButton
+                label="Verify account"
+                onPress={() => void refresh()}
+                pending={refreshing}
+                variant="secondary"
+              />
+            </View>
+          ) : (
+            apiClient && (
+              <EggCollectionRecords
+                apiClient={apiClient}
+                canReadSetup={canReadSetup}
+                onVerify={refresh}
+              />
+            )
+          )}
+        </>
+      ) : (
+        <ScrollView
+          key={accountOpen ? 'account' : activeTab}
+          contentContainerStyle={styles.content}
+        >
+          {!accountOpen ? (
+            <>
+              {refreshError && <Message tone="error">{refreshError}</Message>}
+              {blocked && (
                 <AppButton
-                  label="Retry account verification"
+                  label="Verify account"
                   onPress={() => void refresh()}
                   pending={refreshing}
                   variant="secondary"
+                />
+              )}
+              {activeTab === 'work' ? (
+                canWork ? (
+                  workGroups.map(({ label, actions }) => {
+                    const available = actions.filter(({ enabled }) => enabled);
+                    if (!available.length) return null;
+                    return (
+                      <View key={label} style={styles.taskGroup}>
+                        <Text
+                          accessibilityRole="header"
+                          style={styles.cardTitle}
+                        >
+                          {label}
+                        </Text>
+                        <View style={styles.actionList}>
+                          {available.map(({ title, task: destination }) => (
+                            <Pressable
+                              accessibilityRole="button"
+                              disabled={blocked}
+                              key={destination}
+                              onPress={() => setTask(destination)}
+                              style={({ pressed }) => [
+                                styles.action,
+                                pressed && styles.actionPressed,
+                                blocked && styles.actionDisabled,
+                              ]}
+                            >
+                              <Text style={styles.actionText}>{title}</Text>
+                              <Text accessible={false} style={styles.chevron}>
+                                ›
+                              </Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      </View>
+                    );
+                  })
+                ) : (
+                  <Message>
+                    No entry tasks are available for your account.
+                  </Message>
+                )
+              ) : apiClient && !blocked ? (
+                <FarmOverview
+                  apiClient={apiClient}
+                  canReadCollections={canReadCollections}
+                  canReadFlocks={canReadFlocks}
+                  canReadSetup={canReadSetup}
+                  shedId={overviewShedId}
+                  onSelectShed={setOverviewShedId}
+                  onOpenHistory={() => setTask('eggHistory')}
+                  onOpenFlocks={() => setTask('flockCounts')}
                 />
               ) : null}
             </>
           ) : (
             <>
-              <View style={styles.header}>
-                <Text accessibilityRole="header" style={styles.title}>
-                  Account
-                </Text>
-                <Text style={styles.greeting}>
-                  Manage your profile and session on this device.
-                </Text>
-              </View>
               {refreshError ? (
                 <Message tone="error">{refreshError}</Message>
               ) : null}
@@ -344,34 +422,36 @@ export function EmployeeShell({
           )}
         </ScrollView>
       )}
-      <View accessibilityRole="tablist" style={styles.navigation}>
-        {destinations.map((destination) => {
-          const selected = activeTab === destination;
-          const label = tabLabels[destination];
-          return (
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected }}
-              key={destination}
-              onPress={() => setTab(destination)}
-              style={[
-                styles.navigationItem,
-                selected && styles.navigationSelected,
-              ]}
-            >
-              <Text
+      {!accountOpen && !historyOpen && destinations.length > 1 && (
+        <View accessibilityRole="tablist" style={styles.navigation}>
+          {destinations.map((destination) => {
+            const selected = activeTab === destination;
+            const label = tabLabels[destination];
+            return (
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityLabel={label}
+                accessibilityState={{ selected }}
+                key={destination}
+                onPress={() => setTab(destination)}
                 style={[
-                  styles.navigationLabel,
-                  selected && styles.navigationLabelSelected,
+                  styles.navigationItem,
+                  selected && styles.navigationSelected,
                 ]}
               >
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+                <Text
+                  style={[
+                    styles.navigationLabel,
+                    selected && styles.navigationLabelSelected,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }
@@ -386,17 +466,41 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 28,
   },
-  header: {
-    gap: 6,
-    paddingTop: 10,
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 8,
   },
-  title: screenTitle,
-  taskList: { gap: 10 },
-  greeting: {
-    color: colors.muted,
-    fontSize: 16,
-    lineHeight: 24,
+  title: { ...workTitle, flexShrink: 1 },
+  accountButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
   },
+  taskGroup: { gap: 8 },
+  actionList: { ...panel, padding: 0, overflow: 'hidden' },
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 56,
+    padding: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  actionPressed: { backgroundColor: colors.greenWash },
+  actionDisabled: { opacity: 0.6 },
+  actionText: {
+    color: colors.greenDark,
+    fontSize: 17,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  chevron: { color: colors.green, fontSize: 24 },
   card: {
     ...panel,
     gap: 14,
@@ -432,7 +536,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   navigation: {
-    backgroundColor: colors.forest,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderColor: colors.border,
     flexDirection: 'row',
     gap: 6,
     paddingBottom: 8,
@@ -449,10 +555,10 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   navigationSelected: {
-    backgroundColor: colors.gold,
+    backgroundColor: colors.greenWash,
   },
   navigationLabel: {
-    color: colors.forestMuted,
+    color: colors.muted,
     textAlign: 'center',
     fontSize: 15,
     fontWeight: '600',

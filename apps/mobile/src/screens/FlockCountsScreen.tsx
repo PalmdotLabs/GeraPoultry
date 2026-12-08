@@ -20,6 +20,7 @@ import {
   type RecordFlockMovementRequest,
 } from '@poultry/validation';
 import { AppButton } from '../components/AppButton';
+import { DateField } from '../components/DateField';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { farmDate } from '../farm/date';
@@ -29,6 +30,13 @@ import { VaccinationScreen } from './VaccinationScreen';
 type Flock = FlockList['flocks'][number];
 type EntryKind = 'mortality' | 'movement';
 type EntryRequest = RecordFlockMortalityRequest | RecordFlockMovementRequest;
+type MovementDetails = {
+  batch: string;
+  from: string;
+  to: string;
+  birds: string;
+  date: string;
+};
 type Draft = {
   kind: EntryKind;
   shedId: string;
@@ -39,7 +47,7 @@ type Draft = {
 };
 const entryActions = {
   mortality: {
-    title: 'Record mortality',
+    title: 'Record bird loss',
     action: 'Record loss',
     receipt: 'Mortality recorded.',
   },
@@ -56,7 +64,7 @@ type ReadResult =
 const pageSize = 15;
 const formatCount = new Intl.NumberFormat('en-IN');
 const fieldLabels = {
-  date: 'Enter a valid date in YYYY-MM-DD format.',
+  date: 'Choose a valid date.',
   birdCount: 'Enter a positive whole number of birds.',
   remarks: 'Use up to 500 characters.',
   destinationShedId: 'Choose a destination shed different from the source.',
@@ -65,6 +73,7 @@ const fieldLabels = {
 interface Props {
   apiClient: ApiClient;
   canReadSetup: boolean;
+  entryKind?: EntryKind;
   canRecord: boolean;
   canMove: boolean;
   canRecordVaccinations: boolean;
@@ -77,6 +86,7 @@ interface Props {
 export function FlockCountsScreen({
   apiClient,
   canReadSetup,
+  entryKind,
   canRecord,
   canMove,
   canRecordVaccinations,
@@ -103,6 +113,7 @@ export function FlockCountsScreen({
   const [receipt, setReceipt] = useState<{
     id: string;
     kind: EntryKind;
+    movement?: MovementDetails;
   } | null>(null);
   const posting = useRef(false);
   const flockId = flock?.id;
@@ -348,7 +359,20 @@ export function FlockCountsScreen({
           ? await apiClient.recordFlockMovement(flockId, request)
           : await apiClient.recordFlockMortality(flockId, request);
       closeDraft();
-      setReceipt({ id: saved.id, kind: draft.kind });
+      setReceipt({
+        id: saved.id,
+        kind: draft.kind,
+        movement:
+          'sourceShedId' in request
+            ? {
+                batch: flock?.batchCode ?? '',
+                from: shedLabel(request.sourceShedId),
+                to: shedLabel(request.destinationShedId),
+                birds: formatCount.format(request.birdCount),
+                date: request.movementDate,
+              }
+            : undefined,
+      });
       reload();
     } catch (error) {
       if (
@@ -368,9 +392,12 @@ export function FlockCountsScreen({
         );
         void onVerify();
       } else {
+        const conflictMessage = moving
+          ? error.message
+          : 'The entry conflicts with the current record. Review the updated count before trying again.';
         setSaveError(
           error.status === 409
-            ? 'The entry conflicts with the current record. Review the updated count before trying again.'
+            ? conflictMessage
             : 'The server rejected this entry. Check the details or contact your administrator.',
         );
         if (error.status === 409) reload();
@@ -408,10 +435,14 @@ export function FlockCountsScreen({
           readyToPick
             ? 'Back to movement'
             : draft
-              ? 'Back to flock counts'
+              ? entryKind
+                ? 'Back to sheds'
+                : 'Back to flock counts'
               : flock
                 ? 'Back to flocks'
-                : 'Back to Today'
+                : entryKind
+                  ? 'Back to Work'
+                  : 'Back'
         }
         disabled={pending}
         onPress={back}
@@ -420,7 +451,14 @@ export function FlockCountsScreen({
       <Text accessibilityRole="header" style={styles.title}>
         {readyToPick
           ? 'Destination shed'
-          : (action?.title ?? flock?.batchCode ?? 'Flocks')}
+          : (action?.title ??
+            (entryKind
+              ? flock
+                ? entryKind === 'movement'
+                  ? 'Choose source shed'
+                  : 'Choose shed'
+                : 'Choose flock'
+              : (flock?.batchCode ?? 'Flocks')))}
       </Text>
       {refreshError ? (
         <>
@@ -464,10 +502,12 @@ export function FlockCountsScreen({
           {!canSubmit ? (
             <Message tone="error">Your account cannot save this entry.</Message>
           ) : unconfirmed ? (
-            <Text style={styles.body}>
-              {draft.date} · {formatCount.format(unconfirmed.birdCount)} birds
-              {moving ? ` to ${shedLabel(draft.destinationShedId)}` : ' lost'}
-            </Text>
+            !moving && (
+              <Text style={styles.body}>
+                {draft.date} · {formatCount.format(unconfirmed.birdCount)} birds
+                lost
+              </Text>
+            )
           ) : (
             <>
               {moving && (
@@ -512,14 +552,12 @@ export function FlockCountsScreen({
                   )}
                 </View>
               )}
-              <FormField
-                label="Date (YYYY-MM-DD)"
-                maxLength={10}
-                autoCorrect={false}
-                editable={!pending && !refreshing}
+              <DateField
+                label={moving ? 'Movement date' : 'Loss date'}
+                disabled={pending || refreshing}
                 value={draft.date}
                 error={issues.date}
-                onChangeText={(date) => edit({ date })}
+                onChange={(date) => edit({ date })}
               />
               <FormField
                 label={moving ? 'Birds to move' : 'Birds lost'}
@@ -559,9 +597,30 @@ export function FlockCountsScreen({
             </>
           )}
           {saveError && <Message tone="error">{saveError}</Message>}
+          {moving && canSubmit && (
+            <BirdMovementSummary
+              details={{
+                batch: flock?.batchCode ?? '',
+                from: shedLabel(draft.shedId),
+                to: draft.destinationShedId
+                  ? shedLabel(draft.destinationShedId)
+                  : 'Choose destination shed',
+                birds: unconfirmed
+                  ? formatCount.format(unconfirmed.birdCount)
+                  : draft.count.trim(),
+                date: draft.date,
+              }}
+            />
+          )}
           {canSubmit && action && (
             <AppButton
-              label={unconfirmed ? 'Retry submission' : action.action}
+              label={
+                unconfirmed
+                  ? 'Retry submission'
+                  : moving
+                    ? 'Save bird movement'
+                    : action.action
+              }
               pending={pending}
               disabled={
                 refreshing ||
@@ -578,6 +637,9 @@ export function FlockCountsScreen({
               <Message tone="success">
                 {entryActions[receipt.kind].receipt}
               </Message>
+              {receipt.movement && (
+                <BirdMovementSummary details={receipt.movement} />
+              )}
               <Text selectable style={styles.body}>
                 Reference {receipt.id}
               </Text>
@@ -647,7 +709,30 @@ export function FlockCountsScreen({
               )}
             </>
           )}
-          {result?.kind === 'counts' && (
+          {result?.kind === 'counts' && entryKind && (
+            <>
+              <Text style={styles.body}>{flock?.batchCode}</Text>
+              {!placements.some(({ liveBirdCount }) => liveBirdCount > 0) && (
+                <Message>No sheds with live birds in this flock.</Message>
+              )}
+              {placements
+                .filter(({ liveBirdCount }) => liveBirdCount > 0)
+                .map(({ shedId, liveBirdCount }) => (
+                  <AppButton
+                    key={shedId}
+                    label={
+                      entryKind === 'movement'
+                        ? `${shedLabel(shedId)} · ${formatCount.format(liveBirdCount)} live birds`
+                        : shedLabel(shedId)
+                    }
+                    disabled={refreshing}
+                    variant="secondary"
+                    onPress={() => startDraft(entryKind, shedId)}
+                  />
+                ))}
+            </>
+          )}
+          {result?.kind === 'counts' && !entryKind && (
             <>
               <MetricTile
                 label={`Live birds across ${placements.length} ${placements.length === 1 ? 'shed' : 'sheds'}`}
@@ -712,12 +797,29 @@ export function FlockCountsScreen({
   );
 }
 
+function BirdMovementSummary({ details }: { details: MovementDetails }) {
+  return (
+    <View style={styles.movementSummary}>
+      <Text style={styles.body}>
+        {details.batch} · {details.date}
+      </Text>
+      <Text style={styles.route}>From {details.from}</Text>
+      <Text style={styles.route}>To {details.to}</Text>
+      <Text style={styles.label}>
+        {details.birds ? `${details.birds} birds` : 'Enter bird count'}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   content: { gap: 16, padding: 20, paddingBottom: 32 },
   title: screenTitle,
   label: { color: colors.ink, fontSize: 18, fontWeight: '600' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   field: { gap: 7 },
+  movementSummary: { ...panel, backgroundColor: colors.greenWash, gap: 4 },
+  route: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: {
     ...panel,

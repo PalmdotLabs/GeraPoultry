@@ -49,6 +49,13 @@ export const screenTitle = {
   letterSpacing: -0.6,
 } satisfies TextStyle;
 
+export const workTitle = {
+  color: colors.ink,
+  fontSize: 30,
+  fontWeight: '700',
+  letterSpacing: -0.5,
+} satisfies TextStyle;
+
 export const panel = {
   backgroundColor: colors.surface,
   borderColor: colors.border,
