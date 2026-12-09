@@ -133,6 +133,7 @@ function WorkspaceNavigation({
     },
     {
       label: 'Feed Mill',
+      href: '/feed-mill',
       links: [
         can('purchases.read') && {
           href: '/ingredient-stock',
@@ -249,9 +250,10 @@ function WorkspaceNavigation({
     },
   ] as const;
   const visibleGroups = groups
-    .map(({ label, links }) => ({
-      label,
-      links: links.filter((link) => link !== false),
+    .map((group) => ({
+      label: group.label,
+      href: 'href' in group ? group.href : undefined,
+      links: group.links.filter((link) => link !== false),
     }))
     .filter(({ links }) => links.length);
   return <AdministrationNavigation top={top} groups={visibleGroups} />;
