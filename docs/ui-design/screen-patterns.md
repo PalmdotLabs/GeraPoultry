@@ -37,7 +37,8 @@ Reuse the [Android tokens](../../apps/mobile/src/theme.ts) and the shared `FarmB
 
 - Use a persistent left navigation rail for major work areas and settings, with clear selected state and text labels.
 - Keep page title, context and main action together at the top of the content area.
-- Use summary cards for a small number of useful measures. Empty or unconfigured data should be explicit rather than replaced by sample metrics.
+- Lead with live layers, today’s harvest and egg stock, followed by the day’s egg sales volume and the latest feed batch where available. Keep purchase and expense entry and reporting in their own workspaces.
+- Live layers uses current placements for flocks whose recorded stage is Layers and flags live flocks without a stage. The seven-day harvest trend shows actual egg collections across all quality categories and distinguishes missing days from recorded zeroes. The lay yield panel links to the flock’s hen-day calculator while dated laying-hen counts remain unavailable for a historical trend.
 - Use tables/lists for operational records with readable columns, filters and clear empty/loading/error states.
 - Put workspace configuration in Settings and label setting scope and effect plainly.
 - At smaller widths, preserve content hierarchy and access to navigation; allow tables to scroll or adapt without hiding essential actions.

@@ -1,50 +1,104 @@
 import 'server-only';
 
+import { readFlockStages } from './flock-details';
 import type { AuthenticatedSession } from './session-context';
-import { readShedBirds, readShedFlockHealth } from './shed-operations';
+import {
+  readShedBirds,
+  readShedEggs,
+  readShedFlockHealth,
+} from './shed-operations';
 
 type Client = AuthenticatedSession['supabase'];
+type ShedBirds = ReturnType<typeof readShedBirds>;
 const salesPageSize = 500;
 
 export async function readDailyEggSales(client: Client, today: string) {
   let eggs = 0n;
-  let paise = 0n;
   let read = 0;
 
   while (true) {
     const { data, error, count } = await client
       .from('egg_sale_history')
-      .select('egg_count::text,total_amount', { count: 'exact' })
+      .select('egg_count::text', { count: 'exact' })
       .eq('sold_on', today)
       .order('id')
       .range(read, read + salesPageSize - 1);
     if (error || !data || count === null) return null;
 
-    for (const { egg_count, total_amount } of data) {
-      if (
-        !egg_count ||
-        !/^\d+$/.test(egg_count) ||
-        !total_amount ||
-        !/^\d+(\.\d{1,2})?$/.test(total_amount)
-      )
-        return null;
-      const [rupees, cents = ''] = total_amount.split('.');
+    for (const { egg_count } of data) {
+      if (!egg_count || !/^\d+$/.test(egg_count)) return null;
       eggs += BigInt(egg_count);
-      paise += BigInt(rupees) * 100n + BigInt(cents.padEnd(2, '0'));
     }
     read += data.length;
-    if (read === count) return { eggs, paise, count };
+    if (read === count) return { eggs, count };
     if (read > count || !data.length) return null;
   }
+}
+
+export async function readDashboardHarvest(client: Client, today: string) {
+  const day = new Date(`${today}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - 6);
+  const dates = Array.from({ length: 7 }, () => {
+    const date = day.toISOString().slice(0, 10);
+    day.setUTCDate(day.getUTCDate() + 1);
+    return date;
+  });
+  const rows = await readShedEggs(client, { from: dates[0], to: today });
+  const totals = new Map<string, bigint>();
+  for (const { collection_date, total_egg_count } of rows) {
+    if (total_egg_count === null)
+      throw new Error('Collection total is missing.');
+    totals.set(
+      collection_date,
+      (totals.get(collection_date) ?? 0n) + BigInt(total_egg_count),
+    );
+  }
+  return dates.map((date) => ({ date, eggs: totals.get(date) ?? null }));
+}
+
+export async function readDashboardLayers(
+  client: Client,
+  today: string,
+  birds: ShedBirds,
+) {
+  const liveByFlock = new Map<string, bigint>();
+  for (const row of await birds) {
+    if (!row.flocks || row.flocks.arrival_date > today) continue;
+    liveByFlock.set(
+      row.flock_id,
+      (liveByFlock.get(row.flock_id) ?? 0n) + BigInt(row.live_bird_count),
+    );
+  }
+
+  const flockIds = [...liveByFlock.keys()];
+  let birdsInLayers = 0n;
+  let unstaged = 0;
+  const layers: string[] = [];
+  for (let index = 0; index < flockIds.length; index += 10) {
+    const stages = await Promise.all(
+      flockIds.slice(index, index + 10).map(async (id) => ({
+        id,
+        stage: (await readFlockStages(client, id, 1))[0]?.stage,
+      })),
+    );
+    for (const { id, stage } of stages) {
+      if (!stage) unstaged += 1;
+      if (stage?.trim().toLowerCase() === 'layers') {
+        layers.push(id);
+        birdsInLayers += liveByFlock.get(id) ?? 0n;
+      }
+    }
+  }
+  return { birds: birdsInLayers, layers, unstaged };
 }
 
 export async function readDashboardVaccineReminders(
   client: Client,
   today: string,
+  birds: ShedBirds,
 ) {
-  const birds = await readShedBirds(client);
   const batches = new Map(
-    birds.flatMap(({ flock_id, flocks }) =>
+    (await birds).flatMap(({ flock_id, flocks }) =>
       flocks && flocks.arrival_date <= today
         ? [[flock_id, flocks.batch_code] as const]
         : [],

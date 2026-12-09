@@ -185,7 +185,7 @@
 
   .dashboard-hero,
   .auth-image {
-    background: #20372e url('/branding/farm-eggs.jpg') right 54% / auto 160%
+    background: #20372e url('/branding/farm-eggs.jpg') right 54% / cover
       no-repeat;
     color: #fffaed;
     position: relative;
@@ -199,16 +199,10 @@
     inset: 0;
     z-index: -1;
     content: '';
-    background: linear-gradient(
-      90deg,
-      #1c332a 22%,
-      #1c332af2 40%,
-      #1c332a24 83%
-    );
   }
 
-  .auth-image {
-    background-size: cover;
+  .dashboard-hero::before {
+    background: linear-gradient(90deg, #1c332ac9, #1c332a99 55%, #1c332a24 85%);
   }
 
   .auth-image::before {
@@ -217,7 +211,7 @@
 
   @media (max-width: 639px) {
     .dashboard-hero::before {
-      background: linear-gradient(90deg, #1c332a, #1c332ad9 78%, #1c332a80);
+      background: linear-gradient(90deg, #1c332ae6, #1c332ac9 55%, #1c332aa6);
     }
   }
 }
