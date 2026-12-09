@@ -50,6 +50,15 @@ export async function POST(request: Request) {
         'FORBIDDEN',
         'Purchase recording permission is required.',
       );
+    if (
+      input.initialStage &&
+      !session.permissions.includes('flocks.stage.create')
+    )
+      throw new AdministrativeHttpError(
+        403,
+        'FORBIDDEN',
+        'Flock stage permission is required.',
+      );
     const arrival = {
       p_batch_code: input.batchCode,
       p_breed_id: input.breedId,
@@ -60,6 +69,7 @@ export async function POST(request: Request) {
       p_placements: input.placements,
       p_submission_id: input.submissionId,
       p_request_id: requestId,
+      p_initial_stage: input.initialStage,
     };
     const rpcStartedAt = performance.now();
     const { data: id, error } = input.purchase

@@ -1022,6 +1022,7 @@ export type Database = {
           breed_id: string;
           created_by: string;
           id: string;
+          initial_stage: string | null;
           submission_id: string;
         };
         ComputedFields: never;
@@ -1034,6 +1035,7 @@ export type Database = {
           breed_id: string;
           created_by: string;
           id?: string;
+          initial_stage?: string | null;
           submission_id: string;
         };
         Update: {
@@ -1045,6 +1047,7 @@ export type Database = {
           breed_id?: string;
           created_by?: string;
           id?: string;
+          initial_stage?: string | null;
           submission_id?: string;
         };
         Relationships: [
@@ -2438,6 +2441,7 @@ export type Database = {
           p_batch_code: string;
           p_birds_housed: number;
           p_breed_id: string;
+          p_initial_stage?: string;
           p_placements: Json;
           p_request_id: string;
           p_submission_id: string;
@@ -2452,6 +2456,7 @@ export type Database = {
           p_batch_code: string;
           p_birds_housed: number;
           p_breed_id: string;
+          p_initial_stage?: string;
           p_placements: Json;
           p_purchase_cost: string;
           p_purchased_on: string;

@@ -263,6 +263,8 @@ const chickPurchaseFields = {
   purchasedOn: operationalDateSchema,
   purchaseCost: exactNonnegativeDecimalSchema,
 };
+const operationalLabelSchema = z.string().trim().min(1).max(120);
+
 const flockArrivalFields = {
   batchCode: z.string().trim().min(1).max(120),
   breedId: uuidSchema,
@@ -276,6 +278,7 @@ const flockArrivalFields = {
 export const createFlockRequestSchema = z
   .strictObject({
     ...flockArrivalFields,
+    initialStage: operationalLabelSchema.optional(),
     submissionId: uuidSchema,
     purchase: z.strictObject(chickPurchaseFields).optional(),
   })
@@ -500,7 +503,6 @@ export type RecordFlockMovementRequest = z.infer<
 >;
 export type FlockMovementList = z.infer<typeof flockMovementListSchema>;
 
-const operationalLabelSchema = z.string().trim().min(1).max(120);
 export const flockHealthRequestSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('stage'),

@@ -5,9 +5,9 @@ import { Label } from '@/components/ui/label';
 import { FormSelect } from '@/components/ui/form-select';
 import { SelectItem } from '@/components/ui/select';
 import { DatePicker } from '@/components/ui/date-picker';
-import { Input, setInputValue } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 
-import { useRef, useState, type ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import {
   flockHealthRequestSchema,
   type FlockHealthRequest,
@@ -15,6 +15,7 @@ import {
 import { adminApi } from './admin-api';
 
 import { OperationForm } from './operation-form';
+import { FlockStageField, readStageField } from './flock-stage-field';
 
 export function FlockHealthForm(
   props: Omit<
@@ -139,42 +140,26 @@ export function VaccinationForm({
 }
 
 export function StageForm({ flockId }: { flockId: string }) {
-  const stageInput = useRef<HTMLInputElement>(null);
+  const [choice, setChoice] = useState('');
+
   return (
     <FlockHealthForm
-      label="Record stage"
+      label="Save stage"
+      savedMessage="Flock stage updated."
+      onSaved={() => setChoice('')}
       makeRequest={(fields, submissionId) => ({
         action: 'stage',
         flockId,
-        stage: String(fields.get('stage')),
+        stage: readStageField(fields) ?? '',
         submissionId,
       })}
     >
-      <FormField>
-        <Label htmlFor="health-stage">New stage</Label>
-        <Input
-          ref={stageInput}
-          id="health-stage"
-          name="stage"
-          required
-          maxLength={120}
-        />
-        <FormSelect
-          aria-label="Stage examples"
-          placeholder="Stage examples"
-          value=""
-          onValueChange={(stage) => {
-            if (!stageInput.current) return;
-            setInputValue(stageInput.current, stage);
-          }}
-        >
-          {['Chicks', 'Growers', 'Layers'].map((stage) => (
-            <SelectItem key={stage} value={stage}>
-              {stage}
-            </SelectItem>
-          ))}
-        </FormSelect>
-      </FormField>
+      <FlockStageField
+        label="New stage"
+        required
+        value={choice}
+        onValueChange={setChoice}
+      />
     </FlockHealthForm>
   );
 }

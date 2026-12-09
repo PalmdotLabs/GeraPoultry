@@ -22,7 +22,10 @@ import { getAdminAccess } from '@/components/admin/server-access';
 import { Button } from '@/components/ui/button';
 import { readAdminData } from '@/lib/server/admin-read';
 import { listFarmSetup } from '@/lib/server/farm-lists';
-import { readFlockLiveCounts } from '@/lib/server/flock-details';
+import {
+  readFlockLiveCounts,
+  readFlockStages,
+} from '@/lib/server/flock-details';
 import { currentFarmDate, resolveReportRange } from '@/lib/server/report-date';
 import {
   readShedBirds,
@@ -529,15 +532,27 @@ async function ShedActionForm({
       </AdminPanel>
     );
   }
-  if (action === 'stage')
-    return flockId ? (
+  if (action === 'stage') {
+    if (!flockId) return null;
+    const stages = await readShedData(readFlockStages(supabase, flockId, 1));
+    if (stages === 'error') return retry;
+    return (
       <AdminPanel>
-        <p className="text-sm text-muted-foreground">
-          Stage applies to the entire flock across all sheds.
-        </p>
-        <StageForm flockId={flockId} />
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold">Current stage</h2>
+          <p className="text-sm wrap-anywhere">
+            {stages[0]?.stage ?? 'No stage recorded'}
+          </p>
+        </div>
+        <div className="grid max-w-sm gap-3">
+          <p className="text-sm text-muted-foreground">
+            Stage changes apply to this flock across all sheds.
+          </p>
+          <StageForm flockId={flockId} />
+        </div>
       </AdminPanel>
-    ) : null;
+    );
+  }
 
   const [breeds, suppliers] = await Promise.all([
     readShedData(listFarmSetup(supabase, 'breeds')),
@@ -555,6 +570,7 @@ async function ShedActionForm({
       returnTo={path}
       cancelHref={back}
       canReadFlock={session.permissions.includes('flocks.read')}
+      canSetStage={session.permissions.includes('flocks.stage.create')}
     >
       {suppliers?.data?.length ? (
         <FlockPurchaseFields suppliers={suppliers.data} />

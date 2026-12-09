@@ -44,3 +44,19 @@ export async function readFlockMovements(
   if (error) throw mapRpcError(error);
   return flockMovementListSchema.parse({ movements: data });
 }
+
+export async function readFlockStages(
+  supabase: AuthenticatedSession['supabase'],
+  flockId: string,
+  limit: number,
+) {
+  const { data, error } = await supabase
+    .from('flock_stages')
+    .select('id,stage,recorded_at')
+    .eq('flock_id', flockId)
+    .order('recorded_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit);
+  if (error) throw mapRpcError(error);
+  return data;
+}

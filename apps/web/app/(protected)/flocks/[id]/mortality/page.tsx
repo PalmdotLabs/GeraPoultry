@@ -1,5 +1,13 @@
 import { FlockRecordHeading } from '@/components/admin/flock-record-heading';
-import { readFlockLiveCounts } from '@/lib/server/flock-details';
+import { ArrowUpRight } from 'lucide-react';
+import { WorkspaceOverlay } from '@/components/admin/workspace-overlay';
+import { flockAge } from '@/lib/shed-metrics';
+import { currentFarmDate } from '@/lib/server/report-date';
+import { StageForm } from '@/components/admin/flock-health-form';
+import {
+  readFlockLiveCounts,
+  readFlockStages,
+} from '@/lib/server/flock-details';
 import { readAdminData } from '@/lib/server/admin-read';
 import { listFarmSetup } from '@/lib/server/farm-lists';
 import { Button } from '@/components/ui/button';
@@ -70,38 +78,68 @@ export default async function FlockMortalityPage({
     canReadSetup && access.session.roles.some(({ code }) => code === 'admin');
   const page = farmListPage((await searchParams).page);
   const offset = (page - 1) * listPageSize;
-  const [{ data, error }, counts, sheds, entries] = await Promise.all([
-    access.supabase
-      .from('flocks')
-      .select('batch_code')
-      .eq('id', id)
-      .maybeSingle(),
-    readAdminData(
-      () => readFlockLiveCounts(supabase, id),
-      'Try loading the live bird counts again.',
-    ),
-    readAdminData(
-      () =>
-        canReadSetup ? listFarmSetup(supabase, 'sheds') : Promise.resolve([]),
-      'Try loading the shed names again.',
-    ),
-    canCorrect
-      ? supabase
-          .from('flock_mortality')
-          .select(
-            'id,shed_id,recorded_date,bird_count,corrected_bird_count,correction_version',
-            { count: 'exact' },
+  const [{ data, error }, counts, sheds, breeds, entries, stages] =
+    await Promise.all([
+      access.supabase
+        .from('flocks')
+        .select('batch_code,breed_id,arrival_date,age_at_arrival,age_unit')
+        .eq('id', id)
+        .maybeSingle(),
+      readAdminData(
+        () => readFlockLiveCounts(supabase, id),
+        'Try loading the live bird counts again.',
+      ),
+      readAdminData(
+        () =>
+          canReadSetup ? listFarmSetup(supabase, 'sheds') : Promise.resolve([]),
+        'Try loading the shed names again.',
+      ),
+      canReadSetup
+        ? readAdminData(
+            () => listFarmSetup(supabase, 'breeds'),
+            'Try loading the flock breed again.',
           )
-          .eq('flock_id', id)
-          .order('recorded_date', { ascending: false })
-          .order('id')
-          .range(offset, offset + listPageSize - 1)
-      : null,
-  ]);
+        : null,
+      canCorrect
+        ? supabase
+            .from('flock_mortality')
+            .select(
+              'id,shed_id,recorded_date,bird_count,corrected_bird_count,correction_version',
+              { count: 'exact' },
+            )
+            .eq('flock_id', id)
+            .order('recorded_date', { ascending: false })
+            .order('id')
+            .range(offset, offset + listPageSize - 1)
+        : null,
+      readAdminData(
+        () => readFlockStages(supabase, id, 1),
+        'Try loading the flock stage again.',
+      ),
+    ]);
   if (page > 1 && entries?.error?.code === 'PGRST103') redirect(path);
   if (error) throw new Error('Could not load the flock batch.');
   if (!data) notFound();
   const shedNames = new Map(sheds.data?.map(({ id, name }) => [id, name]));
+
+  const today = currentFarmDate();
+  const breedName = breeds?.data?.find(({ id }) => id === data.breed_id)?.name;
+  const arrivalDate = new Intl.DateTimeFormat('en-IN', {
+    dateStyle: 'medium',
+    timeZone: 'Asia/Kolkata',
+  }).format(new Date(data.arrival_date));
+  const arrived = data.arrival_date <= today;
+  const description = [
+    breedName,
+    `${arrived ? 'Arrived' : 'Arrives'} ${arrivalDate}`,
+    arrived ? `Age ${flockAge(data, today)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const currentStage = stages.data?.[0]?.stage;
+  const canSetStage = access.session.permissions.includes(
+    'flocks.stage.create',
+  );
 
   return (
     <>
@@ -109,6 +147,7 @@ export default async function FlockMortalityPage({
         flockId={id}
         batch={data.batch_code}
         section="mortality"
+        description={description}
         canReadHenDay={access.session.permissions.includes(
           'eggs.collection.read',
         )}
@@ -121,72 +160,127 @@ export default async function FlockMortalityPage({
         canRecord={access.session.permissions.includes(
           'flocks.mortality.create',
         )}
-      />
-      {entries && (
-        <AdminPanel aria-labelledby="mortality-correction-history">
-          <h2
-            id="mortality-correction-history"
-            className="text-lg font-semibold"
-          >
-            Mortality entries
-          </h2>
-          {entries.error ? (
-            <FarmListRetry
-              title="Could not load mortality entries"
-              message="Try loading these records again."
-            />
-          ) : entries.data.length ? (
-            <>
-              <ul className="grid gap-2">
-                {entries.data.map((entry) => {
-                  const effectiveCount =
-                    entry.corrected_bird_count ?? entry.bird_count;
-                  return (
-                    <li
-                      key={entry.id}
-                      className="grid gap-2 rounded-lg border p-3"
-                    >
-                      <p className="text-sm font-semibold">
-                        {entry.recorded_date} ·{' '}
-                        {shedNames.get(entry.shed_id) ??
-                          entry.shed_id.slice(0, 8)}{' '}
-                        · {effectiveCount}{' '}
-                        {effectiveCount === 1 ? 'bird' : 'birds'}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        Entry {entry.id.slice(0, 8)}
-                        {entry.correction_version > 0 &&
-                          ` · Originally recorded as ${entry.bird_count}`}
-                      </p>
-                      <details>
-                        <summary className="cursor-pointer py-1 text-sm font-semibold text-primary">
-                          Correct count
-                        </summary>
-                        <MortalityCorrectionForm
-                          key={entry.correction_version}
-                          flockId={id}
-                          mortalityId={entry.id}
-                          version={entry.correction_version}
-                          currentCount={effectiveCount}
-                        />
-                      </details>
-                    </li>
-                  );
-                })}
-              </ul>
-              <FarmListPagination
-                path={path}
-                page={page}
-                perPage={listPageSize}
-                total={entries.count ?? 0}
-                label="Mortality entry pages"
+        stageSummary={
+          <div className="grid min-w-0 content-start gap-2 p-4 sm:px-5">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 className="text-sm font-medium text-muted-foreground">
+                Current stage
+              </h2>
+              <Link
+                href={`/flocks/${id}/health#flock-stage-history`}
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              >
+                Stage history{' '}
+                <ArrowUpRight className="size-3" aria-hidden="true" />
+              </Link>
+            </div>
+            {stages.error ? (
+              <FarmListRetry
+                title="Could not load flock stage"
+                message={stages.error}
               />
-            </>
-          ) : (
-            <EmptyRecords>No mortality entries for this flock.</EmptyRecords>
-          )}
-        </AdminPanel>
-      )}
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="text-xl font-semibold wrap-anywhere">
+                  {currentStage ?? 'Stage unset'}
+                </p>
+                {canSetStage && (
+                  <WorkspaceOverlay
+                    title="Update flock stage"
+                    trigger={currentStage ? 'Change stage' : 'Set stage'}
+                  >
+                    <div className="grid gap-1 text-sm text-muted-foreground">
+                      <p>
+                        Batch {data.batch_code} ·{' '}
+                        {currentStage ?? 'Stage unset'}
+                      </p>
+                      <p>Applies to this flock across all sheds.</p>
+                    </div>
+                    <StageForm flockId={id} />
+                  </WorkspaceOverlay>
+                )}
+              </div>
+            )}
+          </div>
+        }
+        mortalityHistory={
+          entries && (
+            <AdminPanel aria-labelledby="mortality-correction-history">
+              <h2
+                id="mortality-correction-history"
+                className="text-lg font-semibold tracking-tight"
+              >
+                Mortality history
+              </h2>
+              {entries.error ? (
+                <FarmListRetry
+                  title="Could not load mortality entries"
+                  message="Try loading these records again."
+                />
+              ) : entries.data.length ? (
+                <>
+                  <ul className="divide-y border-y">
+                    {entries.data.map((entry) => {
+                      const effectiveCount =
+                        entry.corrected_bird_count ?? entry.bird_count;
+                      return (
+                        <li key={entry.id} className="grid gap-1 py-3">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                            <p className="text-sm font-semibold">
+                              {shedNames.get(entry.shed_id) ??
+                                entry.shed_id.slice(0, 8)}
+                            </p>
+                            <p className="text-sm font-medium tabular-nums">
+                              {effectiveCount.toLocaleString('en-IN')}{' '}
+                              {effectiveCount === 1
+                                ? 'bird lost'
+                                : 'birds lost'}
+                            </p>
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            <time dateTime={entry.recorded_date}>
+                              {entry.recorded_date}
+                            </time>
+                            {' · Entry '}
+                            {entry.id.slice(0, 8)}
+                            {entry.correction_version > 0 &&
+                              ` · Originally recorded as ${entry.bird_count.toLocaleString('en-IN')}`}
+                          </p>
+                          <details className="max-w-lg">
+                            <summary className="cursor-pointer py-1 text-sm font-semibold text-primary">
+                              Correct count
+                            </summary>
+                            <MortalityCorrectionForm
+                              key={entry.correction_version}
+                              flockId={id}
+                              mortalityId={entry.id}
+                              version={entry.correction_version}
+                              currentCount={effectiveCount}
+                            />
+                          </details>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {((entries.count ?? 0) > listPageSize || page > 1) && (
+                    <FarmListPagination
+                      path={path}
+                      page={page}
+                      perPage={listPageSize}
+                      total={entries.count ?? 0}
+                      label="Mortality entry pages"
+                    />
+                  )}
+                </>
+              ) : (
+                <EmptyRecords>
+                  No mortality entries for this flock.
+                </EmptyRecords>
+              )}
+            </AdminPanel>
+          )
+        }
+      />
     </>
   );
 }

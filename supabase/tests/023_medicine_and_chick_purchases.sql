@@ -53,7 +53,7 @@ begin
 
   begin
     perform public.register_flock_with_purchase('PURCHASE-QA-invalid',breed,'2026-11-27',0,'days',20,placement,
-      gen_random_uuid(),'2026-11-26','100',gen_random_uuid(),gen_random_uuid());
+      gen_random_uuid(),'2026-11-26','100',gen_random_uuid(),gen_random_uuid(),'Chicks');
     raise exception 'Bad supplier accepted';
   exception when sqlstate 'P0404' then null;
   end;
@@ -62,19 +62,20 @@ begin
   end if;
 
   new_flock:=public.register_flock_with_purchase('PURCHASE-QA-linked',breed,'2026-11-27',0,'days',20,placement,
-    supplier,'2026-11-26','750.25',submit,gen_random_uuid());
+    supplier,'2026-11-26','750.25',submit,gen_random_uuid(),'Ready to lay');
   if public.register_flock_with_purchase('PURCHASE-QA-linked',breed,'2026-11-27',0,'days',20,placement,
-    supplier,'2026-11-26','750.250',submit,gen_random_uuid())<>new_flock then
+    supplier,'2026-11-26','750.250',submit,gen_random_uuid(),'Ready to lay')<>new_flock then
     raise exception 'Combined retry created a second flock';
   end if;
   begin
     perform public.register_flock_with_purchase('PURCHASE-QA-linked',breed,'2026-11-27',0,'days',20,placement,
-      supplier,'2026-11-26','750.26',submit,gen_random_uuid());
+      supplier,'2026-11-26','750.26',submit,gen_random_uuid(),'Ready to lay');
     raise exception 'Changed purchase replay accepted';
   exception when sqlstate 'P0409' then null;
   end;
   if (select count(*) from public.chick_purchases where flock_id=new_flock)<>1
     or (select count(*) from public.flock_placements where flock_id=new_flock and bird_count=20)<>1
+    or (select stage from public.flock_stages where flock_id=new_flock) is distinct from 'Ready to lay'
     or exists (select 1 from public.get_unpurchased_flock_arrivals() where id=new_flock) then
     raise exception 'Arrival, purchased flock and placement did not reconcile';
   end if;

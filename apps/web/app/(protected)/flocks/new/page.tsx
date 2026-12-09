@@ -131,6 +131,7 @@ async function Registration({
           canManageSetup={canManageSetup}
           sheds={sheds}
           canReadFlock={session.permissions.includes('flocks.read')}
+          canSetStage={session.permissions.includes('flocks.stage.create')}
           purchaseRequired
         >
           <FlockPurchaseFields suppliers={purchaseSuppliers} required />
@@ -146,6 +147,7 @@ async function Registration({
       canManageSetup={canManageSetup}
       sheds={sheds}
       canReadFlock={session.permissions.includes('flocks.read')}
+      canSetStage={session.permissions.includes('flocks.stage.create')}
     >
       {suppliers && (
         <Suspense

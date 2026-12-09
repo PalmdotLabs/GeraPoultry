@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { readFlockStages } from './flock-details';
+
 import type { AuthenticatedSession } from './session-context';
 import { currentFarmDate, resolveReportRange } from './report-date';
 
@@ -190,19 +192,9 @@ export async function readShedFlockHealth(
       ids.slice(index, index + 10).map(async (id) => {
         const [doses, stage] = await Promise.all([
           readDoses(client, id, today),
-          stages
-            ? client
-                .from('flock_stages')
-                .select('stage')
-                .eq('flock_id', id)
-                .order('recorded_at', { ascending: false })
-                .order('id', { ascending: false })
-                .limit(1)
-                .maybeSingle()
-            : null,
+          stages ? readFlockStages(client, id, 1) : null,
         ]);
-        if (stage?.error) throw new Error('Unable to load flock stages.');
-        result.set(id, { stage: stage?.data?.stage, doses });
+        result.set(id, { stage: stage?.[0]?.stage, doses });
       }),
     );
   }

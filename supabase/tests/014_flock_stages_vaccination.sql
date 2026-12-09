@@ -31,6 +31,9 @@ declare
   shed uuid := 'd1000000-0000-4000-8000-000000000006';
   batch uuid;
   stage_id uuid;
+  staged_batch uuid;
+  arrival_submission uuid := gen_random_uuid();
+  placement jsonb := jsonb_build_array(jsonb_build_object('shedId', shed, 'birdCount', 100));
   vaccine uuid;
   dose uuid;
   booster uuid;
@@ -44,6 +47,32 @@ begin
   if exists (select id from public.flock_stages where flock_id = batch) then
     raise exception 'Arrival assigned an automatic stage';
   end if;
+  staged_batch := public.register_flock(
+    'HEALTH-TEST-INITIAL-STAGE', 'd1000000-0000-4000-8000-000000000005',
+    '2026-11-27', 2, 'weeks', 100, placement, arrival_submission, gen_random_uuid(), 'Chicks'
+  );
+  if (select stage from public.flock_stages where flock_id = staged_batch) is distinct from 'Chicks' then
+    raise exception 'Arrival stage is missing from flock history';
+  end if;
+  perform public.record_flock_stage(staged_batch, 'Growers', gen_random_uuid(), gen_random_uuid());
+  if public.register_flock(
+    'HEALTH-TEST-INITIAL-STAGE', 'd1000000-0000-4000-8000-000000000005',
+    '2026-11-27', 2, 'weeks', 100, placement, arrival_submission, gen_random_uuid(), 'Chicks'
+  ) is distinct from staged_batch
+    or (select count(*) from public.flock_stages where flock_id = staged_batch) <> 2
+    or (select stage from public.flock_stages where flock_id = staged_batch
+        order by recorded_at desc, id desc limit 1) is distinct from 'Growers' then
+    raise exception 'Retry changed the recorded stage';
+  end if;
+  begin
+    perform public.register_flock(
+      'HEALTH-TEST-INITIAL-STAGE', 'd1000000-0000-4000-8000-000000000005',
+      '2026-11-27', 2, 'weeks', 100, placement, arrival_submission, gen_random_uuid()
+    );
+    raise exception 'Registration replay omitted the initial stage';
+  exception when sqlstate 'P0409' then null;
+  end;
+
   stage_id := public.record_flock_stage(batch, 'Growers', submission, gen_random_uuid());
   perform public.record_flock_stage(batch, 'Layers', gen_random_uuid(), gen_random_uuid());
   if public.record_flock_stage(batch, 'Growers', submission, gen_random_uuid()) <> stage_id

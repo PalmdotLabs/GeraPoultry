@@ -68,6 +68,15 @@ begin
     end;
   end loop;
 
+  begin
+    perform public.register_flock(
+      'ARRIVAL-TEST', breed, date '2026-11-26', 0, 'days', 100,
+      valid_placements, submission, expected_request_id, 'Chicks'
+    );
+    raise exception 'Creator without stage permission set the initial stage';
+  exception when insufficient_privilege then null;
+  end;
+
   registered_id := public.register_flock(
     'ARRIVAL-TEST', breed, date '2026-11-26', 0, 'days', 100,
     valid_placements, submission, expected_request_id

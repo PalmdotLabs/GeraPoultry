@@ -1,3 +1,5 @@
+import { readFlockStages } from '@/lib/server/flock-details';
+import { readAdminData } from '@/lib/server/admin-read';
 import { FlockRecordHeading } from '@/components/admin/flock-record-heading';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
@@ -50,13 +52,10 @@ export default async function FlockHealthPage({
   const [flock, stages, vaccines, schedule, history, sheds] = await Promise.all(
     [
       supabase.from('flocks').select('batch_code').eq('id', id).maybeSingle(),
-      supabase
-        .from('flock_stages')
-        .select('id,stage,recorded_at')
-        .eq('flock_id', id)
-        .order('recorded_at', { ascending: false })
-        .order('id', { ascending: false })
-        .limit(50),
+      readAdminData(
+        () => readFlockStages(supabase, id, 50),
+        'Try loading the flock stages again.',
+      ),
       supabase.from('vaccines').select('id,name').order('name'),
       supabase.rpc('get_flock_vaccine_schedule', {
         p_flock_id: id,
@@ -84,7 +83,7 @@ export default async function FlockHealthPage({
   );
   if (
     flock.error ||
-    stages.error ||
+    !stages.data ||
     vaccines.error ||
     schedule.error ||
     history.error ||
@@ -139,13 +138,15 @@ export default async function FlockHealthPage({
             </ul>
           </AdminPanel>
         )}
-        <AdminPanel>
+        <AdminPanel id="flock-stage-history">
           <h2 className="text-lg font-semibold tracking-tight">
             Current stage
           </h2>
           <p>{stages.data[0]?.stage ?? 'No stage recorded.'}</p>
           {session.permissions.includes('flocks.stage.create') && (
-            <StageForm flockId={id} />
+            <div className="max-w-sm">
+              <StageForm flockId={id} />
+            </div>
           )}
           {stages.data.length > 0 && (
             <>

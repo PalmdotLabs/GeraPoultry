@@ -34,6 +34,7 @@ import { Label } from '@/components/ui/label';
 import { FormSelect } from '@/components/ui/form-select';
 import { SelectItem } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
+import { FlockStageField, readStageField } from './flock-stage-field';
 import { FlockLoading } from './flock-workspace';
 import { useAdminApiErrors } from './use-admin-data';
 
@@ -55,6 +56,7 @@ export function FlockArrivalForm({
   purchaseRequired = false,
   canManageSetup = false,
   canReadFlock = false,
+  canSetStage = false,
   initialShedId,
   returnTo,
   cancelHref,
@@ -63,6 +65,7 @@ export function FlockArrivalForm({
   purchaseRequired?: boolean;
   canManageSetup?: boolean;
   canReadFlock?: boolean;
+  canSetStage?: boolean;
   initialShedId?: string;
   returnTo?: string;
   cancelHref?: string;
@@ -84,6 +87,7 @@ export function FlockArrivalForm({
     id: string;
     batchCode: string;
     birdsHoused: number;
+    initialStage?: string;
     placements: CreateFlockRequest['placements'];
   } | null>(null);
   const nextKey = useRef(1);
@@ -131,6 +135,7 @@ export function FlockArrivalForm({
       arrivalDate: form.get('arrivalDate'),
       ageAtArrival: asNumber(form.get('ageAtArrival')),
       ageUnit: form.get('ageUnit'),
+      initialStage: readStageField(form),
       birdsHoused: asNumber(birdsHoused),
       placements: placements.map(({ shedId, birdCount }) => ({
         shedId,
@@ -158,6 +163,8 @@ export function FlockArrivalForm({
       }
       if (issues.some(({ path }) => path[0] === 'purchase')) {
         setError('Choose a supplier and enter a purchase date and cost.');
+      } else if (issues.some(({ path }) => path[0] === 'initialStage')) {
+        setError('Enter a flock stage name between 1 and 120 characters.');
       } else if (issues.some(({ path }) => path[0] !== 'placements')) {
         setError('Check the batch ID, arrival date, and bird details.');
       }
@@ -186,6 +193,7 @@ export function FlockArrivalForm({
         id,
         batchCode: input.batchCode,
         birdsHoused: input.birdsHoused,
+        initialStage: input.initialStage,
         placements: input.placements,
       });
     } catch (caught) {
@@ -232,8 +240,13 @@ export function FlockArrivalForm({
             </EmptyTitle>
             <EmptyDescription>
               {saved.birdsHoused.toLocaleString('en-IN')} birds housed. Initial
-              placement:
+              placement
             </EmptyDescription>
+            {saved.initialStage && (
+              <p className="text-sm font-medium wrap-anywhere">
+                Initial stage · {saved.initialStage}
+              </p>
+            )}
           </EmptyHeader>
           <ul
             aria-label="Initial shed placements"
@@ -294,7 +307,7 @@ export function FlockArrivalForm({
       onChange={resetFeedback}
     >
       <FormSection title="Batch details" disabled={pending}>
-        <div className="grid gap-4 @min-[340px]:grid-cols-2 @min-[650px]:grid-cols-3">
+        <div className="grid items-start gap-4 @min-[340px]:grid-cols-2 @min-[650px]:grid-cols-3">
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-batch-code">Batch ID</Label>
             <Input
@@ -373,6 +386,14 @@ export function FlockArrivalForm({
             </FormSelect>
           </div>
         </div>
+        {canSetStage && (
+          <div className="grid gap-2 border-t pt-4 @min-[340px]:max-w-xs">
+            <FlockStageField label="Initial flock stage (optional)" />
+            <p className="text-sm text-muted-foreground">
+              Applies to this flock across all sheds.
+            </p>
+          </div>
+        )}
       </FormSection>
 
       <FormSection title="Initial shed placement" disabled={pending}>
