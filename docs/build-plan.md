@@ -68,6 +68,7 @@ Finish the flock web workflows first. Then prioritize the approved demos for fee
 ### Finance correction checkpoint · 10 December 2026
 
 - Admin-only expense amount correction is implemented and verified through the browser, PostgreSQL and a forced two-session race. Corrected values now reconcile to expense history and spending reports; see [Finance and reports](flows/finance-and-reports.md) for the scoped behavior and evidence. Other finance and stock-linked corrections remain open.
+- Medicine and vaccine purchase-cost correction is also implemented and verified through shared browser, PostgreSQL and concurrency checks. Zero-cost corrections are supported. See [Purchases, feed mill and costing](flows/purchases-feed-mill-costing.md); unrelated purchase and stock corrections remain open.
 
 ## First work to finish
 

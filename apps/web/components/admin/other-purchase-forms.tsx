@@ -2,9 +2,12 @@
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormFieldLabel } from '@/components/admin/form-layout';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 
 import {
+  correctMedicinePurchaseCostRequestSchema,
   otherPurchasesRequestSchema,
+  type CorrectMedicinePurchaseCostRequest,
   type OtherPurchasesRequest,
 } from '@poultry/validation';
 import { adminApi } from './admin-api';
@@ -186,6 +189,47 @@ export function MedicinePurchaseForm({
           pattern="[0-9]+(\.[0-9]+)?"
           maxLength={40}
         />
+      </FormFieldLabel>
+    </OperationForm>
+  );
+}
+
+export function MedicinePurchaseCostCorrectionForm({
+  purchaseId,
+  version,
+  currentCost,
+}: {
+  purchaseId: string;
+  version: number;
+  currentCost: string;
+}) {
+  return (
+    <OperationForm<CorrectMedicinePurchaseCostRequest>
+      label="Save correction"
+      schema={correctMedicinePurchaseCostRequestSchema}
+      submit={adminApi.correctMedicinePurchaseCost}
+      makeRequest={(fields, submissionId) => ({
+        purchaseId,
+        expectedVersion: version,
+        purchaseCost: String(fields.get('purchaseCost')),
+        reason: String(fields.get('reason')),
+        submissionId,
+      })}
+    >
+      <FormFieldLabel>
+        Corrected purchase cost (₹)
+        <Input
+          name="purchaseCost"
+          inputMode="decimal"
+          pattern="[0-9]+(\.[0-9]+)?"
+          maxLength={40}
+          defaultValue={currentCost}
+          required
+        />
+      </FormFieldLabel>
+      <FormFieldLabel>
+        Reason for correction
+        <Textarea name="reason" maxLength={500} required />
       </FormFieldLabel>
     </OperationForm>
   );

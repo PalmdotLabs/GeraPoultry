@@ -697,14 +697,14 @@ isOneToOne: false
                   ]
                 },"medicine_purchases": {
                   Row: {
-                    "created_by": string,"id": string,"medicine_id": string | null,"purchase_cost": number,"purchased_on": string,"quantity": number | null,"submission_id": string,"supplier_id": string,"vaccine_id": string | null
+                    "corrected_purchase_cost": number | null,"correction_version": number,"created_by": string,"id": string,"medicine_id": string | null,"purchase_cost": number,"purchased_on": string,"quantity": number | null,"submission_id": string,"supplier_id": string,"vaccine_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_by": string,"id"?: string,"medicine_id"?: string | null,"purchase_cost": number,"purchased_on": string,"quantity"?: number | null,"submission_id": string,"supplier_id": string,"vaccine_id"?: string | null
+                    "corrected_purchase_cost"?: number | null,"correction_version"?: number,"created_by": string,"id"?: string,"medicine_id"?: string | null,"purchase_cost": number,"purchased_on": string,"quantity"?: number | null,"submission_id": string,"supplier_id": string,"vaccine_id"?: string | null
                   }
                   Update: {
-                    "created_by"?: string,"id"?: string,"medicine_id"?: string | null,"purchase_cost"?: number,"purchased_on"?: string,"quantity"?: number | null,"submission_id"?: string,"supplier_id"?: string,"vaccine_id"?: string | null
+                    "corrected_purchase_cost"?: number | null,"correction_version"?: number,"created_by"?: string,"id"?: string,"medicine_id"?: string | null,"purchase_cost"?: number,"purchased_on"?: string,"quantity"?: number | null,"submission_id"?: string,"supplier_id"?: string,"vaccine_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1162,7 +1162,7 @@ isOneToOne: false
                   ]
                 },"medicine_purchase_history": {
                   Row: {
-                    "id": string,"item_name": string | null,"item_type": string | null,"purchase_cost": string | null,"purchased_on": string,"quantity": string | null,"supplier_name": string
+                    "correction_version": number,"id": string,"item_name": string | null,"item_type": string | null,"original_purchase_cost": string | null,"purchase_cost": string | null,"purchased_on": string,"quantity": string | null,"supplier_name": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1227,6 +1227,9 @@ isOneToOne: false
                            },
 "correct_flock_mortality":
 { Args: { "p_bird_count": number,"p_expected_version": number,"p_flock_id": string,"p_mortality_id": string,"p_reason": string,"p_request_id": string,"p_submission_id": string }; Returns: string
+                           },
+"correct_medicine_purchase_cost":
+{ Args: { "p_expected_version": number,"p_purchase_cost": string,"p_purchase_id": string,"p_reason": string,"p_request_id": string,"p_submission_id": string }; Returns: string
                            },
 "create_customer":
 { Args: { "p_name": string,"p_request_id": string }; Returns: string

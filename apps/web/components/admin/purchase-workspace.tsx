@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
 import {
   LinkChickPurchaseForm,
+  MedicinePurchaseCostCorrectionForm,
   MedicinePurchaseForm,
 } from '@/components/admin/other-purchase-forms';
 import { PageHeader } from '@/components/admin/page-header';
@@ -176,10 +177,30 @@ export async function PurchaseWorkspace({
               <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {medicineHistory.data.map((row) => (
                   <li key={row.id}>
-                    {row.purchased_on} · {row.item_name} · {row.item_type} ·{' '}
-                    {row.supplier_name}
-                    {row.quantity !== null && ` · Quantity ${row.quantity}`} · ₹
-                    {row.purchase_cost}
+                    <p>
+                      {row.purchased_on} · {row.item_name} · {row.item_type} ·{' '}
+                      {row.supplier_name}
+                      {row.quantity !== null && ` · Quantity ${row.quantity}`} ·
+                      ₹{row.purchase_cost}
+                    </p>
+                    {row.correction_version > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        Originally ₹{row.original_purchase_cost}
+                      </p>
+                    )}
+                    {isAdmin && (
+                      <details className="mt-2 max-w-lg">
+                        <summary className="cursor-pointer py-1 font-semibold text-primary">
+                          Correct cost
+                        </summary>
+                        <MedicinePurchaseCostCorrectionForm
+                          key={row.correction_version}
+                          purchaseId={row.id}
+                          version={row.correction_version}
+                          currentCost={row.purchase_cost ?? ''}
+                        />
+                      </details>
+                    )}
                   </li>
                 ))}
               </ul>

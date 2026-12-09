@@ -43,6 +43,7 @@ import {
   type CreateFlockRequest,
   type CreateRoleRequest,
   type CorrectExpenseAmountRequest,
+  type CorrectMedicinePurchaseCostRequest,
   type DeleteRoleResult,
   type EggCollectionList,
   type EggStockRequest,
@@ -161,6 +162,10 @@ export interface ApiClient {
   listFlocks(options?: ListOptions): Promise<FlockList>;
   recordOtherPurchase(
     input: OtherPurchasesRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  correctMedicinePurchaseCost(
+    input: CorrectMedicinePurchaseCostRequest,
     options?: RequestOptions,
   ): Promise<{ id: string }>;
   recordIngredientPurchase(
@@ -521,6 +526,19 @@ export const createApiClient = ({
       request(
         '/api/v1/other-purchases',
         'POST',
+        signal,
+        (payload, status) => {
+          const result = otherPurchasesResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    correctMedicinePurchaseCost: (input, { signal } = {}) =>
+      request(
+        '/api/v1/other-purchases',
+        'PATCH',
         signal,
         (payload, status) => {
           const result = otherPurchasesResponseSchema.safeParse(payload);

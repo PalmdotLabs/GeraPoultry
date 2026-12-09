@@ -852,6 +852,20 @@ export const otherPurchasesRequestSchema = z.discriminatedUnion('action', [
   }),
 ]);
 export type OtherPurchasesRequest = z.infer<typeof otherPurchasesRequestSchema>;
+export const correctMedicinePurchaseCostRequestSchema = z.strictObject({
+  purchaseId: uuidSchema,
+  expectedVersion: z.number().int().min(0).max(pgIntegerMax),
+  purchaseCost: exactNonnegativeDecimalSchema,
+  reason: z
+    .string()
+    .trim()
+    .min(1, 'Enter a reason for the correction.')
+    .max(500),
+  submissionId: uuidSchema,
+});
+export type CorrectMedicinePurchaseCostRequest = z.infer<
+  typeof correctMedicinePurchaseCostRequestSchema
+>;
 export const otherPurchasesResponseSchema = apiResponseSchema(
   z.strictObject({ id: uuidSchema }),
 );

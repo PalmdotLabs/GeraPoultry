@@ -587,6 +587,60 @@ test('expense amount correction preserves stale-version conflicts', async () => 
   );
 });
 
+test('medicine purchase cost correction uses the shared PATCH contract and bearer credentials', async () => {
+  const input = {
+    purchaseId: userId,
+    expectedVersion: 1,
+    purchaseCost: '0.00',
+    reason: 'Supplier credit note received',
+    submissionId: requestId,
+  };
+  const controller = new AbortController();
+  const client = createApiClient({
+    getAccessToken: () => 'purchase-token',
+    fetch: async (url, init) => {
+      assert.equal(url, '/api/v1/other-purchases');
+      assert.equal(init?.method, 'PATCH');
+      assert.equal(init?.signal, controller.signal);
+      assert.equal(
+        new Headers(init?.headers).get('authorization'),
+        'Bearer purchase-token',
+      );
+      assert.deepEqual(JSON.parse(String(init?.body)), input);
+      return Response.json({ data: { id: userId } });
+    },
+  });
+
+  assert.deepEqual(
+    await client.correctMedicinePurchaseCost(input, {
+      signal: controller.signal,
+    }),
+    { id: userId },
+  );
+});
+
+test('medicine purchase cost correction preserves stale-version conflicts', async () => {
+  const message = 'This entry changed. Reload before correcting it.';
+  const client = createApiClient({
+    fetch: async () =>
+      Response.json(
+        { error: { code: 'CONFLICT', message, requestId } },
+        { status: 409 },
+      ),
+  });
+
+  await assert.rejects(
+    client.correctMedicinePurchaseCost({
+      purchaseId: userId,
+      expectedVersion: 0,
+      purchaseCost: '14.00',
+      reason: 'Supplier invoice corrected',
+      submissionId: requestId,
+    }),
+    { name: 'ApiClientError', status: 409, code: 'CONFLICT', message },
+  );
+});
+
 test('mortality and live count requests preserve the flock ID and zero balance', async () => {
   const input = {
     shedId: roleId,
