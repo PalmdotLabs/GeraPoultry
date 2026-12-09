@@ -42,6 +42,7 @@ import {
   type CreateFarmSetupRecordRequest,
   type CreateFlockRequest,
   type CreateRoleRequest,
+  type CorrectExpenseAmountRequest,
   type DeleteRoleResult,
   type EggCollectionList,
   type EggStockRequest,
@@ -151,6 +152,10 @@ export interface ApiClient {
   ): Promise<{ id: string }>;
   recordExpense(
     input: ExpenseRequest,
+    options?: RequestOptions,
+  ): Promise<{ id: string }>;
+  correctExpenseAmount(
+    input: CorrectExpenseAmountRequest,
     options?: RequestOptions,
   ): Promise<{ id: string }>;
   listFlocks(options?: ListOptions): Promise<FlockList>;
@@ -464,6 +469,19 @@ export const createApiClient = ({
       request(
         '/api/v1/expenses',
         'POST',
+        signal,
+        (payload, status) => {
+          const result = expenseResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+
+    correctExpenseAmount: (input, { signal } = {}) =>
+      request(
+        '/api/v1/expenses',
+        'PATCH',
         signal,
         (payload, status) => {
           const result = expenseResponseSchema.safeParse(payload);

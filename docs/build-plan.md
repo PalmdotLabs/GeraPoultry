@@ -61,6 +61,14 @@ Finish the flock web workflows first. Then prioritize the approved demos for fee
 - The owner directed simulator verification on iOS while an Android phone is unavailable. The iPhone 17 simulator verified scoped employee sign-in, restart restoration, local sign-out, and egg collection through a simulated lost response after commit. The retry returned the original reference. Mobile Records, the rendered admin page and disposable PostgreSQL showed one 33-egg collection. B-04 and the Android portion of B-08 remain open.
 - Today now exposes shed feed transfers and unused-feed returns to employees with `feed.distribution.create`. Hosted development verified the lookup with an authorized account and rejected anonymous access. The disposable fixture denied access to an employee without the create grant, and the existing feed distribution SQL suite passed. The feed movement UI still needs device verification.
 
+### Repository baseline checkpoint · 10 December 2026
+
+- B-05 cleanup is complete: generated `supabase/.branches/` and `supabase/.temp/` paths are ignored, and the two previously tracked CLI state files were removed from tracking.
+
+### Finance correction checkpoint · 10 December 2026
+
+- Admin-only expense amount correction is implemented and verified through the browser, PostgreSQL and a forced two-session race. Corrected values now reconcile to expense history and spending reports; see [Finance and reports](flows/finance-and-reports.md) for the scoped behavior and evidence. Other finance and stock-linked corrections remain open.
+
 ## First work to finish
 
 | ID   | Deliverable                                 | Dependencies                                                 | Acceptance criteria                                                                                                                                                                                                                                                                                                   |

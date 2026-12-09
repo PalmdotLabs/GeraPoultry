@@ -656,6 +656,20 @@ export const expenseRequestSchema = z.discriminatedUnion('action', [
   }),
 ]);
 export type ExpenseRequest = z.infer<typeof expenseRequestSchema>;
+export const correctExpenseAmountRequestSchema = z.strictObject({
+  expenseId: uuidSchema,
+  expectedVersion: z.number().int().min(0).max(pgIntegerMax),
+  amount: exactNonnegativeDecimalSchema.refine((value) => /[1-9]/.test(value)),
+  reason: z
+    .string()
+    .trim()
+    .min(1, 'Enter a reason for the correction.')
+    .max(500),
+  submissionId: uuidSchema,
+});
+export type CorrectExpenseAmountRequest = z.infer<
+  typeof correctExpenseAmountRequestSchema
+>;
 export const expenseResponseSchema = apiResponseSchema(
   z.strictObject({ id: uuidSchema }),
 );

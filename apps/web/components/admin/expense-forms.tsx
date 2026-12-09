@@ -3,8 +3,14 @@ import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 
-import { expenseRequestSchema, type ExpenseRequest } from '@poultry/validation';
+import {
+  correctExpenseAmountRequestSchema,
+  expenseRequestSchema,
+  type CorrectExpenseAmountRequest,
+  type ExpenseRequest,
+} from '@poultry/validation';
 import { adminApi } from './admin-api';
 import { OperationForm } from './operation-form';
 import { ChoiceWithSetup } from './choice-with-setup';
@@ -33,6 +39,47 @@ export function ExpenseCategoryForm({
       <FormFieldLabel>
         Category name{' '}
         <Input name="name" required maxLength={120} data-initial-focus />
+      </FormFieldLabel>
+    </OperationForm>
+  );
+}
+
+export function ExpenseAmountCorrectionForm({
+  expenseId,
+  version,
+  currentAmount,
+}: {
+  expenseId: string;
+  version: number;
+  currentAmount: string;
+}) {
+  return (
+    <OperationForm<CorrectExpenseAmountRequest>
+      label="Save correction"
+      schema={correctExpenseAmountRequestSchema}
+      submit={adminApi.correctExpenseAmount}
+      makeRequest={(fields, submissionId) => ({
+        expenseId,
+        expectedVersion: version,
+        amount: String(fields.get('amount')),
+        reason: String(fields.get('reason')),
+        submissionId,
+      })}
+    >
+      <FormFieldLabel>
+        Corrected amount (₹)
+        <Input
+          name="amount"
+          inputMode="decimal"
+          pattern="[0-9]+(\.[0-9]+)?"
+          maxLength={40}
+          defaultValue={currentAmount}
+          required
+        />
+      </FormFieldLabel>
+      <FormFieldLabel>
+        Reason for correction
+        <Textarea name="reason" maxLength={500} required />
       </FormFieldLabel>
     </OperationForm>
   );

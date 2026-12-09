@@ -6,7 +6,10 @@ import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
-import { ExpenseForm } from '@/components/admin/expense-forms';
+import {
+  ExpenseAmountCorrectionForm,
+  ExpenseForm,
+} from '@/components/admin/expense-forms';
 import { AdminTable } from '@/components/admin/admin-table';
 import { WorkspaceAction } from '@/components/admin/workspace-actions';
 import { PageHeader } from '@/components/admin/page-header';
@@ -164,7 +167,27 @@ export default async function ExpensesPage({
                     {history?.data?.map((row) => (
                       <tr key={row.id}>
                         <td>{row.category}</td>
-                        <td>{row.amount}</td>
+                        <td>
+                          <span className="tabular-nums">{row.amount}</span>
+                          {row.correction_version > 0 && (
+                            <span className="block text-xs text-muted-foreground">
+                              Originally ₹{row.original_amount}
+                            </span>
+                          )}
+                          {canManage && (
+                            <details className="mt-2 max-w-lg">
+                              <summary className="cursor-pointer py-1 text-sm font-semibold text-primary">
+                                Correct amount
+                              </summary>
+                              <ExpenseAmountCorrectionForm
+                                key={row.correction_version}
+                                expenseId={row.id}
+                                version={row.correction_version}
+                                currentAmount={row.amount ?? ''}
+                              />
+                            </details>
+                          )}
+                        </td>
                         <td>{row.payment_method}</td>
                         <td>{row.remarks || '—'}</td>
                       </tr>

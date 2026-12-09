@@ -24,7 +24,7 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
-    "db:test": "supabase db reset --yes && supabase test db && bash supabase/tests/004_admin_concurrency.sh && bash supabase/tests/007_role_assignment_concurrency.sh",
+    "db:test": "supabase db reset --yes && supabase test db && bash supabase/tests/004_admin_concurrency.sh && bash supabase/tests/007_role_assignment_concurrency.sh && bash supabase/tests/029_expense_amount_correction_concurrency.sh",
     "db:push:hosted:dry-run": "tsx scripts/db-push-hosted.ts",
     "db:push:hosted": "tsx scripts/db-push-hosted.ts --apply",
     "db:types": "node packages/types/scripts/generate-database-types.mjs",
