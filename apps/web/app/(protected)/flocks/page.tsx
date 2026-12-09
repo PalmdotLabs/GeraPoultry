@@ -1,41 +1,51 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Settings2, Syringe } from 'lucide-react';
+import { ClipboardList, Settings2, Syringe } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeader } from '@/components/admin/page-header';
 import { getAdminAccess } from '@/components/admin/server-access';
 import { FlockListScreen } from '@/components/admin/flock-list-screen';
-import {
-  FlockLoading,
-  FlockPageHeading,
-} from '@/components/admin/flock-workspace';
+import { FlockLoading } from '@/components/admin/flock-workspace';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { RegisterFlockLink } from '@/components/admin/flock-register-link';
+import { AdminForbiddenState } from '@/components/admin/admin-states';
 import { farmListPage } from '@/lib/server/farm-lists';
+import {
+  flockHref,
+  flockViewTitle,
+  flockViews,
+  resolveFlockView,
+} from '@/lib/flock-overview';
+import { currentFarmDate } from '@/lib/server/report-date';
+import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Flocks' };
 
 export default async function FlocksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string | string[] }>;
+  searchParams: Promise<{
+    page?: string | string[];
+    view?: string | string[];
+  }>;
 }) {
-  const [params, access] = await Promise.all([
-    searchParams,
-    getAdminAccess(['flocks.read', 'flocks.create'], '/flocks'),
-  ]);
+  const params = await searchParams;
+  const view = resolveFlockView(params.view);
+  const page = farmListPage(params.page);
+  const access = await getAdminAccess(
+    ['flocks.read', 'flocks.create'],
+    flockHref(view, page),
+  );
 
   if (access.status === 'forbidden') {
     return (
-      <div className="@container mx-auto w-full min-w-0 max-w-[1230px] [&_[data-slot=native-select-wrapper]]:w-full">
-        <FlockPageHeading />
-        <Alert>
-          <AlertTitle>Flock access required</AlertTitle>
-          <AlertDescription>
-            Ask an administrator for permission to view or register flocks.
-          </AlertDescription>
-        </Alert>
+      <div className="mx-auto grid w-full min-w-0 max-w-[1230px] gap-4">
+        <PageHeader
+          title="Flocks"
+          description="Review bird operations across every flock."
+        />
+        <AdminForbiddenState />
       </div>
     );
   }
@@ -46,14 +56,40 @@ export default async function FlocksPage({
   const canReadSetup = permissions.includes('farm.setup.read');
   const canRegister = canCreate && canReadSetup;
   const canManageVaccinations = roles.some(({ code }) => code === 'admin');
-  const page = farmListPage(params.page);
+  const today = currentFarmDate();
 
   return (
-    <div className="@container mx-auto grid w-full min-w-0 max-w-[1230px] gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-4 [&>header]:border-0 [&>header]:pb-0">
-        <FlockPageHeading />
-        {canRegister && <RegisterFlockLink />}
-      </div>
+    <div className="@container mx-auto grid w-full min-w-0 max-w-[1230px] gap-5">
+      <PageHeader
+        title="Flocks"
+        description="Review live birds, shed allocations, and flock history by arrival status."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {canRead && canReadSetup && (
+              <>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/flocks/shed-vaccinations">
+                    <Syringe aria-hidden="true" /> Shed vaccinations
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/reports/flock-mortality">
+                    <ClipboardList aria-hidden="true" /> Mortality report
+                  </Link>
+                </Button>
+              </>
+            )}
+            {canManageVaccinations && (
+              <Button asChild variant="outline" size="sm">
+                <Link href="/settings/vaccinations">
+                  <Settings2 aria-hidden="true" /> Vaccination settings
+                </Link>
+              </Button>
+            )}
+            {canRegister && <RegisterFlockLink />}
+          </div>
+        }
+      />
 
       {canCreate && !canReadSetup && (
         <Alert>
@@ -65,46 +101,58 @@ export default async function FlocksPage({
       )}
 
       {canRead ? (
-        <Suspense key={page} fallback={<FlockLoading label="Loading flocks" />}>
-          <FlockListScreen
-            supabase={access.supabase}
-            canReadSetup={canReadSetup}
-            canRegister={canRegister}
-            page={page}
-          />
-        </Suspense>
+        <>
+          <nav
+            aria-label="Flock views"
+            className="flex flex-wrap gap-x-5 gap-y-1 border-b"
+          >
+            {flockViews.map((option) => (
+              <Link
+                key={option}
+                href={flockHref(option)}
+                aria-current={view === option ? 'page' : undefined}
+                className={cn(
+                  'inline-flex min-h-11 items-center border-b-2 px-0.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring',
+                  view === option
+                    ? 'border-primary font-semibold text-primary'
+                    : 'border-transparent text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {flockViewTitle(option)}
+              </Link>
+            ))}
+          </nav>
+          <Suspense
+            key={`${view}:${page}`}
+            fallback={
+              <FlockLoading
+                label={`Loading ${flockViewTitle(view).toLowerCase()}`}
+              />
+            }
+          >
+            <FlockListScreen
+              supabase={access.supabase}
+              canReadSetup={canReadSetup}
+              canRegister={canRegister}
+              canReadHenDay={permissions.includes('eggs.collection.read')}
+              canRecordMortality={permissions.includes(
+                'flocks.mortality.create',
+              )}
+              canRecordMovement={
+                canReadSetup && permissions.includes('flocks.movement.create')
+              }
+              canRecordStage={permissions.includes('flocks.stage.create')}
+              canRecordVaccination={permissions.includes(
+                'flocks.vaccination.create',
+              )}
+              view={view}
+              today={today}
+              page={page}
+            />
+          </Suspense>
+        </>
       ) : (
-        <Alert>
-          <AlertTitle>Flock read access required</AlertTitle>
-          <AlertDescription>
-            Ask an administrator for permission to view arrivals.
-          </AlertDescription>
-        </Alert>
-      )}
-      {((canRead && canReadSetup) || canManageVaccinations) && (
-        <Card className="gap-3 rounded-2xl py-5">
-          <CardHeader className="px-5">
-            <CardTitle role="heading" aria-level={2}>
-              Vaccination
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2 px-5">
-            {canRead && canReadSetup && (
-              <Button asChild variant="outline" size="sm">
-                <Link href="/flocks/shed-vaccinations">
-                  <Syringe aria-hidden="true" /> Shed vaccinations
-                </Link>
-              </Button>
-            )}
-            {canManageVaccinations && (
-              <Button asChild variant="outline" size="sm">
-                <Link href="/settings/vaccinations">
-                  <Settings2 aria-hidden="true" /> Vaccination settings
-                </Link>
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        <AdminForbiddenState permission="flocks.read" />
       )}
     </div>
   );

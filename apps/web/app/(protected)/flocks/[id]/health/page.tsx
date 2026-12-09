@@ -192,7 +192,7 @@ export default async function FlockHealthPage({
           )}
         </AdminPanel>
         {session.permissions.includes('flocks.vaccination.create') && (
-          <AdminPanel>
+          <AdminPanel id="record-vaccination">
             <h2 className="text-lg font-semibold tracking-tight">
               Record a vaccination
             </h2>
@@ -212,7 +212,7 @@ export default async function FlockHealthPage({
             )}
           </AdminPanel>
         )}
-        <AdminPanel>
+        <AdminPanel id="flock-vaccinations">
           <h2 className="text-lg font-semibold tracking-tight">
             Recent vaccinations
           </h2>

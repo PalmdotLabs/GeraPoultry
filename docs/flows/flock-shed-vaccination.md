@@ -29,7 +29,7 @@ The Fieldbook admin page at `/farm-setup` lists both lookups and lets the system
 
 In the web dashboard, users with `flocks.stage.create` can choose an optional initial stage under **Batch details**. The stage applies to the whole flock and is saved with the placements and any chick purchase. If left unset, it can be recorded later from the flock record.
 
-In Fieldbook, open **Flocks** to view arrivals and their original shed allocations. **Register flock** uses the configured breed and shed lists, shows the running allocation total, and preserves the submission ID on an unchanged retry while the form is open. Registering from the web dashboard requires `flocks.create` and `farm.setup.read`. Viewing arrivals requires `flocks.read`. Browser checks verified these boundaries and the split, missing-setup and retry flows through the production-mode web app with an isolated Data API fixture.
+In Fieldbook, open **Flocks** for the **Current flocks** overview. **Past flocks** holds arrived batches with no live birds, and **Upcoming flocks** holds future-dated registrations. Cards show the live total, current shed balances, latest stage, arrival date, and current age where applicable. **View flock** and the permission-aware **Actions** menu open the existing count, movement, stage, vaccination, and hen-day records. **Register flock** uses the configured breed and shed lists, shows the running allocation total, and preserves the submission ID on an unchanged retry while the form is open. Registering from the web dashboard requires `flocks.create` and `farm.setup.read`. Viewing the overview requires `flocks.read`. Browser checks verified these boundaries and the split, missing-setup and retry flows through the production-mode web app with an isolated Data API fixture.
 
 On Android, employees with `flocks.create` and `farm.setup.read` can open **Today → Register flock arrival** to register a batch and allocate birds across sheds. The shared API validates the total and saves the arrival and placements together. Android device acceptance is pending. See the [employee app runbook](../../apps/mobile/README.md#flock-arrival-on-android).
 
@@ -58,6 +58,8 @@ Disposable PostgreSQL verification covered the existing-placement backfill, new 
 On Android, employees with `flocks.read` can open **Today → View flock counts**. The screen displays live counts by batch and shed. Employees with `flocks.mortality.create` can record a loss from the selected shed and see the refreshed count after confirmation. Android device acceptance is pending. See the [employee app runbook](../../apps/mobile/README.md#flock-counts-mortality-and-shed-movements-on-android).
 
 ## Hosted development verification
+
+On 9 December 2026, hosted development applied the initial-stage migration for both flock registration functions. The rollback-only arrival, stage and purchase checks passed. Authenticated requests through the web app registered flocks without an initial stage, with a stage, and with a stage and linked chick purchase. Each unchanged retry returned the original flock ID and preserved one set of placements and the expected stage and purchase records. Temporary operational records were removed and audit history was retained.
 
 On 26 November 2026, both farm migrations were applied to hosted development. All seven migration versions and the generated public TypeScript schema matched the repository. A loopback web server used the live development Auth and Data API for both cookie and bearer sessions.
 

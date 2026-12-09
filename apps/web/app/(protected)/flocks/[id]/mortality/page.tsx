@@ -161,7 +161,10 @@ export default async function FlockMortalityPage({
           'flocks.mortality.create',
         )}
         stageSummary={
-          <div className="grid min-w-0 content-start gap-2 p-4 sm:px-5">
+          <div
+            id="flock-current-stage"
+            className="grid min-w-0 scroll-mt-4 content-start gap-2 p-4 sm:px-5"
+          >
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 className="text-sm font-medium text-muted-foreground">
                 Current stage
