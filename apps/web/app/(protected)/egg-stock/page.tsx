@@ -4,7 +4,12 @@ export const metadata = { title: 'Egg stock' };
 export default function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ entry?: string; direction?: string; grade?: string }>;
+  searchParams: Promise<{
+    entry?: string;
+    direction?: string;
+    grade?: string;
+    location?: string;
+  }>;
 }) {
   return (
     <>

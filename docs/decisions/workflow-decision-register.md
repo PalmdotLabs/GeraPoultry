@@ -14,6 +14,7 @@ Owner answers recorded 24 November 2026 and reconciled on 26 November against [t
 
 - **C-06 · Feed ingredient costing.** Use a moving weighted average based on the cost and quantity remaining in stock when a batch posts. Keep the ingredient quantities, unit costs and batch cost used at posting. Display rupee amounts to two decimal places.
 - **C-07 · Egg stock by grade.** Staff work with combined available quantities by grade. Keep farm and purchased receipts identifiable for reports. Allocate outgoing quantities from the oldest eligible receipt within the grade when tracking the origin of remaining stock. Dirty/stained quantities have a separate count, with admin control over whether they also count in main stock under C-04. Their saleability is open.
+- **C-08 · Third-party cold storage.** The farm sends eggs to external facilities. Administrators can configure multiple named locations. Staff select a destination when sending eggs and a source when recovering them. A deactivated facility can return eggs already held there. Recover eggs to the farm before sale. Existing cold storage movements require a verified facility assignment before cutover.
 
 ## Lay percentage definition
 

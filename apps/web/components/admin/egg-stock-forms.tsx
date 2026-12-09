@@ -17,9 +17,58 @@ import {
 } from '@poultry/validation';
 import { adminApi } from './admin-api';
 import { OperationForm } from './operation-form';
+import { SetupRequired } from './workspace-actions';
 
 const schema = eggStockRequestSchema;
 const submit = adminApi.recordEggStock;
+
+export type ColdStorageLocation = {
+  id: string;
+  name: string;
+  is_active: boolean;
+};
+
+export function ColdStorageLocationForm({
+  location,
+}: {
+  location?: ColdStorageLocation;
+}) {
+  return (
+    <OperationForm<EggStockRequest>
+      label={location ? 'Save location' : 'Add location'}
+      reset={!location}
+      schema={schema}
+      submit={submit}
+      makeRequest={(fields) => {
+        const name = String(fields.get('name') ?? '');
+        return location
+          ? {
+              action: 'update-storage-location',
+              locationId: location.id,
+              name,
+              isActive: fields.has('isActive'),
+            }
+          : { action: 'create-storage-location', name };
+      }}
+    >
+      <FormFieldLabel>
+        Facility name{' '}
+        <Input
+          name="name"
+          maxLength={120}
+          required
+          defaultValue={location?.name}
+        />
+      </FormFieldLabel>
+      {location && (
+        <label className="flex items-center gap-2 self-end py-2 text-sm">
+          <Checkbox name="isActive" defaultChecked={location.is_active} />
+          Accept new sends
+        </label>
+      )}
+    </OperationForm>
+  );
+}
 
 export function EggStockSettingsForm({
   includeDirty,
@@ -125,37 +174,53 @@ export function EggPurchaseForm({
 
 export function EggStorageForm({
   grades,
+  locations,
+  canManage,
   includeDirty,
   today,
   direction = 'store',
   selectedGrade,
+  selectedLocation,
   balances,
 }: {
   grades: Array<{ id: string; name: string }>;
+  locations: ColdStorageLocation[];
+  canManage: boolean;
   includeDirty: boolean;
   today: string;
   direction?: 'store' | 'recover';
   selectedGrade?: string;
+  selectedLocation?: string;
   balances?: {
     grade_id: string;
-    location: string;
+    location_id: string | null;
     stock_count: string;
     farm_dirty_count: string;
   }[];
 }) {
   const [movement, setMovement] = useState(direction);
   const [grade, setGrade] = useState(selectedGrade ?? '');
+  const [locationId, setLocationId] = useState(selectedLocation ?? '');
   const [pool, setPool] = useState('counted');
-  const source = movement === 'store' ? 'available' : 'cold';
+  const sending = movement === 'store';
+  const choices = sending
+    ? locations.filter((location) => location.is_active)
+    : locations;
+  const selected = choices.find((location) => location.id === locationId);
   const balance = balances?.find(
-    (row) => row.location === source && row.grade_id === grade,
+    (row) =>
+      row.location_id === (sending ? null : selected?.id) &&
+      row.grade_id === grade,
   );
-  const sourceName =
-    source === 'available' ? 'Available stock' : 'Cold storage';
-  const destination =
-    source === 'available' ? 'Cold storage' : 'Available stock';
+  const facility = selected?.name ?? 'Cold storage location';
+  const sourceName = sending ? 'Available at farm' : facility;
+  const destination = sending ? facility : 'Available at farm';
   const quantity =
-    pool === 'dirty' ? balance?.farm_dirty_count : balance?.stock_count;
+    balances && grade && (sending || selected)
+      ? ((pool === 'dirty'
+          ? balance?.farm_dirty_count
+          : balance?.stock_count) ?? '0')
+      : undefined;
   if (!grades.length)
     return (
       <EmptyRecords>
@@ -166,15 +231,18 @@ export function EggStorageForm({
   return (
     <OperationForm<EggStockRequest>
       label="Record stock movement"
+      disabled={!selected || !grade}
       onSaved={() => {
         setMovement(direction);
         setGrade(selectedGrade ?? '');
+        setLocationId(selectedLocation ?? '');
         setPool('counted');
       }}
       schema={schema}
       submit={submit}
       makeRequest={(fields, submissionId) => ({
         action: 'storage',
+        locationId: String(fields.get('locationId') ?? ''),
         gradeId: String(fields.get('gradeId')),
         direction: fields.get('direction') === 'recover' ? 'recover' : 'store',
         movedOn: String(fields.get('movedOn')),
@@ -189,14 +257,52 @@ export function EggStorageForm({
           id="egg-storage-direction"
           name="direction"
           value={movement}
-          onValueChange={(value) =>
-            setMovement(value === 'recover' ? 'recover' : 'store')
-          }
+          onValueChange={(value) => {
+            const next = value === 'recover' ? 'recover' : 'store';
+            setMovement(next);
+            if (next === 'store' && !selected?.is_active) setLocationId('');
+          }}
         >
-          <SelectItem value="store">Move to cold storage</SelectItem>
-          <SelectItem value="recover">Recover to available stock</SelectItem>
+          <SelectItem value="store">Send to cold storage</SelectItem>
+          <SelectItem value="recover">Recover to farm</SelectItem>
         </FormSelect>
       </FormField>
+      {choices.length ? (
+        <FormField>
+          <Label htmlFor="egg-storage-location">
+            {sending ? 'Destination facility' : 'Source facility'}
+          </Label>
+          <FormSelect
+            id="egg-storage-location"
+            name="locationId"
+            required
+            value={selected?.id ?? ''}
+            onValueChange={setLocationId}
+            placeholder="Choose a cold storage location"
+          >
+            {choices.map(({ id, name, is_active }) => (
+              <SelectItem key={id} value={id}>
+                {name}
+                {is_active ? '' : ' (inactive)'}
+              </SelectItem>
+            ))}
+          </FormSelect>
+        </FormField>
+      ) : (
+        <SetupRequired
+          canManage={canManage}
+          links={[
+            {
+              href: '/farm-setup/cold-storage-locations',
+              label: 'Manage cold storage locations',
+            },
+          ]}
+        >
+          {sending
+            ? 'An active cold storage location is required to send eggs.'
+            : 'Set up a cold storage location before recovering eggs.'}
+        </SetupRequired>
+      )}
       <FormField>
         <Label htmlFor="egg-storage-grade">Grade to move</Label>
         <FormSelect

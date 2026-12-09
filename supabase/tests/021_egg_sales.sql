@@ -16,9 +16,12 @@ select f.user_id,r.id from (values
 insert into public.egg_grades(id,name) values ('d8000000-0000-4000-8000-000000000003','Sales test grade');
 insert into public.sheds(id,name) values ('d8000000-0000-4000-8000-000000000004','Sales test shed');
 
+insert into public.cold_storage_locations(id,name) values ('d8000000-0000-4000-8000-000000000009', 'Cold storage test facility');
+
 set local role authenticated;
 do $$
 declare
+  facility_id uuid := 'd8000000-0000-4000-8000-000000000009';
   grade uuid := 'd8000000-0000-4000-8000-000000000003';
   shed uuid := 'd8000000-0000-4000-8000-000000000004';
   customer uuid;
@@ -36,7 +39,7 @@ begin
   perform public.record_egg_collection('2026-11-25',shed,'AM',grade,20,4,15,gen_random_uuid(),gen_random_uuid(),null);
   perform public.record_egg_purchase(grade,'Sales test supplier','2026-11-26',80,'400.00',gen_random_uuid(),gen_random_uuid());
   perform public.set_egg_stock_inclusion(false,gen_random_uuid());
-  perform public.record_egg_storage_movement(grade,'2026-11-26','store',90,false,gen_random_uuid(),gen_random_uuid());
+  perform public.record_egg_storage_movement(grade,'2026-11-26','store',90,false,gen_random_uuid(),gen_random_uuid(),facility_id);
   perform public.set_egg_stock_inclusion(true,gen_random_uuid());
 
   if not exists (select 1 from public.get_egg_stock() where grade_id=grade and stock_count='115')
@@ -49,7 +52,7 @@ begin
   exception when sqlstate 'P0409' then null;
   end;
 
-  perform public.record_egg_storage_movement(grade,'2026-11-26','recover',20,false,gen_random_uuid(),gen_random_uuid());
+  perform public.record_egg_storage_movement(grade,'2026-11-26','recover',20,false,gen_random_uuid(),gen_random_uuid(),facility_id);
   sale := public.record_egg_sale(customer,grade,'2026-11-26','2026-11-26','Same day',30,'6.125','plastic',4,submission,gen_random_uuid());
   if public.record_egg_sale(customer,grade,'2026-11-26','2026-11-26','Same day',30,'6.1250','plastic',4,submission,gen_random_uuid()) <> sale
     or not exists (select 1 from public.egg_sale_history where id=sale and total_amount='183.75' and tray_count=4)
@@ -93,7 +96,7 @@ begin
       and good='1' and damaged='1' and adjustments='1' and outstanding='1') then
     raise exception 'Plastic tray balance is incorrect';
   end if;
-  perform public.record_egg_storage_movement(grade,'2026-11-27','recover',10,false,gen_random_uuid(),gen_random_uuid());
+  perform public.record_egg_storage_movement(grade,'2026-11-27','recover',10,false,gen_random_uuid(),gen_random_uuid(),facility_id);
   perform public.record_egg_sale(customer,grade,'2026-11-27','2026-11-28','Next day',10,'5','paper',2,gen_random_uuid(),gen_random_uuid());
   if not exists (select 1 from public.get_paper_tray_dispatches() where customer_name='Sales test customer' and quantity=2)
     or not exists (select 1 from public.paper_tray_purchase_history where supplier_name='Sales test supplier' and quantity=12)
@@ -102,7 +105,7 @@ begin
     raise exception 'Paper tray dispatch affected plastic balances or sale audit history';
   end if;
 
-  perform public.record_egg_storage_movement(grade,'2026-11-27','recover',10,false,gen_random_uuid(),gen_random_uuid());
+  perform public.record_egg_storage_movement(grade,'2026-11-27','recover',10,false,gen_random_uuid(),gen_random_uuid(),facility_id);
   begin
     perform public.record_egg_sale_with_trays(customer,grade,'2026-11-28','2026-11-28','Same day',10,'5',2,-1,mixed_submission,gen_random_uuid());
     raise exception 'Negative paper tray count accepted';

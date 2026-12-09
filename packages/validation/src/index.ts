@@ -600,7 +600,18 @@ export const ingredientPurchaseResponseSchema = apiResponseSchema(
 
 export const eggStockRequestSchema = z.discriminatedUnion('action', [
   z.strictObject({
+    action: z.literal('create-storage-location'),
+    name: operationalLabelSchema,
+  }),
+  z.strictObject({
+    action: z.literal('update-storage-location'),
+    locationId: uuidSchema,
+    name: operationalLabelSchema,
+    isActive: z.boolean(),
+  }),
+  z.strictObject({
     action: z.literal('storage'),
+    locationId: uuidSchema,
     gradeId: uuidSchema,
     movedOn: operationalDateSchema,
     direction: z.enum(['store', 'recover']),

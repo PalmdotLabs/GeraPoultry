@@ -13,6 +13,8 @@ import {
 } from '@/lib/server/admin-api';
 
 const permissions = {
+  'create-storage-location': 'farm.setup.read',
+  'update-storage-location': 'farm.setup.read',
   settings: 'users.manage',
   purchase: 'purchases.create',
   storage: 'eggs.stock.move',
@@ -22,11 +24,50 @@ export async function POST(request: Request) {
   const requestId = crypto.randomUUID();
   try {
     const input = await parseJsonBody(request, eggStockRequestSchema);
-    const { supabase } = await requireAdministrativeAccess(
+    const { session, supabase } = await requireAdministrativeAccess(
       request,
       permissions[input.action],
       { requestId, mutation: true },
     );
+    if (
+      input.action === 'create-storage-location' ||
+      input.action === 'update-storage-location'
+    ) {
+      if (!session.roles.some(({ code }) => code === 'admin'))
+        throw new AdministrativeHttpError(
+          403,
+          'FORBIDDEN',
+          'Only administrators can manage cold storage locations.',
+        );
+      const locations = supabase.from('cold_storage_locations');
+      const create = input.action === 'create-storage-location';
+      const { data, error } = await (
+        create
+          ? locations.insert({ name: input.name })
+          : locations
+              .update({ name: input.name, is_active: input.isActive })
+              .eq('id', input.locationId)
+      )
+        .select('id')
+        .maybeSingle();
+      if (error?.code === '23505')
+        throw new AdministrativeHttpError(
+          409,
+          'CONFLICT',
+          'A cold storage location already uses that name.',
+        );
+      if (error) throw mapRpcError(error);
+      if (!data)
+        throw new AdministrativeHttpError(
+          404,
+          'NOT_FOUND',
+          'Cold storage location not found.',
+        );
+      return NextResponse.json(
+        { data },
+        { status: create ? 201 : 200, headers: adminResponseHeaders },
+      );
+    }
     if (input.action === 'settings') {
       const { data, error } = await supabase.rpc('set_egg_stock_inclusion', {
         p_include_dirty: input.includeDirty,
@@ -43,6 +84,7 @@ export async function POST(request: Request) {
     const { data: id, error } =
       input.action === 'storage'
         ? await supabase.rpc('record_egg_storage_movement', {
+            p_location_id: input.locationId,
             p_grade_id: input.gradeId,
             p_moved_on: input.movedOn,
             p_direction: input.direction,

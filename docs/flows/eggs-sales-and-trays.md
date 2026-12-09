@@ -6,7 +6,7 @@ See [the workflow specification](../README.md#source-of-truth) §§2–3 and 7�
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Farm collection      | Use the [first flock workflow](flock-shed-vaccination.md). Record good, cracked and dirty/stained quantities by configured grade.                       | Preserve the production breakdown and distinguish saleable stock. Verify the default dirty/stained stock setting. |
 | Egg purchases        | Record supplier or source, date, grade, quantity and purchase cost. Add to available stock and preserve purchase identity.                              | Purchased eggs follow the same cold-storage path as farm eggs and remain distinguishable in reports.              |
-| Storage and recovery | Transfer quantities between available and cold storage by grade. Recover cold stock to available before any sale.                                       | Both sides reconcile, insufficient-stock moves are rejected, and sales use available sellable stock.              |
+| Storage and recovery | Send eggs by grade to a named third-party facility and select the source facility for each recovery. Recover eggs to the farm before sale.              | Farm and facility balances reconcile. A recovery uses stock at the selected facility.                             |
 | Sales                | Record customer, grade, quantity, tray type, date, customer-specific per-egg price, terms and due date. Deduct sellable stock and calculate sale value. | Validate stock and reconcile quantity, price and sale value.                                                      |
 | Plastic trays        | Track issues, good returns, damaged returns and authorised adjustments separately from money. Subtract both return classes and adjustments from issues. | Damaged returns reduce outstanding trays and remain separately reportable.                                        |
 | Paper trays          | Record purchase and usage or dispatch.                                                                                                                  | Paper trays have no return balance.                                                                               |
@@ -29,13 +29,34 @@ Authorized users can record the supplier or source, date, grade, whole-egg quant
 
 ## Web cold storage and recovery
 
-In Fieldbook, open **Egg stock**. The page lists available and cold balances by grade, with the farm good, dirty/stained, and purchased quantities shown for each. To record a movement, choose the direction, grade, movement date, and number of eggs. Posting draws from the oldest eligible receipts in the selected source location and leaves the original farm collection or purchase linked to each allocation. Same-date receipts are ordered by receipt ID.
+Administrators manage facilities in **Farm setup → Cold storage locations**. Facility names are unique regardless of case. Deactivating a facility blocks new sends and allows recovery of eggs already held there. Its name remains visible in movement history.
+
+In **Egg stock**, review farm stock and the third-party cold total with the breakdown by facility and grade. To record a movement, choose the direction, facility, grade, date, and number of eggs. Posting draws from the oldest eligible receipts at the source and retains the original farm collection or purchase for every allocation. Same-date receipts are ordered by receipt ID. A movement-only user can select a facility and record a movement. Viewing quantities and history requires stock-read access.
 
 The main stock movement follows the dirty/stained inclusion setting. When dirty/stained eggs are counted separately, the form offers a separate stock category for moving or recovering them. Each physical location keeps its dirty/stained quantity through setting changes. Cracked eggs are outside stock movements.
 
 The server rejects quantities beyond the source balance, records a movement and its audit entry together, and returns the original movement for an unchanged retry. Dirty/stained saleability remains open.
 
-Hosted Chrome verified a transfer of 30 and recovery of 10 from 100 Grade A eggs, leaving 80 available and 20 cold. The cold balance retained 10 farm eggs and 10 purchased eggs. Hosted rollback-only SQL checked original receipt links, separate dirty/stained recovery, access, retry and audit. A disposable concurrency check posted one of two competing 70-egg moves against 100 eggs and left 30 available.
+### Existing movement history
+
+Run the location registry migration on its own first. Keep the existing dashboard deployed during this stage. If there are existing movements, confirm that their entire history belongs to one real facility. If the history spans several facilities, reconcile individual movements and allocations before cutover.
+
+Pause egg movement submissions before taking the pre-cutover snapshot. Record the per-grade values from `get_egg_storage_stock` as a user with stock-read permission and record the movement count. In the target database, use an operator connection to register the verified facility and record its ID for cutover. Use the actual facility name and UUID for that environment.
+
+```sql
+begin;
+insert into public.cold_storage_locations (name)
+values (:'verified_name')
+on conflict (lower(name)) do nothing;
+
+insert into farm_private.egg_storage_legacy_assignment (location_id)
+select id from public.cold_storage_locations where lower(name) = lower(:'verified_name')
+on conflict (singleton) do update set location_id = excluded.location_id
+returning location_id;
+commit;
+```
+
+The SQL uses a `psql` variable named `verified_name`. Verify the returned ID in the location registry. Apply the cutover migration with the repository’s migration tooling, then deploy the dashboard that sends a location ID with each movement. Check the pre-cutover balances and movement count, and verify that the cold quantities and history appear under the selected facility. Resume movements after those checks. With an empty movement ledger, both migrations can run together and administrators can configure locations afterward.
 
 ## Web egg sales and trays
 

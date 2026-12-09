@@ -112,6 +112,25 @@ export type Database = {
           },
         ];
       };
+      cold_storage_locations: {
+        Row: {
+          id: string;
+          is_active: boolean;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          is_active?: boolean;
+          name: string;
+        };
+        Update: {
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+        };
+        Relationships: [];
+      };
       customer_payments: {
         Row: {
           amount: number;
@@ -457,6 +476,7 @@ export type Database = {
           farm_count: number;
           grade_id: string;
           id: string;
+          location_id: string;
           moved_on: string;
           submission_id: string;
         };
@@ -470,6 +490,7 @@ export type Database = {
           farm_count?: number;
           grade_id: string;
           id?: string;
+          location_id: string;
           moved_on: string;
           submission_id: string;
         };
@@ -482,6 +503,7 @@ export type Database = {
           farm_count?: number;
           grade_id?: string;
           id?: string;
+          location_id?: string;
           moved_on?: string;
           submission_id?: string;
         };
@@ -498,6 +520,13 @@ export type Database = {
             columns: ['grade_id'];
             isOneToOne: false;
             referencedRelation: 'egg_grades';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'egg_storage_movements_location_id_fkey';
+            columns: ['location_id'];
+            isOneToOne: false;
+            referencedRelation: 'cold_storage_locations';
             referencedColumns: ['id'];
           },
         ];
@@ -2076,6 +2105,18 @@ export type Database = {
           stock_count: string;
         }[];
       };
+      get_egg_stock_by_location: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          farm_dirty_count: string;
+          farm_good_count: string;
+          grade_id: string;
+          grade_name: string;
+          location_id: string;
+          purchased_count: string;
+          stock_count: string;
+        }[];
+      };
       get_egg_storage_stock: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -2276,6 +2317,7 @@ export type Database = {
           p_dirty_only: boolean;
           p_egg_count: number;
           p_grade_id: string;
+          p_location_id: string;
           p_moved_on: string;
           p_request_id: string;
           p_submission_id: string;

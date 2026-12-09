@@ -1,6 +1,6 @@
 import { AdminForbiddenState } from '@/components/admin/admin-states';
 import { DestinationCard } from '@/components/admin/destination-card';
-import { Bird, Egg, Warehouse } from 'lucide-react';
+import { Bird, Egg, Snowflake, Warehouse } from 'lucide-react';
 import { PageHeader } from '@/components/admin/page-header';
 import { getAdminAccess } from '@/components/admin/server-access';
 import { WorkspaceAction } from '@/components/admin/workspace-actions';
@@ -15,11 +15,14 @@ export default async function FarmSetupPage() {
     (code) =>
       code === 'eggs.collection.create' || code === 'eggs.collection.read',
   );
+  const canManageLocations = access.session.roles.some(
+    ({ code }) => code === 'admin',
+  );
   return (
     <>
       <PageHeader
         title="Farm setup"
-        description="Manage the lists used in flock placement and egg recording."
+        description="Manage the lists used in flock placement and egg inventory."
         actions={
           <WorkspaceAction href="/settings">Back to settings</WorkspaceAction>
         }
@@ -46,6 +49,18 @@ export default async function FarmSetupPage() {
                   tone: 'gold',
                   title: 'Egg grades',
                   description: 'Grades for egg collection and stock.',
+                },
+              ]
+            : []),
+          ...(canManageLocations
+            ? [
+                {
+                  kind: 'cold-storage-locations',
+                  icon: Snowflake,
+                  tone: 'blue',
+                  title: 'Cold storage locations',
+                  description:
+                    'Third-party facilities that hold the farm’s eggs.',
                 },
               ]
             : []),
