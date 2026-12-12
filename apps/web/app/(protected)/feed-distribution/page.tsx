@@ -9,6 +9,7 @@ export default function Page({
     direction?: string;
     formula?: string;
     shed?: string;
+    record?: string | string[];
   }>;
 }) {
   return (
