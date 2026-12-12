@@ -1,3 +1,8 @@
+import {
+  feedStockReportPath,
+  feedStockReportPermissions,
+} from './feed-stock-report';
+
 export const reportLinks = [
   {
     title: 'Purchases and expenses',
@@ -26,6 +31,13 @@ export const reportLinks = [
     description:
       'Open a flock to view live counts, losses and hen-day production.',
     any: ['flocks.read'],
+  },
+  {
+    title: 'Feed stock and costing',
+    href: feedStockReportPath,
+    description:
+      'Current feed balances, period activity and recorded batch costs.',
+    any: feedStockReportPermissions,
   },
   {
     title: 'Ingredient stock',

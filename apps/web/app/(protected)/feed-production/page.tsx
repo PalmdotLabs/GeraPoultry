@@ -15,6 +15,7 @@ import { AdminForbiddenState } from '@/components/admin/admin-states';
 import { FeedProductionForm } from '@/components/admin/feed-production-form';
 import { PageHeader } from '@/components/admin/page-header';
 import { FormFeedback } from '@/components/admin/form-feedback';
+import { feedSourceRecordId } from '@/lib/feed-stock-report';
 import { ReportRangeForm } from '@/components/admin/report-range-form';
 import { farmListPage, listPageSize } from '@/lib/server/farm-lists';
 import {
@@ -47,13 +48,14 @@ export default async function FeedProductionPage({
     access.status === 'authenticated' ? access.session.permissions : [];
   const canCreate = permissions.includes('feed.production.create');
   const canRead = permissions.includes('feed.production.read');
+  const record = feedSourceRecordId(query.record);
   const entry = canCreate && (!canRead || query.entry === 'new');
   const hasDateFilter = query.from !== undefined || query.to !== undefined;
   const dates = hasDateFilter ? resolveReportRange(query) : null;
   const historyPath = dates?.valid
     ? `${path}?${reportRangeParams(dates.from, dates.to)}`
     : path;
-  const page = farmListPage(query.page);
+  const page = record ? 1 : farmListPage(query.page);
   const offset = (page - 1) * listPageSize;
   const header = (
     <PageHeader
@@ -101,6 +103,7 @@ export default async function FeedProductionPage({
   if (batchQuery && dates?.from && dates.to) {
     batchQuery.gte('produced_on', dates.from).lte('produced_on', dates.to);
   }
+  if (batchQuery && record) batchQuery.eq('id', record);
 
   const [versions, batches, stock] = await Promise.all([
     entry
@@ -203,17 +206,21 @@ export default async function FeedProductionPage({
           </AdminPanel>
         )}
         {canRead && !entry && (
-          <AdminPanel>
+          <AdminPanel id="feed-batches">
             <h2 className="text-lg font-semibold tracking-tight">
-              Batch history
+              {record ? 'Feed batch record' : 'Batch history'}
             </h2>
-            <ReportRangeForm
-              key={historyPath + JSON.stringify(dates)}
-              path={path}
-              from={dates?.from}
-              to={dates?.to}
-              resetLabel="All dates"
-            />
+            {record ? (
+              <WorkspaceAction href={path}>All feed batches</WorkspaceAction>
+            ) : (
+              <ReportRangeForm
+                key={historyPath + JSON.stringify(dates)}
+                path={path}
+                from={dates?.from}
+                to={dates?.to}
+                resetLabel="All dates"
+              />
+            )}
             {dates && !dates.valid && (
               <FormFeedback tone="error">
                 Choose valid start and end dates in order.
@@ -287,6 +294,8 @@ export default async function FeedProductionPage({
                           Go to first page
                         </WorkspaceAction>
                       </>
+                    ) : record ? (
+                      'This feed batch could not be found.'
                     ) : dates ? (
                       'No feed batches match this date range.'
                     ) : (

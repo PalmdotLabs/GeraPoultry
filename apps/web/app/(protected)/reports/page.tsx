@@ -46,7 +46,7 @@ export default async function ReportsPage() {
     },
     {
       title: 'Feed mill',
-      prefixes: ['/ingredient-stock', '/feed-'],
+      prefixes: ['/ingredient-stock', '/feed-', '/reports/feed-stock'],
       icon: Factory,
       tone: 'clay',
     },

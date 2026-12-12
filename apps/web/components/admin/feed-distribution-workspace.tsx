@@ -11,6 +11,7 @@ import {
 } from '@/components/admin/feed-distribution-forms';
 import { PageHeader } from '@/components/admin/page-header';
 import { currentFarmDate } from '@/lib/server/report-date';
+import { feedSourceRecordId } from '@/lib/feed-stock-report';
 import { getCookieSession } from '@/lib/server/session-context';
 
 const reference = (id: string | null) => id?.slice(0, 8);
@@ -25,6 +26,7 @@ export async function FeedDistributionWorkspace({
     direction?: string;
     formula?: string;
     shed?: string;
+    record?: string | string[];
   }>;
 }) {
   const [access, query] = await Promise.all([getCookieSession(), searchParams]);
@@ -102,6 +104,27 @@ export async function FeedDistributionWorkspace({
     );
 
   const today = currentFarmDate();
+  const record = feedSourceRecordId(query.record);
+  const movementQuery = readMovements
+    ? supabase
+        .from('feed_shed_history')
+        .select('*')
+        .order('moved_on', { ascending: false })
+        .order('id')
+        .limit(50)
+    : null;
+  const salesQuery = readSales
+    ? supabase
+        .from('feed_sale_history')
+        .select('*')
+        .order('sold_on', { ascending: false })
+        .order('id')
+        .limit(50)
+    : null;
+  if (record) {
+    movementQuery?.eq('id', record);
+    salesQuery?.eq('id', record);
+  }
   const [stock, formulas, sheds, movements, summary, customers, sales] =
     await Promise.all([
       canSeeStock
@@ -111,15 +134,8 @@ export async function FeedDistributionWorkspace({
         ? supabase.from('feed_formulas').select('id,name').order('name')
         : null,
       canMove ? supabase.from('sheds').select('id,name').order('name') : null,
-      readMovements
-        ? supabase
-            .from('feed_shed_history')
-            .select('*')
-            .order('moved_on', { ascending: false })
-            .order('id')
-            .limit(50)
-        : null,
-      readMovements
+      movementQuery,
+      readMovements && !record
         ? supabase
             .from('feed_shed_summary')
             .select('*')
@@ -129,14 +145,7 @@ export async function FeedDistributionWorkspace({
       canSell
         ? supabase.from('customers').select('id,name').order('name')
         : null,
-      readSales
-        ? supabase
-            .from('feed_sale_history')
-            .select('*')
-            .order('sold_on', { ascending: false })
-            .order('id')
-            .limit(50)
-        : null,
+      salesQuery,
     ]);
   if (
     [stock, formulas, sheds, movements, summary, customers, sales].some(
@@ -261,7 +270,7 @@ export async function FeedDistributionWorkspace({
             {movementForm}
           </WorkspaceOverlay>
         )}
-        {summary?.data && movements?.data && (
+        {movements?.data && (
           <AdminPanel
             className="xl:col-span-full"
             id="feed-movements"
@@ -273,11 +282,15 @@ export async function FeedDistributionWorkspace({
             >
               Shed feed movements
             </h2>
-            <p>
-              Transferred feed is treated as consumed unless unused feed is
-              returned.
-            </p>
-            {summary.data.length ? (
+            {record ? (
+              <WorkspaceAction href={href}>All feed movements</WorkspaceAction>
+            ) : (
+              <p>
+                Transferred feed is treated as consumed unless unused feed is
+                returned.
+              </p>
+            )}
+            {summary?.data?.length ? (
               <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {summary.data.map((row) => (
                   <li key={`${row.shed_id}-${row.formula_id}`}>
@@ -301,12 +314,19 @@ export async function FeedDistributionWorkspace({
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : !record ? (
               <EmptyRecords>No shed feed movements recorded.</EmptyRecords>
+            ) : null}
+            {record && !movements.data.length && (
+              <EmptyRecords>
+                This feed movement could not be found.
+              </EmptyRecords>
             )}
             {!!movements.data.length && (
               <>
-                <h3 className="text-sm font-semibold">Recent movements</h3>
+                <h3 className="text-sm font-semibold">
+                  {record ? 'Feed movement record' : 'Recent movements'}
+                </h3>
                 <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                   {movements.data.map((row) => (
                     <li key={row.id}>
@@ -355,8 +375,11 @@ export async function FeedDistributionWorkspace({
               className="text-lg font-semibold tracking-tight"
               id="feed-sales-label"
             >
-              Recent feed sales
+              {record ? 'Feed sale record' : 'Recent feed sales'}
             </h2>
+            {record && (
+              <WorkspaceAction href={href}>All feed sales</WorkspaceAction>
+            )}
             {sales.data.length ? (
               <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {sales.data.map((row) => (
@@ -369,7 +392,11 @@ export async function FeedDistributionWorkspace({
                 ))}
               </ul>
             ) : (
-              <EmptyRecords>No external feed sales recorded.</EmptyRecords>
+              <EmptyRecords>
+                {record
+                  ? 'This feed sale could not be found.'
+                  : 'No external feed sales recorded.'}
+              </EmptyRecords>
             )}
           </AdminPanel>
         )}

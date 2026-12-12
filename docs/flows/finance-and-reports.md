@@ -45,3 +45,9 @@ Hosted Chrome verified the hub, inclusive dates, category filters, exact totals,
 **Flock mortality** totals recorded losses over the selected dates and groups rows by recorded date, flock batch and shed. Batch links open current live counts. Reading the report requires flock read and farm setup read. The report uses posted mortality records and limits available fields to the date, batch, shed and count.
 
 Disposable and hosted rollback-only PostgreSQL checks verified inclusive dates, source reconciliation, access isolation and totals independent of pagination. Signed-in Chrome verified both reports on the hosted development backend, including the zero totals and empty state for the periods checked. The historical hen-day report still needs authoritative dated laying-hen counts and confirmed sampling and attribution rules.
+
+## Feed stock and costing
+
+Open **Reports → Feed stock and costing** for current ingredient balances, low-stock flags and finished feed at the mill. The period defaults to the last seven days in the farm calendar. The inclusive date filter applies to production, shed transfers, unused returns and external sales. Production records show the batch's posted ingredient cost and cost per kg. Select a period total to see the underlying list, then open a batch, movement or sale for its source record.
+
+Each section requires its existing read permission. Ingredient stock uses purchase read access. Production, distribution and sales readers can see finished-feed stock and their respective activity. Period totals cover all matching records across pages.
