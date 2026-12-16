@@ -23,6 +23,8 @@ const child = spawn(command, args, {
     // .env.local, which config.ts prefers over this local anonymous key.
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: status.ANON_KEY,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: status.ANON_KEY,
+    // A Docker Auth invitation belongs to the local app.
+    AUTH_INVITE_ORIGIN: '',
   },
   stdio: 'inherit',
 });

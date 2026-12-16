@@ -1,5 +1,7 @@
 # Egg stock, cold storage, sales and trays
 
+**16 December 2026 update.** See [web corrections and reversals](../audits/2026-12-16-web-workflows.md) for current coverage and constraints. It supersedes the earlier correction and reversal gaps below where implemented.
+
 See [the workflow specification](../README.md#source-of-truth) §§2–3 and 7–9, and C-04/C-07 in the [decision register](../decisions/workflow-decision-register.md).
 
 | Workflow             | Source-backed behavior                                                                                                                                  | Acceptance                                                                                                        |
@@ -11,7 +13,7 @@ See [the workflow specification](../README.md#source-of-truth) §§2–3 and 7�
 | Plastic trays        | Track issues, good returns, damaged returns and authorised adjustments separately from money. Subtract both return classes and adjustments from issues. | Damaged returns reduce outstanding trays and remain separately reportable.                                        |
 | Paper trays          | Record purchase and usage or dispatch.                                                                                                                  | Paper trays have no return balance.                                                                               |
 
-Use combined quantities by grade in the operator workflow and retain each receipt source. Allocate from the oldest eligible receipt within the grade when tracing balances across uses. Confirm dirty/stained saleability and reversal behavior for linked stock, tray and payment records.
+Use combined quantities by grade in the operator workflow and retain each receipt source. Allocate from the oldest eligible receipt within the grade when tracing balances across uses. Dirty/stained saleability remains unconfirmed.
 
 ## Collection entry
 
@@ -64,6 +66,6 @@ In **Egg sales**, administrators can add customers. The sale form shows the sell
 
 Plastic issues come from sales. Good returns, damaged returns and administrator reductions each reduce outstanding trays and appear separately in the ledger. Paper purchases use the supplier setup and keep the reported cost. Paper dispatch counts come from sales. A single sale can dispatch both types. Staff enter the actual count for each type and leave unused types at zero. Sales history shows the count for each type dispatched.
 
-The same transaction posts the sale, its stock allocation, tray dispatch and audit event. Insufficient stock leaves all records untouched. Corrections and linked reversals remain open.
+The same transaction posts the sale, its stock allocation, tray dispatch and audit event. Insufficient stock leaves all records untouched. See the December correction workflow above.
 
 Hosted Chrome verified a 30-egg sale at ₹6.125 per egg for ₹183.75. It also verified plastic returns and an administrator reduction, plus paper purchases and dispatches. Disposable and hosted PostgreSQL checked original receipt allocation, the available/cold boundary, rollbacks, retries, permissions and audit. A disposable concurrency check verified that a sale and a cold transfer cannot spend the same available stock.

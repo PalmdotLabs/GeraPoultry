@@ -25,21 +25,26 @@ export function Pagination({
   const last = Math.min(page * perPage, total);
 
   return (
-    <nav className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:gap-2" aria-label={label}>
+    <nav
+      className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:gap-2"
+      aria-label={label}
+    >
       <p aria-live="polite">
         Showing {first}–{last} of {total}. Page {page} of {pageCount}.
       </p>
       <div>
-        <Button variant="outline"
-          
+        <Button
+          variant="outline"
+
           type="button"
           disabled={busy || page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
           Previous
         </Button>
-        <Button variant="outline"
-          
+        <Button
+          variant="outline"
+
           type="button"
           disabled={busy || page >= pageCount}
           onClick={() => onPageChange(page + 1)}

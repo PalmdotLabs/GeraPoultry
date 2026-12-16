@@ -1222,6 +1222,9 @@ isOneToOne: false
 "assert_active_admin_remains":
 { Args: { "error_message": string }; Returns: undefined
                            },
+"change_posting":
+{ Args: { "p_fields": Json,"p_id": string,"p_kind": string,"p_reason": string,"p_request": string,"p_token": string }; Returns: string
+                           },
 "correct_expense_amount":
 { Args: { "p_amount": string,"p_expected_version": number,"p_expense_id": string,"p_reason": string,"p_request_id": string,"p_submission_id": string }; Returns: string
                            },
@@ -1356,6 +1359,15 @@ isOneToOne: false
 "is_authoritative_admin_role":
 { Args: { "candidate_role_id": string }; Returns: boolean
                            },
+"lay_report":
+{ Args: { "p_flock": string,"p_from": string,"p_offset": number,"p_shed": string,"p_to": string }; Returns: Json
+                           },
+"ledger_report":
+{ Args: { "p_customer": string,"p_from": string,"p_kind": string,"p_offset": number,"p_to": string }; Returns: Json
+                           },
+"list_postings":
+{ Args: { "p_from": string,"p_history": boolean,"p_kind": string,"p_offset": number,"p_to": string }; Returns: Json
+                           },
 "record_chick_purchase":
 { Args: { "p_flock_id": string,"p_purchase_cost": string,"p_purchased_on": string,"p_request_id": string,"p_submission_id": string,"p_supplier_id": string }; Returns: string
                            },
@@ -1422,8 +1434,14 @@ isOneToOne: false
 "register_flock_with_purchase":
 { Args: { "p_age_at_arrival": number,"p_age_unit": string,"p_arrival_date": string,"p_batch_code": string,"p_birds_housed": number,"p_breed_id": string,"p_initial_stage"?: string,"p_placements": Json,"p_purchase_cost": string,"p_purchased_on": string,"p_request_id": string,"p_submission_id": string,"p_supplier_id": string }; Returns: string
                            },
+"review_posting":
+{ Args: { "p_id": string,"p_kind": string }; Returns: Json
+                           },
 "save_ingredient_purchase_setup":
 { Args: { "p_kind": string,"p_low_stock_kg"?: string,"p_name": string,"p_request_id": string }; Returns: string
+                           },
+"save_laying_count":
+{ Args: { "p_date": string,"p_flock": string,"p_hens": number,"p_reason": string,"p_request": string,"p_revision": number,"p_shed": string }; Returns: number
                            },
 "set_egg_stock_inclusion":
 { Args: { "p_include_dirty": boolean,"p_request_id": string }; Returns: boolean

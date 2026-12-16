@@ -6,7 +6,7 @@ import type { InviteUserRequest, User } from '@poultry/validation';
 import { createAuthAdminClient } from '@/lib/server/auth-admin';
 import {
   AdministrativeHttpError,
-  configuredAppOrigin,
+  inviteAdministrativeAuthUser,
   mapRpcError,
 } from '@/lib/server/admin-api';
 
@@ -172,12 +172,11 @@ export async function inviteAdministrativeUser(
 ) {
   const email = input.email.trim().toLowerCase();
   const displayName = input.displayName.trim();
-  const redirectTo = `${configuredAppOrigin()}/auth/callback?next=/reset-password`;
-  const { data, error } =
-    await createAuthAdminClient().auth.admin.inviteUserByEmail(email, {
-      data: { display_name: displayName },
-      redirectTo,
-    });
+  const { data, error } = await inviteAdministrativeAuthUser(
+    createAuthAdminClient(),
+    email,
+    displayName,
+  );
 
   if (error) {
     if (

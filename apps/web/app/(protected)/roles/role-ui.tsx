@@ -1,4 +1,7 @@
-import { AdminForbiddenState, AdminLoadingState } from '@/components/admin/admin-states';
+import {
+  AdminForbiddenState,
+  AdminLoadingState,
+} from '@/components/admin/admin-states';
 
 export { PageHeader as RolePageHeader } from '@/components/admin/page-header';
 export { AdminErrorState as RoleErrorState } from '@/components/admin/admin-states';
@@ -12,9 +15,23 @@ export function RoleLoadingState({
   description?: string;
   redirecting?: boolean;
 }) {
-  return <AdminLoadingState title={title} description={description} redirecting={redirecting} />;
+  return (
+    <AdminLoadingState
+      title={title}
+      description={description}
+      redirecting={redirecting}
+    />
+  );
 }
 
-export function RoleForbiddenState({ management = false }: { management?: boolean }) {
-  return <AdminForbiddenState permission={management ? 'roles.manage' : 'roles.read'} />;
+export function RoleForbiddenState({
+  management = false,
+}: {
+  management?: boolean;
+}) {
+  return (
+    <AdminForbiddenState
+      permission={management ? 'roles.manage' : 'roles.read'}
+    />
+  );
 }

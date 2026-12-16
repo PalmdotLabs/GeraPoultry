@@ -5,6 +5,28 @@ import {
 
 export const reportLinks = [
   {
+    title: 'Lay percentage',
+    href: '/reports/lay',
+    description:
+      'Daily observations, missing counts and weighted hen-day rates.',
+    any: ['flocks.read'],
+    also: ['eggs.collection.read', 'farm.setup.read'],
+  },
+  {
+    title: 'Sales and payments',
+    href: '/reports/sales',
+    description:
+      'Egg and feed sales, receipts and overdue balances by customer.',
+    any: ['receivables.read'],
+  },
+  {
+    title: 'Tray activity',
+    href: '/reports/trays',
+    description:
+      'Plastic issues, returns, adjustments and paper dispatches by customer.',
+    any: ['trays.read'],
+  },
+  {
     title: 'Purchases and expenses',
     href: '/reports/spending',
     description: 'Date filters, category totals and original records.',

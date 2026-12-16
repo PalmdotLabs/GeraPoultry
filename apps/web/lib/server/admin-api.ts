@@ -78,10 +78,38 @@ export function configuredAppOrigin(): string {
     );
   }
 
+  return parseConfiguredOrigin(configured, 'APP_ORIGIN');
+}
+
+export function configuredInviteRedirect(): string {
+  const configured = process.env.AUTH_INVITE_ORIGIN;
+  const origin = configured
+    ? parseConfiguredOrigin(configured, 'AUTH_INVITE_ORIGIN')
+    : configuredAppOrigin();
+  return `${origin}/auth/callback?next=/reset-password`;
+}
+
+export function inviteAdministrativeAuthUser(
+  authClient: SupabaseClient<Database>,
+  email: string,
+  displayName: string,
+) {
+  return authClient.auth.admin.inviteUserByEmail(email, {
+    data: { display_name: displayName },
+    redirectTo: configuredInviteRedirect(),
+  });
+}
+
+function parseConfiguredOrigin(
+  configured: string,
+  variable: 'APP_ORIGIN' | 'AUTH_INVITE_ORIGIN',
+): string {
+  const protocols =
+    variable === 'AUTH_INVITE_ORIGIN' ? ['https:'] : ['http:', 'https:'];
   try {
     const url = new URL(configured);
     if (
-      !['http:', 'https:'].includes(url.protocol) ||
+      !protocols.includes(url.protocol) ||
       url.username ||
       url.password ||
       url.pathname !== '/' ||
@@ -96,7 +124,7 @@ export function configuredAppOrigin(): string {
     throw new AdministrativeHttpError(
       500,
       'INTERNAL_ERROR',
-      'APP_ORIGIN must be a valid HTTP(S) origin without a path, query, or fragment.',
+      `${variable} must be a valid ${variable === 'AUTH_INVITE_ORIGIN' ? 'HTTPS' : 'HTTP(S)'} origin without a path, query, or fragment.`,
     );
   }
 }
@@ -106,14 +134,25 @@ export function requireSameOrigin(request: Request) {
   // cookie authority. Cookie-authenticated mutations always require Origin.
   if (request.headers.get('authorization')) return;
 
+  const requestOrigin = request.headers.get('origin');
   const appOrigin = configuredAppOrigin();
-  if (request.headers.get('origin') !== appOrigin) {
-    throw new AdministrativeHttpError(
-      403,
-      'FORBIDDEN',
-      'The request origin is not allowed for this change.',
-    );
+  if (requestOrigin === appOrigin) return;
+
+  if (process.env.NODE_ENV === 'development') {
+    const loopbackOrigin = new URL(appOrigin);
+    if (loopbackOrigin.hostname === 'localhost') {
+      loopbackOrigin.hostname = '127.0.0.1';
+    } else if (loopbackOrigin.hostname === '127.0.0.1') {
+      loopbackOrigin.hostname = 'localhost';
+    }
+    if (requestOrigin === loopbackOrigin.origin) return;
   }
+
+  throw new AdministrativeHttpError(
+    403,
+    'FORBIDDEN',
+    'The request origin is not allowed for this change.',
+  );
 }
 
 export async function requireAdministrativeAccess(

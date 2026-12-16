@@ -1,4 +1,3 @@
-import { NextResponse } from 'next/server';
 import { safeLocalDestination } from '@/lib/navigation';
 import { verifyAuthCallback } from '@/lib/auth-callback';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -9,8 +8,6 @@ export async function GET(request: Request) {
     url.searchParams.get('next'),
     '/reset-password',
   );
-  const failure = new URL('/reset-password', url.origin);
-  failure.searchParams.set('error', 'recovery');
 
   const supabase = await createSupabaseServerClient();
   let verified = false;
@@ -19,19 +16,11 @@ export async function GET(request: Request) {
   } catch {
     // Auth transport failures must not leak callback credentials or claim success.
   }
-  if (!verified) {
-    return NextResponse.redirect(failure, {
-      status: 303,
-      headers: {
-        'Cache-Control': 'private, no-store',
-        'Referrer-Policy': 'no-referrer',
-      },
-    });
-  }
-
-  return NextResponse.redirect(new URL(destination, url.origin), {
+  // Keep the callback cookie on the browser's host even when Next normalizes loopback.
+  return new Response(null, {
     status: 303,
     headers: {
+      Location: verified ? destination : '/reset-password?error=recovery',
       'Cache-Control': 'private, no-store',
       'Referrer-Policy': 'no-referrer',
     },

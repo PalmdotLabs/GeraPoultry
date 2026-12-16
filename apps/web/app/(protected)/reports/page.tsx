@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
+import { WorkspaceAction } from '@/components/admin/workspace-actions';
 import { PageHeader } from '@/components/admin/page-header';
 import { reportLinks } from '@/lib/report-links';
 import { getCookieSession } from '@/lib/server/session-context';
@@ -15,6 +16,14 @@ export default async function ReportsPage() {
   const header = (
     <PageHeader
       title="Reports"
+      actions={
+        access.status === 'authenticated' &&
+        access.session.roles.some((role) => role.code === 'admin') ? (
+          <WorkspaceAction href="/corrections">
+            Corrections and reversals
+          </WorkspaceAction>
+        ) : null
+      }
       description="Open spending, production, stock, sales and receivables reports."
     />
   );
@@ -35,12 +44,17 @@ export default async function ReportsPage() {
   const groups = [
     {
       title: 'Farm and flock',
-      prefixes: ['/flocks', '/reports/flock-mortality'],
+      prefixes: ['/reports/lay', '/flocks', '/reports/flock-mortality'],
       icon: Sprout,
     },
     {
       title: 'Eggs and trays',
-      prefixes: ['/egg-', '/reports/egg-production', '/tray-ledger'],
+      prefixes: [
+        '/reports/trays',
+        '/egg-',
+        '/reports/egg-production',
+        '/tray-ledger',
+      ],
       icon: Egg,
       tone: 'gold',
     },
@@ -52,7 +66,7 @@ export default async function ReportsPage() {
     },
     {
       title: 'Finance',
-      prefixes: ['/reports/spending', '/receivables'],
+      prefixes: ['/reports/sales', '/reports/spending', '/receivables'],
       icon: Wallet,
       tone: 'blue',
     },

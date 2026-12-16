@@ -4,7 +4,8 @@ This folder keeps the current project brief, accepted architecture and known wor
 
 ## Start here
 
-- [Current progress audit](audits/2026-11-26-progress-audit.md): verified capabilities, corrections, limitations and Notion reconciliation.
+- [Web reports, corrections and workflow verification](audits/2026-12-16-web-workflows.md) covers the December implementation, test evidence and remaining acceptance.
+- [November progress audit](audits/2026-11-26-progress-audit.md): verified capabilities, corrections, limitations and Notion reconciliation.
 - [Admin web navigation audit](audits/2026-12-01-web-navigation.md) records the development trace, browser measurements and outstanding sources of delay.
 - [Build plan](build-plan.md): ordered increments, dependencies and acceptance criteria before development continues.
 - [Authentication email setup](auth-email-setup.md): invitation/recovery callback configuration and remaining live acceptance.

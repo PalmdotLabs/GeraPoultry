@@ -1,0 +1,261 @@
+'use client';
+import { useState, useRef, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { type PostingReview } from '@poultry/validation';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { FormFeedback } from './form-feedback';
+import { FormFieldLabel, FormFields } from './form-layout';
+
+function useChange(refresh = true) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  const router = useRouter();
+  async function submit(input: unknown) {
+    setPending(true);
+    setError('');
+    try {
+      const response = await fetch('/api/v1/admin-changes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setError(
+          body.error?.message ?? 'Could not save. Review the entry and retry.',
+        );
+        return;
+      }
+      setDone(true);
+      if (refresh) router.refresh();
+    } catch {
+      setError(
+        'Save unconfirmed. Check the record before changing your submission.',
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+  return { submit, pending, done, error };
+}
+
+export function CountEditor({
+  flock,
+  shed,
+  date,
+  hens,
+  revision,
+}: {
+  flock: string;
+  shed: string;
+  date: string;
+  hens: number | null;
+  revision: number;
+}) {
+  const { submit, pending, error, done } = useChange();
+  function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const value = form.get('hens');
+    void submit({
+      action: 'hens',
+      flock,
+      shed,
+      date,
+      hens: value === '' ? null : Number(value),
+      revision,
+      reason: form.get('reason') ?? '',
+    });
+  }
+  return (
+    <details>
+      <summary className="cursor-pointer text-primary underline">
+        {hens === null ? 'Add count' : 'Edit count'}
+      </summary>
+      <form className="mt-3 grid min-w-40 gap-2" onSubmit={save}>
+        <FormFieldLabel>
+          Live laying hens on {date}
+          <Input
+            type="number"
+            name="hens"
+            min="0"
+            max="2147483647"
+            required={hens === null}
+            defaultValue={hens ?? ''}
+          />
+        </FormFieldLabel>
+        {hens !== null && <p>Clear the field to remove an incorrect count.</p>}
+        {revision > 0 && (
+          <FormFieldLabel>
+            Reason
+            <Input name="reason" maxLength={500} required />
+          </FormFieldLabel>
+        )}
+        {error && <FormFeedback tone="error">{error}</FormFeedback>}
+        <Button size="sm" disabled={pending || done}>
+          {pending ? 'Saving…' : done ? 'Saved' : 'Save count'}
+        </Button>
+      </form>
+    </details>
+  );
+}
+
+export function ChangeEditor({
+  review,
+  back,
+}: {
+  review: PostingReview;
+  back: string;
+}) {
+  const { submit, pending, error, done } = useChange(false);
+  const [replace, setReplace] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const submission = useRef('');
+  const root = review.entries[0];
+  function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    submission.current ||= crypto.randomUUID();
+    const fields = replace
+      ? Object.fromEntries(
+          Object.keys(review.fields).map((k) => [k, form.get(k)]),
+        )
+      : null;
+    void submit({
+      action: 'posting',
+      id: root.id,
+      kind: root.kind,
+      token: review.token,
+      fields,
+      reason: form.get('reason'),
+      submissionId: submission.current,
+    });
+  }
+  if (done)
+    return (
+      <p role="status">
+        Changes saved.{' '}
+        <a className="underline" href={back}>
+          Return to entries
+        </a>
+      </p>
+    );
+  return (
+    <form className="grid gap-5" onSubmit={save}>
+      <fieldset
+        disabled={pending}
+        className="grid min-w-0 gap-4"
+        onChange={() => {
+          setConfirmed(false);
+          submission.current = '';
+        }}
+      >
+        <legend className="mb-3 font-semibold">Choose an action</legend>
+        <label>
+          <input
+            type="radio"
+            name="mode"
+            checked={!replace}
+            onChange={() => setReplace(false)}
+          />{' '}
+          Reverse all listed entries
+        </label>
+        {Object.keys(review.fields).length > 0 && (
+          <label>
+            <input
+              type="radio"
+              name="mode"
+              checked={replace}
+              onChange={() => setReplace(true)}
+            />{' '}
+            Reverse all listed entries and replace the selected entry with
+            corrected details
+          </label>
+        )}
+        {replace && (
+          <>
+            <p className="text-sm">
+              Only the first entry will be replaced. Linked records, including
+              payments, will stay reversed. Re-enter any valid ones separately.
+              Stock allocation and batch costs use current balances.
+            </p>
+            {root.kind === 'flocks' && (
+              <p className="text-sm text-destructive">
+                The replacement keeps the original breed and arrival placements.
+                Stage changes, counts, purchases, vaccinations and other linked
+                entries will stay reversed.
+              </p>
+            )}
+            <FormFields>
+              {Object.entries(review.fields).map(([key, value]) => (
+                <FormFieldLabel key={key} className="capitalize">
+                  {key.replaceAll('_', ' ')}
+                  {key === 'kind' || key === 'age_unit' ? (
+                    <select
+                      className="h-9 rounded-md border bg-background px-2"
+                      name={key}
+                      defaultValue={value}
+                    >
+                      {(key === 'age_unit'
+                        ? ['days', 'weeks']
+                        : ['good', 'damaged', 'adjustment']
+                      ).map((v) => (
+                        <option key={v}>{v}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Input
+                      type={/(_date|_on)$/.test(key) ? 'date' : 'text'}
+                      name={key}
+                      defaultValue={value}
+                      required={
+                        key !== 'remarks' &&
+                        !(
+                          key === 'quantity' &&
+                          root.kind === 'medicine_purchases'
+                        )
+                      }
+                    />
+                  )}
+                  <span className="text-xs font-normal normal-case text-muted-foreground">
+                    Original · {value || 'Empty'}
+                  </span>
+                </FormFieldLabel>
+              ))}
+            </FormFields>
+          </>
+        )}
+        <FormFieldLabel>
+          Reason for change
+          <Input required name="reason" maxLength={500} />
+        </FormFieldLabel>
+      </fieldset>
+      <label className="text-sm">
+        <input
+          type="checkbox"
+          required
+          disabled={pending}
+          checked={confirmed}
+          onChange={(e) => setConfirmed(e.target.checked)}
+        />{' '}
+        I reviewed all {review.entries.length} entries and their stock and
+        payment effects.
+      </label>
+      {error && <FormFeedback tone="error">{error}</FormFeedback>}
+      <div className="flex flex-wrap items-center gap-4">
+        <Button variant="destructive" disabled={!confirmed || pending}>
+          {pending
+            ? 'Saving…'
+            : replace
+              ? 'Confirm correction'
+              : 'Confirm reversal'}
+        </Button>
+        <a href={back} className="text-sm underline">
+          Cancel
+        </a>
+      </div>
+    </form>
+  );
+}

@@ -87,9 +87,9 @@ The protected admin currently includes:
 | `roles.manage` | Create, edit, and delete allowed custom roles.                                      |
 | `audit.read`   | Read administration audit history.                                                  |
 
-All APIs enforce these checks server-side and through RLS/RPCs; hiding navigation is not the security boundary. Cookie-authenticated mutations must also match the configured `Origin`; bearer-authenticated non-browser API clients authenticate without that ambient cookie cross-site risk. The service-role key is used only by server-side Auth administration and never by the API client or browser.
+All APIs enforce these checks server-side and through RLS/RPCs; hiding navigation is not the security boundary. Cookie-authenticated mutations also validate the request's `Origin`. Bearer-authenticated non-browser API clients authenticate without that ambient cookie cross-site risk. The service-role key is used only by server-side Auth administration and never by the API client or browser.
 
-`APP_ORIGIN` defaults to `http://localhost:3000` only in development. Production mutations and invitations must explicitly set the canonical HTTPS origin, for example `APP_ORIGIN=https://admin.example.com`. Supabase Auth's Site URL and redirect allow-list must include that origin and its `/auth/callback` route. The app validates the configured origin rather than trusting request Host headers.
+`APP_ORIGIN` defaults to `http://localhost:3000` only in development. With a loopback `APP_ORIGIN`, the development server accepts both `localhost` and `127.0.0.1` for cookie-authenticated mutations on the configured scheme and port. Production requires the exact configured origin. Set `AUTH_INVITE_ORIGIN` when sending invitations from a different origin than the hosted app. See the [authentication email setup](docs/auth-email-setup.md) for the Supabase URL and template settings.
 
 Use `dev:web` as normal, then **Users**, **Roles**, or **Audit history** in the left navigation. Migration setup is already complete for this hosted development project; do not rerun `db:bootstrap:hosted` for an existing administrator.
 
@@ -135,7 +135,7 @@ npx --yes pnpm@11.25.0 dev:web:local
 
 Run `db:bootstrap` once after a clean database reset. Its password is for the local Auth account only, must be at least 12 characters, and is not written to project or environment files by the script. The default local sign-in email is `admin@poultry.local`; `LOCAL_ADMIN_EMAIL` and `LOCAL_ADMIN_DISPLAY_NAME` can override the other account fields.
 
-Open **http://localhost:3000** (not `127.0.0.1:3000`, because Next.js blocks cross-origin development resources by default). Sign in with the bootstrap email and password.
+Open **http://localhost:3000** or **http://127.0.0.1:3000**. Sign in with the bootstrap email and password.
 
 The local launcher reads Supabase's public URL/anonymous key from the running CLI and injects them into the web process. It does not copy the service-role key into the web environment or modify `.env.local`. For a manually configured environment, use `apps/web/.env.example` as the non-secret template and run `dev:web` instead.
 

@@ -10,7 +10,10 @@ export function safeLocalDestination(
 
   try {
     const destination = new URL(value, LOCAL_ORIGIN);
-    if (destination.origin !== LOCAL_ORIGIN) {
+    if (
+      destination.origin !== LOCAL_ORIGIN ||
+      destination.pathname.startsWith('//')
+    ) {
       return fallback;
     }
 

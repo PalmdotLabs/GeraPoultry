@@ -16,6 +16,11 @@ Owner answers recorded 24 November 2026 and reconciled on 26 November against [t
 - **C-07 · Egg stock by grade.** Staff work with combined available quantities by grade. Keep farm and purchased receipts identifiable for reports. Allocate outgoing quantities from the oldest eligible receipt within the grade when tracking the origin of remaining stock. Dirty/stained quantities have a separate count, with admin control over whether they also count in main stock under C-04. Their saleability is open.
 - **C-08 · Third-party cold storage.** The farm sends eggs to external facilities. Administrators can configure multiple named locations. Staff select a destination when sending eggs and a source when recovering them. A deactivated facility can return eggs already held there. Recover eggs to the farm before sale. Existing cold storage movements require a verified facility assignment before cutover.
 
+## Owner decisions · 16 December 2026
+
+- **C-09 · Linked reversals.** A system administrator reviews the affected entries before reversing the selected record and its linked entries together. Keep the originals and audit the reason. A posting reversal does not send a refund. The [web verification notes](../audits/2026-12-16-web-workflows.md) explain how the implementation treats pooled stock and unallocated tray returns.
+- **C-10 · Dated laying counts.** Use explicitly recorded observations per date, flock and shed. Flag missing dates without estimating from current live birds. Report shed-only collections separately. The hen-day definition below remains provisional for client review.
+
 ## Lay percentage definition
 
 The selected metric is **hen-day egg production**. For one flock on one date:

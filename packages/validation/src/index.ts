@@ -942,3 +942,121 @@ export const spendingReportSchema = z.strictObject({
   entry_count: countText,
 });
 export type SpendingReportEntry = z.infer<typeof spendingReportEntrySchema>;
+
+export const postingKinds = {
+  customer_sales: 'Egg and feed sales',
+  customer_payments: 'Customer payments',
+  plastic_tray_activity: 'Plastic tray activity',
+  paper_tray_purchases: 'Paper tray purchases',
+  egg_purchases: 'Egg purchases',
+  egg_storage_movements: 'Cold storage movements',
+  egg_collections: 'Egg collections',
+  flocks: 'Flock arrivals',
+  flock_stages: 'Flock stages',
+  flock_movements: 'Bird movements',
+  flock_mortality: 'Mortality',
+  vaccinations: 'Vaccinations',
+  expenses: 'Expenses',
+  medicine_purchases: 'Medicine and vaccine purchases',
+  chick_purchases: 'Chick purchases',
+  ingredient_purchases: 'Ingredient purchases',
+  feed_batches: 'Feed batches',
+  feed_shed_movements: 'Feed transfers and returns',
+} as const;
+export const postingKindSchema = z.enum(
+  Object.keys(postingKinds) as [
+    keyof typeof postingKinds,
+    ...(keyof typeof postingKinds)[],
+  ],
+);
+const postingSummary = z.object({
+  kind: postingKindSchema,
+  id: uuidSchema,
+  booked: reportDateSchema,
+  label: z.string(),
+});
+export const postingListSchema = z.object({
+  count: z.int().nonnegative(),
+  entries: z.array(
+    postingSummary.extend({
+      reason: z.string().nullable(),
+      replacement: uuidSchema.nullable(),
+      actor: z.string().nullable(),
+      reversed_at: isoTimestampSchema.nullable(),
+    }),
+  ),
+});
+export const postingReviewSchema = z.object({
+  token: z.string().regex(/^[0-9a-f]{64}$/),
+  entries: z
+    .array(postingSummary.extend({ layingCounts: z.int().nullable() }))
+    .min(1),
+  fields: z.record(z.string(), z.string()),
+});
+export type PostingReview = z.infer<typeof postingReviewSchema>;
+export const adminChangeSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('posting'),
+    id: uuidSchema,
+    kind: postingKindSchema,
+    token: postingReviewSchema.shape.token,
+    reason: z.string().trim().min(1).max(500),
+    submissionId: uuidSchema,
+    fields: z
+      .record(z.string().regex(/^[a-z_]+$/), z.string().max(500))
+      .nullable(),
+  }),
+  z.strictObject({
+    action: z.literal('hens'),
+    flock: uuidSchema,
+    shed: uuidSchema,
+    date: reportDateSchema,
+    hens: z.int().min(0).max(2147483647).nullable(),
+    revision: z.int().nonnegative(),
+    reason: z.string().trim().max(500),
+  }),
+]);
+export const layReportSchema = z.object({
+  choices: z.array(
+    z.object({ flock: uuidSchema, shed: uuidSchema, label: z.string() }),
+  ),
+  count: z.int().optional(),
+  missing: z.int().optional(),
+  zero: z.int().optional(),
+  noCollection: z.int().optional(),
+  rate: z.string().nullable().optional(),
+  entries: z
+    .array(
+      z.object({
+        day: reportDateSchema,
+        eggs: countText.nullable(),
+        unassigned: countText.nullable(),
+        hens: z.int().nullable(),
+        revision: z.int(),
+        rate: z.string().nullable(),
+      }),
+    )
+    .optional(),
+});
+const activityRow = z.object({
+  id: uuidSchema,
+  day: reportDateSchema,
+  customer: z.string(),
+  kind: z.string(),
+});
+export const activityReportSchema = z.object({
+  count: z.int(),
+  choices: z.array(z.object({ id: uuidSchema, name: z.string() })),
+  summary: z.array(z.string()),
+  entries: z.array(
+    z.union([
+      activityRow.extend({
+        sale_id: uuidSchema,
+        amount: numericText,
+        due_on: reportDateSchema.nullable(),
+        outstanding: numericText.nullable(),
+      }),
+      activityRow.extend({ plastic: z.int(), paper: z.int() }),
+    ]),
+  ),
+});

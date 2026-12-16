@@ -1,5 +1,7 @@
 # Flock, shed and vaccination
 
+**16 December 2026 update.** See [web corrections and reversals](../audits/2026-12-16-web-workflows.md) for current coverage and constraints. It supersedes the earlier correction and reversal gaps below where implemented.
+
 The first slice covers shed setup, initial flock placement, mortality, collection and hen-day display. The [v1.0 specification](../README.md#source-of-truth) §§2–5, 8.1, 10–12 and the [decision register](../decisions/workflow-decision-register.md) govern this map.
 
 ## First slice and access matrix

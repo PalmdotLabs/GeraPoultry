@@ -8,7 +8,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "test": "tsx --test 'apps/web/**/*.test.{ts,tsx}' 'apps/mobile/test/*.test.ts' 'packages/*/test/*.test.ts' 'scripts/*.test.ts'",
+    "test": "tsx --tsconfig apps/web/tsconfig.json --test 'apps/web/**/*.test.{ts,tsx}' 'apps/mobile/test/*.test.ts' 'packages/*/test/*.test.ts' 'scripts/*.test.ts'",
     "dev:mobile": "pnpm --filter @poultry/mobile start",
     "mobile:env": "tsx scripts/prepare-mobile-env.ts",
     "dev:android": "pnpm --filter @poultry/mobile android",
@@ -31,7 +31,7 @@
     "db:types:hosted": "node packages/types/scripts/generate-database-types.mjs --hosted",
     "db:bootstrap": "tsx scripts/bootstrap-local-admin.ts",
     "db:bootstrap:hosted": "tsx scripts/bootstrap-hosted-admin.ts",
-    "test:web": "tsx --test 'apps/web/**/*.test.{ts,tsx}'",
+    "test:web": "tsx --tsconfig apps/web/tsconfig.json --test 'apps/web/**/*.test.{ts,tsx}'",
     "test:api-client": "tsx --test packages/api-client/test/api-client.test.ts",
     "test:validation": "tsx --test packages/validation/test/administration.test.ts",
     "test:session-api": "tsx scripts/test-session-api.ts",

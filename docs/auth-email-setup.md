@@ -4,7 +4,9 @@ The server callback supports PKCE `code` exchanges and `token_hash` verification
 
 ## Hosted configuration required
 
-In Supabase Auth URL configuration, set Site URL to the canonical application origin and allow its `/auth/callback` destination. Use HTTPS for production. Keep public signup disabled. Do not use localhost in production templates.
+Set the Vercel production `APP_ORIGIN` and the hosted Supabase Auth Site URL to `https://gera-poultry.vercel.app`. Add `https://gera-poultry.vercel.app/auth/callback` to the Supabase redirect allow-list. Keep public signup disabled.
+
+When sending invitations from the local admin app connected to the same hosted Supabase project, set `AUTH_INVITE_ORIGIN=https://gera-poultry.vercel.app` in `apps/web/.env.local`. The invitation request uses the hosted callback and the local browser keeps its existing `APP_ORIGIN` for admin requests. The Docker launcher uses the local origin for invitations.
 
 Use the following link destinations in the **Invite user** and **Reset password** templates respectively. These use the configured Site URL, so update it for each environment:
 
@@ -13,7 +15,7 @@ Use the following link destinations in the **Invite user** and **Reset password*
 {{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password
 ```
 
-Template changes have not been applied to hosted configuration by this audit. Existing PKCE recovery links continue to work in the requesting browser. Record template configuration evidence without recording a token, password or full recovery URL.
+These settings apply to new emails. An invitation already delivered with a localhost link still needs a fresh link. Record template configuration evidence without recording a token, password or full recovery URL.
 
 ## Acceptance checklist
 

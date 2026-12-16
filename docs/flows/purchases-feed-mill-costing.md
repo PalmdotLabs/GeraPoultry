@@ -1,5 +1,7 @@
 # Purchases, feed mill and costing
 
+**16 December 2026 update.** See [web corrections and reversals](../audits/2026-12-16-web-workflows.md) for current coverage and constraints. It supersedes the earlier correction and reversal gaps below where implemented.
+
 See [the workflow specification](../README.md#source-of-truth) §§2–3, 6–7 and C-02/C-05/C-06 in the [decision register](../decisions/workflow-decision-register.md).
 
 | Workflow                          | Source-backed behavior                                                                                                                                                                                                                                                                              | Acceptance                                                                                                                          |
@@ -29,7 +31,7 @@ In **Feed production**, users select a saved formula version, date and output we
 
 The moving average uses remaining ingredient value divided by remaining kg at posting. The entered production date is kept for reporting. Batches retain the posted quantities and high-precision costs, with a two-decimal display for rupee amounts. Recipe scaling balances cumulative quantities back to the entered weight. A receipt recorded later affects future batches and leaves posted costs in place.
 
-Feed production and distribution share the same finished-feed balance. Approved corrections remain open.
+Feed production and distribution share the same finished-feed balance. See the December correction workflow above.
 
 Choose **Start batch** from a saved version in **Feed formulas** to open **Record feed batch** with that version selected. Staff with ingredient stock read access can check required and available kg after entering the batch weight. The preview marks shortfalls using the current balances. Posting validates stock again in its transaction. **Batch history** supports inclusive production-date filters and 50 records per page. Finished-feed stock continues to show the current balance regardless of the history filter.
 

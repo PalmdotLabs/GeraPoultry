@@ -2,6 +2,10 @@
 
 Baseline: 2026-11-26. Scope comes from the [archived v1.0 baselines](README.md#source-of-truth), existing Notion tasks and five recorded client answers. The old target date remains a planning estimate.
 
+## Website checkpoint · 16 December 2026
+
+The [web workflow verification](audits/2026-12-16-web-workflows.md) covers B-09 through B-14, including the new ledgers, dated hen-day reporting and reviewed reversals. Read it before the earlier checkpoints. Both migrations are applied on hosted development. Real mailbox verification, final client review and delivery remain separate. Android work stays deferred.
+
 ## Web-first sequencing (27 November 2026)
 
 The owner wants to finish the website first, with this week as the working target, and resume employee mobile work afterward. B-04 and the Android portion of B-08 remain pending. They do not gate the admin web portions of B-09 through B-14. The target guides prioritization. Track scope and readiness by tested workflow before confirming a release date or calling the web MVP complete.

@@ -5,6 +5,9 @@ import {
 } from '@/lib/server/session-context';
 
 export type AdminPermission =
+  | 'receivables.read'
+  | 'trays.read'
+  | 'admin.access'
   | 'users.read'
   | 'users.manage'
   | 'roles.read'

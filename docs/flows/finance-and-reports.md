@@ -8,7 +8,7 @@ See [the workflow specification](../README.md#source-of-truth) §§2, 7, 9–11 
 | Expenses                 | Record configured category, amount, date, payment method and optional remarks with explicit create permission.                                                                                                                                                                                                                                          | Reconcile the expense listing and date/category totals to source records.                                                                                                             |
 | Reports                  | Include daily egg production by shed and grade with quality breakdowns, flock counts and mortality/depletion, ingredient and finished-feed stock, feed production/transfers/returns/sales/costing, egg stock by grade/state/source, sales/payment/overdue balances, plastic tray balances, purchases/expenses, low-stock thresholds and lay percentage. | Trace each available report to its records using agreed test data. Reconcile grouped totals and filters. Resolve live hen denominator semantics before accepting the lay-rate report. |
 
-Confirm payment allocation across sales, overpayment and reversal handling, precision and rounding, and notification delivery rules before implementing the related edge cases.
+See the [reviewed reversal workflow](../audits/2026-12-16-web-workflows.md) for the current correction rules.
 
 ## First web finance and report increments
 
@@ -24,7 +24,7 @@ On 10 December 2026, hosted-development Chrome rejected a same-amount correction
 
 In **Egg sales** or **Feed distribution**, authorized users record a payment against one posted sale. Payments may be partial and are recorded to two decimal places. A payment date can be the sale date or later. The server rejects a payment above the outstanding balance. The receivables section shows outstanding amounts by customer, open sales with due dates and paid amounts, and recent payments. Open balances are overdue from the day after the recorded due date in the farm calendar.
 
-Payment allocation across sales, refunds, reversals and reminder delivery remain open.
+Payment allocation across sales, refunds and reminder delivery remain open. See C-09 for erroneous postings.
 
 Hosted Chrome verified that ₹50.00 and ₹25.75 in payments on a ₹183.75 sale left ₹108.00 outstanding. It also verified overdue display and excessive payment rejection. Competing payments in disposable PostgreSQL could not exceed the balance.
 
@@ -48,10 +48,18 @@ Hosted Chrome verified the hub, inclusive dates, category filters, exact totals,
 
 **Flock mortality** totals recorded losses over the selected dates and groups rows by recorded date, flock batch and shed. Batch links open current live counts. Reading the report requires flock read and farm setup read. The report uses posted mortality records and limits available fields to the date, batch, shed and count.
 
-Disposable and hosted rollback-only PostgreSQL checks verified inclusive dates, source reconciliation, access isolation and totals independent of pagination. Signed-in Chrome verified both reports on the hosted development backend, including the zero totals and empty state for the periods checked. The historical hen-day report still needs authoritative dated laying-hen counts and confirmed sampling and attribution rules.
+Disposable and hosted rollback-only PostgreSQL checks verified inclusive dates, source reconciliation, access isolation and totals independent of pagination. Signed-in Chrome verified both reports on the hosted development backend, including the zero totals and empty state for the periods checked. The period lay report now uses explicit observations under C-10.
 
 ## Feed stock and costing
 
 Open **Reports → Feed stock and costing** for current ingredient balances, low-stock flags and finished feed at the mill. The period defaults to the last seven days in the farm calendar. The inclusive date filter applies to production, shed transfers, unused returns and external sales. Production records show the batch's posted ingredient cost and cost per kg. Select a period total to see the underlying list, then open a batch, movement or sale for its source record.
 
 Each section requires its existing read permission. Ingredient stock uses purchase read access. Production, distribution and sales readers can see finished-feed stock and their respective activity. Period totals cover all matching records across pages.
+
+## Reports and corrections · 16 December 2026
+
+**Reports → Sales and payments** shows egg and feed sales by sale date and receipts by payment date. **Tray activity** breaks out reusable issues, good and damaged returns, adjustments and disposable dispatches. Filter either ledger by customer and inclusive dates. Current unpaid, overdue and plastic tray balances use the full history. The reference links open the admin review.
+
+**Reports → Lay percentage** combines dated counts for a single flock and shed. A system administrator can add a count and give a reason to correct or clear it. The earlier single-day calculator is a preview. It does not save observations.
+
+**Reports → Corrections and reversals** provides the [review, reversal, replacement and history workflow](../audits/2026-12-16-web-workflows.md). The earlier single-field expense, mortality and medicine corrections remain available.

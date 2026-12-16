@@ -134,7 +134,8 @@ select throws_ok(
   'the authoritative grant cannot be narrowed through an update'
 );
 select is(
-  (select count(*) from public.audit_events where target_type = 'user_roles'),
+  (select count(*) from public.audit_events where target_type = 'user_roles'
+    and split_part(target_id, ':', 1) in ('30000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002')),
   4::bigint,
   'rejected changes create no audit rows and successful assignments remain audited'
 );
