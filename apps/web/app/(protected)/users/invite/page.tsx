@@ -14,7 +14,7 @@ export default async function InviteUserPage() {
       <>
         <PageHeader
           title="Invite a user"
-          description="Send a Supabase email invitation without creating or sharing a plaintext password."
+          description="Send an email invitation without creating or sharing a plaintext password."
         />
         <AdminForbiddenState permission="users.manage" />
       </>

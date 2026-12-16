@@ -1,4 +1,5 @@
 'use client';
+import { currentFarmDate } from '@/lib/server/report-date';
 
 import { ChoiceWithSetup } from './choice-with-setup';
 import { AddFarmSetupRecord } from './farm-setup-screen';
@@ -352,7 +353,12 @@ export function FlockArrivalForm({
           />
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-arrival-date">Arrival date</Label>
-            <DatePicker id="flock-arrival-date" name="arrivalDate" required />
+            <DatePicker
+              id="flock-arrival-date"
+              defaultValue={currentFarmDate()}
+              name="arrivalDate"
+              required
+            />
           </div>
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-birds-housed">Birds housed</Label>
@@ -605,7 +611,12 @@ export function FlockPurchaseFields({
           </div>
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-purchase-date">Purchase date</Label>
-            <DatePicker id="flock-purchase-date" name="purchaseDate" required />
+            <DatePicker
+              id="flock-purchase-date"
+              defaultValue={currentFarmDate()}
+              name="purchaseDate"
+              required
+            />
           </div>
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="flock-purchase-cost">Total purchase cost (₹)</Label>

@@ -50,6 +50,7 @@ async function CollectionForm({
   const setupResult = await setup;
   return (
     <EggCollectionForm
+      operator={session.user}
       setupResult={setupResult}
       flockResult={flockResult}
       canManageSetup={session.roles.some(({ code }) => code === 'admin')}

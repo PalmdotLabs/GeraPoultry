@@ -17,6 +17,14 @@ Confirm correction behavior before changing posted movements or sales.
 
 [Existing Notion task for purchases, feed mill and costing](https://app.notion.com/p/4074da26a3cf8134ac47f8d1b50ef45c).
 
+## Website estimate and history
+
+The purchase register at `/purchases` searches the authorized spending entries over the selected date range, excluding expenses. The category forms remain available. New formula versions start from the selected recipe. Stock preview checks each required weight and shows shortages and the limiting batch weight rounded down to grams. Changing the version or batch weight requires another preview for users with stock access. Users who can record production without viewing ingredients retain server-side stock validation.
+
+The [estimate migration](../../supabase/migrations/20261216133039_web_feed_cost_estimate.sql) adds a read-only RPC for website users with purchase read and production read/create permissions. It uses the posting calculation and returns no estimate for an infeasible batch. Preview does not lock or reserve inventory. Posting rechecks availability and fixes the cost snapshot. A missing estimate leaves stock validation in effect.
+
+Feed transfer and sale history can be narrowed by date and formula, plus shed or customer. The latest 50 matching entries are shown. Current mill balance and cumulative net issues use all dates. A return represents unused feed.
+
 ## Web receipt and formula increment
 
 In Fieldbook, **Ingredient purchases** supports admin supplier and ingredient setup, an optional kg threshold per ingredient, authorized purchase entry, and read-only stock and purchase history. The stock view subtracts posted ingredient consumption from received quantities. It marks quantities strictly below the configured threshold. The purchase keeps actual kg and total purchase cost as exact decimals.

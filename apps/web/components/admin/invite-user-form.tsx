@@ -67,7 +67,7 @@ export function InviteUserForm({ canReadUsers }: { canReadUsers: boolean }) {
     <>
       <PageHeader
         title="Invite a user"
-        description="Send a Supabase email invitation without creating or sharing a plaintext password."
+        description="Send an email invitation without creating or sharing a plaintext password."
         actions={
           canReadUsers ? (
             <Button asChild variant="outline">
@@ -99,7 +99,7 @@ export function InviteUserForm({ canReadUsers }: { canReadUsers: boolean }) {
                 Invitation details
               </h2>
               <p>
-                The recipient will use the emailed Auth link to establish their
+                The recipient will use the invitation link to establish their
                 credentials. No role is assigned by default.
               </p>
             </div>
@@ -113,7 +113,7 @@ export function InviteUserForm({ canReadUsers }: { canReadUsers: boolean }) {
                 </strong>
               </p>
               <p>
-                The invitation email is handled by Supabase.{' '}
+                The user will receive a sign-in link.{' '}
                 {canReadUsers ? (
                   <>
                     Review the{' '}
@@ -167,8 +167,7 @@ export function InviteUserForm({ canReadUsers }: { canReadUsers: boolean }) {
                 }}
               />
               <p className="text-sm font-normal text-muted-foreground">
-                The invitation will be sent to this normalized, lower-case
-                address.
+                The invitation will be sent to this lowercase address.
               </p>
             </FormField>
 

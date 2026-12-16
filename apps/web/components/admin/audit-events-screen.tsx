@@ -21,8 +21,10 @@ import { AdminForbiddenState } from './admin-states';
 
 export function AuditEventsScreen({
   result,
+  names,
   page,
 }: {
+  names: Record<string, string>;
   result: AdminRead<AdminAuditEventList>;
   page: number;
 }) {
@@ -32,7 +34,7 @@ export function AuditEventsScreen({
     <>
       <PageHeader
         title="Audit events"
-        description="Inspect the newest server-recorded administration events and their JSON metadata. This view is read-only."
+        description="Review who changed each record and when."
       />
 
       {forbidden ? (
@@ -50,8 +52,7 @@ export function AuditEventsScreen({
                 Recorded activity
               </h2>
               <p>
-                Newest events first, with stable server ordering and explicit
-                empty values.
+                Newest activity first. All times are in India Standard Time.
               </p>
             </div>
           </div>
@@ -80,7 +81,7 @@ export function AuditEventsScreen({
                       <TableHead scope="col">Action</TableHead>
                       <TableHead scope="col">Target</TableHead>
                       <TableHead scope="col">Request ID</TableHead>
-                      <TableHead scope="col">JSON details</TableHead>
+                      <TableHead scope="col">Changes</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -91,7 +92,10 @@ export function AuditEventsScreen({
                         </TableCell>
                         <TableCell>
                           {event.actorId ? (
-                            <code>{event.actorId}</code>
+                            <span title={event.actorId}>
+                              {names[event.actorId] ||
+                                'User #' + event.actorId.slice(0, 8)}
+                            </span>
                           ) : (
                             <span className="text-sm text-muted-foreground">
                               No actor recorded
@@ -99,17 +103,21 @@ export function AuditEventsScreen({
                           )}
                         </TableCell>
                         <TableHead scope="row">
-                          <code>{event.action}</code>
+                          <strong className="block capitalize">
+                            {event.action.replace(/[._]/g, ' ')}
+                          </strong>
                           <span className="text-sm text-muted-foreground">
                             Event {event.id}
                           </span>
                         </TableHead>
                         <TableCell>
-                          <span>{event.targetType}</span>
+                          <span className="capitalize">
+                            {event.targetType.replaceAll('_', ' ')}
+                          </span>
                           {event.targetId ? (
-                            <code className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
-                              {event.targetId}
-                            </code>
+                            <p title={event.targetId}>
+                              #{event.targetId.slice(0, 8)}
+                            </p>
                           ) : (
                             <span className="text-sm text-muted-foreground">
                               No target ID
@@ -118,7 +126,10 @@ export function AuditEventsScreen({
                         </TableCell>
                         <TableCell>
                           {event.requestId ? (
-                            <code>{event.requestId}</code>
+                            <details>
+                              <summary>Reference</summary>
+                              <code>{event.requestId}</code>
+                            </details>
                           ) : (
                             <span className="text-sm text-muted-foreground">
                               Not recorded
@@ -126,8 +137,27 @@ export function AuditEventsScreen({
                           )}
                         </TableCell>
                         <TableCell>
+                          <dl className="text-sm">
+                            {Object.entries(event.metadata)
+                              .filter(
+                                ([k, v]) =>
+                                  !k.endsWith('Id') &&
+                                  v !== null &&
+                                  typeof v !== 'object',
+                              )
+                              .map(([k, v]) => (
+                                <div key={k}>
+                                  <dt className="font-medium capitalize">
+                                    {k
+                                      .replace(/([A-Z])/g, ' $1')
+                                      .replaceAll('_', ' ')}
+                                  </dt>
+                                  <dd className="wrap-anywhere">{String(v)}</dd>
+                                </div>
+                              ))}
+                          </dl>
                           <details className="grid min-w-0 gap-2 [&_pre]:max-w-full [&_pre]:overflow-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-2 [&_pre]:text-xs [&_summary]:cursor-pointer">
-                            <summary>Inspect JSON</summary>
+                            <summary>Technical details</summary>
                             <pre>
                               <code>
                                 {JSON.stringify(event.metadata, null, 2)}

@@ -1,3 +1,5 @@
+import { dayLabel } from './format';
+import { trays } from '@/lib/operations';
 import { AdminTable } from '@/components/admin/admin-table';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import { EmptyRecords } from '@/components/admin/empty-records';
@@ -23,12 +25,16 @@ import { FarmListPagination, FarmListRetry } from './farm-list-controls';
 export async function EggCollectionListScreen({
   supabase,
   canReadSetup,
+  canReadFlocks,
+  admin,
   page,
   source,
   listPath,
 }: {
   supabase: AuthenticatedSession['supabase'];
   canReadSetup: boolean;
+  canReadFlocks?: boolean;
+  admin?: boolean;
   page: number;
   source?: EggCollectionSource;
   listPath: string;
@@ -60,6 +66,25 @@ export async function EggCollectionListScreen({
   }
   const { list: data, shedNames, gradeNames } = result;
   const { collections, total, perPage } = data;
+  const ids = [
+    ...new Set(collections.flatMap((r) => (r.flockId ? [r.flockId] : []))),
+  ];
+  const flocks =
+    canReadFlocks && ids.length
+      ? await supabase.from('flocks').select('id,batch_code').in('id', ids)
+      : null;
+  const names = new Map(flocks?.data?.map((f) => [f.id, f.batch_code]));
+  const reference = (id: string) =>
+    admin ? (
+      <Link
+        href={'/corrections?kind=egg_collections&id=' + id}
+        className="text-primary underline"
+      >
+        Review #{id.slice(0, 8)}
+      </Link>
+    ) : (
+      '#' + id.slice(0, 8)
+    );
 
   return (
     <AdminPanel aria-labelledby="collection-list-heading">
@@ -101,7 +126,35 @@ export async function EggCollectionListScreen({
         </EmptyRecords>
       ) : (
         <>
-          <div className="min-w-0 overflow-hidden rounded-lg border">
+          <ul className="grid gap-3 md:hidden">
+            {collections.map((row) => (
+              <li
+                className="rounded-xl border p-3 text-sm wrap-anywhere"
+                key={row.id}
+              >
+                <strong>
+                  {row.totalEggCount.toLocaleString('en-IN')} eggs ·{' '}
+                  {gradeNames.get(row.gradeId) ?? 'Grade unavailable'}
+                </strong>
+                <p>
+                  {shedNames.get(row.shedId) ?? 'Shed unavailable'} ·{' '}
+                  {dayLabel(row.collectionDate)} · {row.shift}
+                </p>
+                <p>
+                  Good {row.goodEggCount} · Cracked {row.crackedEggCount} ·
+                  Dirty {row.dirtyEggCount}
+                </p>
+                <p>
+                  {row.flockId
+                    ? (names.get(row.flockId) ??
+                      'Flock #' + row.flockId.slice(0, 8))
+                    : 'Shed only'}{' '}
+                  · {reference(row.id)}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden min-w-0 overflow-hidden rounded-lg border md:block">
             <AdminTable className="tabular-nums">
               <TableCaption className="sr-only">
                 Recorded egg counts by shed and quality
@@ -123,13 +176,22 @@ export async function EggCollectionListScreen({
                   <TableRow key={row.id}>
                     <TableHead scope="row">
                       <time dateTime={row.collectionDate}>
-                        {row.collectionDate}
+                        {dayLabel(row.collectionDate)}
                       </time>
+                      <div className="text-xs">{reference(row.id)}</div>
                     </TableHead>
                     <TableCell>
                       {shedNames.get(row.shedId) ?? <code>{row.shedId}</code>}
                     </TableCell>
-                    <TableCell>{row.shift}</TableCell>
+                    <TableCell>
+                      {row.shift}
+                      <div className="text-xs text-muted-foreground">
+                        {row.flockId
+                          ? (names.get(row.flockId) ??
+                            'Flock #' + row.flockId.slice(0, 8))
+                          : 'Shed only'}
+                      </div>
+                    </TableCell>
                     <TableCell>
                       {gradeNames.get(row.gradeId) ?? (
                         <code>{row.gradeId}</code>
@@ -146,6 +208,7 @@ export async function EggCollectionListScreen({
                     </TableCell>
                     <TableCell>
                       {row.totalEggCount.toLocaleString('en-IN')}
+                      <div className="text-xs">{trays(row.totalEggCount)}</div>
                     </TableCell>
                   </TableRow>
                 ))}

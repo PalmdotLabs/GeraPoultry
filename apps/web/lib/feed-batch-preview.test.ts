@@ -51,3 +51,18 @@ test('cumulative rounding assigns the remainder in ingredient ID order', () => {
     ],
   );
 });
+
+test('reports shortages and rounds maximum capacity down to grams', () => {
+  const rows = previewFeedBatch(
+    '200',
+    '100',
+    [
+      { ingredientId: 'a', ingredientName: 'Maize', quantityKg: '60' },
+      { ingredientId: 'b', ingredientName: 'Bran', quantityKg: '40' },
+    ],
+    new Map([['a', '96.0005']]),
+  );
+  assert.equal(rows[0].shortageKg, '23.9995');
+  assert.equal(rows[0].capacityKg, '160');
+  assert.equal(rows[1].capacityKg, undefined);
+});

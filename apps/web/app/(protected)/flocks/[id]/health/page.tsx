@@ -21,10 +21,13 @@ export const metadata: Metadata = { title: 'Flock health' };
 
 export default async function FlockHealthPage({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<{ dose?: string }>;
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const { dose: requested } = await searchParams;
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
   )
@@ -186,6 +189,17 @@ export default async function FlockHealthPage({
                     : dose.due_date
                       ? `${dose.due_date < today ? 'Overdue since' : 'Due'} ${dose.due_date}`
                       : 'Due date unavailable'}
+                  {!dose.vaccination_date &&
+                    session.permissions.includes(
+                      'flocks.vaccination.create',
+                    ) && (
+                      <Link
+                        className="ml-2 font-semibold text-primary underline"
+                        href={`/flocks/${id}/health?dose=${dose.id}#record-vaccination`}
+                      >
+                        Record this dose
+                      </Link>
+                    )}
                 </li>
               ))}
             </ul>
@@ -202,6 +216,8 @@ export default async function FlockHealthPage({
               </EmptyRecords>
             ) : (
               <VaccinationForm
+                key={requested ?? 'new'}
+                initialDose={requested}
                 flockId={id}
                 sheds={shedRecords}
                 vaccines={vaccines.data}

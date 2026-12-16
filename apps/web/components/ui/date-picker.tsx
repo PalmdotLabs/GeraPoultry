@@ -34,10 +34,15 @@ function parseDate(value: string) {
 type DatePickerProps = Pick<
   ComponentProps<typeof Input>,
   'id' | 'name' | 'required' | 'disabled' | 'className' | 'aria-describedby'
-> & { defaultValue?: string; label?: string };
+> & {
+  defaultValue?: string;
+  label?: string;
+  onDateChange?: (date: string) => void;
+};
 
 export function DatePicker({
   defaultValue,
+  onDateChange,
   id,
   label,
   className,
@@ -84,6 +89,7 @@ export function DatePicker({
               autoComplete="off"
               onInput={(event) => {
                 const field = event.currentTarget;
+                onDateChange?.(field.value);
                 field.setCustomValidity(
                   field.value && !parseDate(field.value)
                     ? 'Enter a valid date as YYYY-MM-DD.'

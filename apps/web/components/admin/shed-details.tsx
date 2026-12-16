@@ -347,6 +347,13 @@ export function ShedDetails({
 
   return (
     <>
+      {active === 'Overview' && actions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {actions.map((id) => (
+            <span key={id}>{actionLink(id)}</span>
+          ))}
+        </div>
+      )}
       <nav
         aria-label="Shed sections"
         className="flex flex-wrap gap-1 border-b pb-2"

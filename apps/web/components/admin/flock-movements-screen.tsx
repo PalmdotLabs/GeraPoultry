@@ -1,4 +1,5 @@
 'use client';
+import { currentFarmDate } from '@/lib/server/report-date';
 import { AdminTable } from '@/components/admin/admin-table';
 import {
   FormField,
@@ -67,6 +68,8 @@ export function FlockMovementsScreen({
   );
   const counts = useAdminData(countsResult, path);
   const sheds = useAdminData(shedsResult, path);
+  const [dest, setDest] = useState('');
+  const [moving, setMoving] = useState(0);
   const [sourceId, setSourceId] = useState(sourceShed?.id ?? '');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +83,9 @@ export function FlockMovementsScreen({
       ({ shedId, liveBirdCount }) =>
         liveBirdCount > 0 && (!sourceShed || sourceShed.id === shedId),
     ) ?? [];
+  const from = sources.find((s) => s.shedId === sourceId)?.liveBirdCount;
+  const to =
+    counts.data?.placements.find((s) => s.shedId === dest)?.liveBirdCount ?? 0;
   const ready = counts.data && sheds.data && !counts.loading && !sheds.loading;
 
   async function move(event: FormEvent<HTMLFormElement>) {
@@ -117,6 +123,8 @@ export function FlockMovementsScreen({
       });
       attempt.current = null;
       form.reset();
+      setDest('');
+      setMoving(0);
       setSourceId(sourceShed?.id ?? '');
       setSaved(true);
       counts.reload();
@@ -235,7 +243,10 @@ export function FlockMovementsScreen({
                           name="sourceShedId"
                           value={sourceId}
                           required
-                          onValueChange={setSourceId}
+                          onValueChange={(v) => {
+                            setSourceId(v);
+                            setDest('');
+                          }}
                           placeholder="Choose a source"
                         >
                           {sources.map(({ shedId, liveBirdCount }) => (
@@ -251,7 +262,8 @@ export function FlockMovementsScreen({
                       <FormSelect
                         id="move-destination"
                         name="destinationShedId"
-                        defaultValue=""
+                        value={dest}
+                        onValueChange={setDest}
                         required
                         placeholder="Choose a destination"
                       >
@@ -268,7 +280,12 @@ export function FlockMovementsScreen({
                     </FormField>
                     <FormField>
                       <Label htmlFor="move-date">Movement date</Label>
-                      <DatePicker id="move-date" name="movementDate" required />
+                      <DatePicker
+                        id="move-date"
+                        name="movementDate"
+                        defaultValue={currentFarmDate()}
+                        required
+                      />
                     </FormField>
                     <FormField>
                       <Label htmlFor="move-count">Birds to move</Label>
@@ -277,13 +294,33 @@ export function FlockMovementsScreen({
                         name="birdCount"
                         type="number"
                         min={1}
-                        max={
-                          sourceShed ? sources[0]?.liveBirdCount : 2147483647
-                        }
+                        max={from}
+                        onChange={(e) => setMoving(+e.target.value)}
                         step={1}
                         required
                       />
                     </FormField>
+                    {from !== undefined && dest && (
+                      <p
+                        className="col-span-full rounded-xl bg-muted p-3 text-sm"
+                        role="status"
+                      >
+                        {moving > from
+                          ? 'Only ' + from + ' birds available.'
+                          : shedLabel(sourceId) +
+                            ' · ' +
+                            from +
+                            ' → ' +
+                            (from - moving) +
+                            ' birds. ' +
+                            shedLabel(dest) +
+                            ' · ' +
+                            to +
+                            ' → ' +
+                            (to + moving) +
+                            ' birds.'}
+                      </p>
+                    )}
                   </FormFields>
                 </FormSection>
                 <div className="flex flex-wrap items-center gap-3 border-t pt-4">

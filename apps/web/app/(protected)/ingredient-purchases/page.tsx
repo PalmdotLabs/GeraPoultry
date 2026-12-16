@@ -1,3 +1,4 @@
+import { calculate } from '@/lib/operations';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
 import { AdminPanel } from '@/components/admin/admin-panel';
@@ -151,7 +152,12 @@ export default async function IngredientPurchasesPage({
                   }) => (
                     <li key={id}>
                       {purchased_on} · {ingredient} · {supplier} · {quantity_kg}{' '}
-                      kg · ₹{purchase_cost}
+                      kg · ₹{purchase_cost}{' '}
+                      {purchase_cost &&
+                        quantity_kg &&
+                        ' · ₹' +
+                          calculate(purchase_cost, quantity_kg, 'rate') +
+                          '/kg'}
                     </li>
                   ),
                 )}

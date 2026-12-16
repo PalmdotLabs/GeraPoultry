@@ -150,7 +150,18 @@ export function ExpenseForm({
         />
       </FormField>
       <FormFieldLabel>
-        Payment method <Input name="paymentMethod" required maxLength={120} />
+        Payment method{' '}
+        <Input
+          name="paymentMethod"
+          required
+          maxLength={120}
+          list="payment-types"
+        />
+        <datalist id="payment-types">
+          {['Cash', 'UPI', 'Bank transfer', 'Card', 'Cheque'].map((method) => (
+            <option key={method} value={method} />
+          ))}
+        </datalist>
       </FormFieldLabel>
       <FormFieldLabel>
         Remarks (optional) <Input name="remarks" maxLength={500} />

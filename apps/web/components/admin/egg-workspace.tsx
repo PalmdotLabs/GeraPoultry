@@ -1,3 +1,16 @@
+import { dayLabel } from './format';
+import Link from 'next/link';
+import { trays } from '@/lib/operations';
+import { ReminderLinks } from './payment-reminders';
+import {
+  readOpenSales,
+  paymentReminders,
+  ageing,
+  reminderTotal,
+  receivablesHref,
+  type DueFilter,
+  type SaleType,
+} from '@/lib/server/payment-reminders';
 import { WorkspaceOverlay } from './workspace-overlay';
 import { AdminTable } from '@/components/admin/admin-table';
 import { EmptyRecords } from '@/components/admin/empty-records';
@@ -65,6 +78,7 @@ export async function EggWorkspace({
     entry?: string;
     sale?: string;
     type?: string;
+    due?: string;
     customer?: string;
   }>;
 }) {
@@ -110,8 +124,11 @@ export async function EggWorkspace({
   const entryPage = entry && !contextualEntry;
   const filter =
     query.type === 'egg' || query.type === 'feed' ? query.type : 'all';
-  const listHref =
-    filter === 'all' || view !== 'finance' ? href : `${href}?type=${filter}`;
+  const due =
+    read && (query.due === 'overdue' || query.due === 'today')
+      ? query.due
+      : 'all';
+  const listHref = view === 'finance' ? receivablesHref(filter, due) : href;
   const newHref = `${listHref}${listHref.includes('?') ? '&' : '?'}entry=new`;
 
   const actions = (
@@ -166,24 +183,29 @@ export async function EggWorkspace({
           headingId={entry ? 'record-sale' : 'recent-sales'}
           title={entry ? 'Sale details' : 'Recent egg sales'}
         >
-          {entry ? saleForm(supabase, today, isAdmin) : recentSales(supabase)}
+          {entry
+            ? saleForm(supabase, today, isAdmin, read)
+            : recentSales(supabase)}
         </EggRecordPanel>
       ) : view === 'finance' ? (
         <>
           {read && (
             <nav aria-label="Sale type" className="flex flex-wrap gap-2">
-              <WorkspaceAction primary={filter === 'all'} href={href}>
+              <WorkspaceAction
+                primary={filter === 'all'}
+                href={receivablesHref('all', due)}
+              >
                 All sales
               </WorkspaceAction>
               <WorkspaceAction
                 primary={filter === 'egg'}
-                href={`${href}?type=egg`}
+                href={receivablesHref('egg', due)}
               >
                 Egg sales
               </WorkspaceAction>
               <WorkspaceAction
                 primary={filter === 'feed'}
-                href={`${href}?type=feed`}
+                href={receivablesHref('feed', due)}
               >
                 Feed sales
               </WorkspaceAction>
@@ -194,11 +216,11 @@ export async function EggWorkspace({
               headingId="customer-receivables"
               title="Customer receivables"
             >
-              {receivablesPanel(supabase, today, filter, create)}
+              {receivablesPanel(supabase, today, filter, create, due)}
             </EggRecordPanel>
           ) : (
             <EggRecordPanel headingId="record-payment" title="Payment details">
-              {paymentForm(supabase, today, filter, query.sale)}
+              {paymentForm(supabase, today, filter, due, query.sale)}
             </EggRecordPanel>
           )}
           {contextualEntry && create && (
@@ -210,7 +232,7 @@ export async function EggWorkspace({
               focusId={query.sale ? `payment-${query.sale}` : 'new-payment'}
               fallbackFocusId="new-payment"
             >
-              {entry && paymentForm(supabase, today, filter, query.sale)}
+              {entry && paymentForm(supabase, today, filter, due, query.sale)}
             </WorkspaceOverlay>
           )}
         </>
@@ -280,12 +302,21 @@ const loadCustomers = cache((db: FarmDatabase) =>
 const loadTrayBalances = cache((db: FarmDatabase) =>
   Promise.resolve(db.rpc('get_plastic_tray_balances')),
 );
-const loadOpenSales = cache((db: FarmDatabase, today: string) =>
-  Promise.resolve(db.rpc('get_customer_open_sales', { p_today: today })),
-);
-
-async function saleForm(db: FarmDatabase, today: string, canManage: boolean) {
-  const [customers, grades] = await Promise.all([
+async function saleForm(
+  db: FarmDatabase,
+  today: string,
+  canManage: boolean,
+  read: boolean,
+) {
+  const [prices, customers, grades] = await Promise.all([
+    read
+      ? db
+          .from('egg_sale_history')
+          .select('customer_name,grade_name,unit_price,sold_on')
+          .order('sold_on', { ascending: false })
+          .order('id')
+          .limit(50)
+      : null,
     loadCustomers(db),
     db.rpc('get_egg_saleable_stock'),
   ]);
@@ -301,12 +332,15 @@ async function saleForm(db: FarmDatabase, today: string, canManage: boolean) {
     );
   const gradeOptions = grades.data.map((row) => ({
     id: row.grade_id,
+    available: row.available_eggs,
+    gradeName: row.grade_name,
     name: `${row.grade_name} · ${row.available_eggs} sellable`,
   }));
   return (
     <EggSaleForm
       customers={customers.data}
       grades={gradeOptions}
+      recent={prices?.data ?? []}
       canManage={canManage}
       today={today}
     />
@@ -348,7 +382,8 @@ async function recentSales(db: FarmDatabase) {
             </td>
             <td>{row.sold_on}</td>
             <td>
-              {row.egg_count} · {row.grade_name}
+              {row.egg_count} eggs · {row.grade_name}
+              <div>{trays(row.egg_count)}</div>
               <div className="text-xs text-muted-foreground">
                 ₹{row.unit_price} per egg
               </div>
@@ -366,7 +401,7 @@ async function recentSales(db: FarmDatabase) {
             <td>
               {row.payment_terms}
               <div className="text-xs text-muted-foreground">
-                Due {row.due_on}
+                Due {dayLabel(row.due_on)}
               </div>
             </td>
           </tr>
@@ -376,34 +411,36 @@ async function recentSales(db: FarmDatabase) {
   );
 }
 
-async function financeSales(db: FarmDatabase, today: string, filter: string) {
-  const [all, feed] = await Promise.all([
-    filter !== 'feed' ? loadOpenSales(db, today) : null,
-    filter !== 'all' ? db.rpc('get_feed_open_sales', { p_today: today }) : null,
-  ]);
-  if (all?.error || feed?.error) return null;
-  if (filter === 'feed') return feed?.data ?? [];
-  if (filter === 'all') return all?.data ?? [];
-  const feedIds = new Set(feed?.data?.map(({ id }) => id));
-  return all?.data?.filter(({ id }) => !feedIds.has(id)) ?? [];
-}
 async function paymentForm(
   db: FarmDatabase,
   today: string,
-  filter: string,
+  filter: SaleType,
+  due: DueFilter,
   sale?: string,
 ) {
-  const openSales = await financeSales(db, today, filter);
+  const openSales = await readOpenSales(db, today, filter);
   if (!openSales) return <EggRecordsUnavailable />;
-  const options = openSales.map((row) => ({
+  const matching =
+    due === 'all' ? openSales : paymentReminders(openSales, today)[due];
+  if (due !== 'all' && !matching.length)
+    return (
+      <EmptyRecords>
+        No open sales match these reminders. Choose “Show all due dates” to see
+        other sales.
+      </EmptyRecords>
+    );
+  const options = matching.map((row) => ({
     id: row.id,
-    name: `${row.customer_name} · ${row.sold_on} · #${reference(row.id)}`,
+    name: `${row.customer_name} · ${row.kind === 'egg' ? 'Egg' : 'Feed'} · ${row.sold_on} · #${reference(row.id)}`,
+    paid: row.paid_amount,
+    total: row.total_amount,
+    due: row.due_on,
     outstanding: row.outstanding,
   }));
   if (sale && !options.some(({ id }) => id === sale))
     return (
       <EmptyRecords>
-        This sale has no outstanding amount or is unavailable.
+        This sale is settled, unavailable or outside the selected filters.
       </EmptyRecords>
     );
   return <SalePaymentForm sales={options} today={today} selectedSale={sale} />;
@@ -412,15 +449,16 @@ async function paymentForm(
 async function receivablesPanel(
   db: FarmDatabase,
   today: string,
-  filter: string,
+  filter: SaleType,
   canPay: boolean,
+  due: DueFilter,
 ) {
   const [receivables, openSales, payments] = await Promise.all([
-    filter === 'all'
+    filter === 'all' && due === 'all'
       ? db.rpc('get_customer_receivable_totals', { p_today: today })
       : null,
-    financeSales(db, today, filter),
-    filter === 'all'
+    readOpenSales(db, today, filter),
+    filter === 'all' && due === 'all'
       ? db
           .from('customer_payment_history')
           .select('id,customer_name,sale_id,paid_on,amount')
@@ -431,16 +469,48 @@ async function receivablesPanel(
   ]);
   if (receivables?.error || !openSales || payments?.error)
     return <EggRecordsUnavailable />;
+  const groups = paymentReminders(openSales, today);
+  const visibleSales = due === 'all' ? openSales : groups[due];
   return (
     <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">Payment reminders</h3>
+        {due !== 'all' && (
+          <WorkspaceAction href={receivablesHref(filter, 'all')}>
+            Show all due dates
+          </WorkspaceAction>
+        )}
+      </div>
+      <ReminderLinks groups={groups} type={filter} selected={due} />
+      {due !== 'today' && groups.overdue.length > 0 && (
+        <dl
+          aria-label="Overdue by age"
+          className="grid grid-cols-3 gap-2 text-sm"
+        >
+          {ageing(groups.overdue, today).map(({ label, rows }) => (
+            <div key={label} className="rounded-lg bg-muted p-3 wrap-anywhere">
+              <dt>{label}</dt>
+              <dd className="font-semibold">{reminderTotal(rows)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {filter === 'all' &&
+        due === 'all' &&
         (!receivables?.data?.length ? (
           <EmptyRecords>No outstanding customer balances.</EmptyRecords>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {receivables.data.map((row) => (
               <li key={row.customer_id} className="metric-tile">
-                <h3 className="text-sm font-semibold">{row.customer_name}</h3>
+                <h3 className="text-sm font-semibold">
+                  <Link
+                    className="text-primary underline"
+                    href={'/reports/sales?customer=' + row.customer_id}
+                  >
+                    {row.customer_name} · Sales and payments
+                  </Link>
+                </h3>
                 <dl className="mt-1 flex flex-wrap gap-3">
                   <div>
                     <dt className="text-xs">Outstanding</dt>
@@ -459,22 +529,55 @@ async function receivablesPanel(
             ))}
           </ul>
         ))}
-      {!openSales.length && filter !== 'all' && (
+      {due !== 'all' && !visibleSales.length && (
+        <EmptyRecords>
+          {due === 'today' ? 'No payments due today.' : 'No overdue payments.'}
+        </EmptyRecords>
+      )}
+      {!openSales.length && due === 'all' && filter !== 'all' && (
         <EmptyRecords>No open {filter} sales.</EmptyRecords>
       )}
-      {!!openSales.length && (
+      {!!visibleSales.length && (
         <>
-          <h3 className="text-sm font-semibold">Open sales</h3>
+          <h3 className="text-sm font-semibold">
+            {due === 'today'
+              ? 'Payments due today'
+              : due === 'overdue'
+                ? 'Overdue payments'
+                : 'Open sales'}
+          </h3>
           <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
-            {openSales.map((row) => (
+            {visibleSales.map((row) => (
               <li key={row.id}>
-                {row.customer_name} · #{reference(row.id)} · ₹{row.paid_amount}{' '}
-                paid · ₹{row.outstanding} due {row.due_on}
-                {row.overdue && ' · Overdue'}
+                <strong>{row.customer_name}</strong> ·{' '}
+                {row.kind === 'egg' ? 'Egg' : 'Feed'} sale #{reference(row.id)}
+                <p>
+                  Sold {dayLabel(row.sold_on)} · ₹{row.total_amount} total · ₹
+                  {row.paid_amount} paid · <strong>₹{row.outstanding}</strong>{' '}
+                  due <time dateTime={row.due_on}>{dayLabel(row.due_on)}</time>
+                  {row.overdue ? (
+                    <span className="font-semibold text-destructive">
+                      {' '}
+                      · Overdue ·{' '}
+                      {Math.round(
+                        (Date.parse(today) - Date.parse(row.due_on)) / 86400000,
+                      )}{' '}
+                      {Math.round(
+                        (Date.parse(today) - Date.parse(row.due_on)) / 86400000,
+                      ) === 1
+                        ? 'day'
+                        : 'days'}
+                    </span>
+                  ) : (
+                    row.due_on === today && (
+                      <span className="font-semibold"> · Due today</span>
+                    )
+                  )}
+                </p>
                 {canPay && (
                   <div className="mt-1">
                     <WorkspaceAction
-                      href={`/receivables?entry=new&type=${filter}&sale=${row.id}`}
+                      href={receivablesHref(filter, due, row.id)}
                       scroll={false}
                       id={`payment-${row.id}`}
                     >
@@ -556,9 +659,15 @@ async function plasticTrays(
           <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
             {plastic.data.map((row) => (
               <li key={row.customer_id}>
-                {row.customer_name} · {row.issued} issued · {row.good} good
-                returns · {row.damaged} damaged returns · {row.adjustments}{' '}
-                adjusted · {row.outstanding} outstanding
+                <Link
+                  className="font-semibold text-primary underline"
+                  href={'/reports/trays?customer=' + row.customer_id}
+                >
+                  {row.customer_name} · History
+                </Link>{' '}
+                · {row.issued} issued · {row.good} good returns · {row.damaged}{' '}
+                damaged returns · {row.adjustments} adjusted · {row.outstanding}{' '}
+                outstanding
                 {showActions && Number(row.outstanding) > 0 && (
                   <div className="mt-1">
                     <WorkspaceAction
@@ -639,8 +748,8 @@ async function paperTrays(
             <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
               {paperPurchases.data.map((row) => (
                 <li key={row.id}>
-                  {row.supplier_name} · {row.purchased_on} · {row.quantity}{' '}
-                  trays · ₹{row.purchase_cost}
+                  {row.supplier_name} · {dayLabel(row.purchased_on)} ·{' '}
+                  {row.quantity} trays · ₹{row.purchase_cost}
                 </li>
               ))}
             </ul>
@@ -658,8 +767,8 @@ async function paperTrays(
             <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
               {dispatches.data.map((row) => (
                 <li key={row.sale_id}>
-                  {row.customer_name} · {row.sold_on} · {row.quantity} paper
-                  trays
+                  {row.customer_name} · {dayLabel(row.sold_on)} · {row.quantity}{' '}
+                  paper trays
                 </li>
               ))}
             </ul>

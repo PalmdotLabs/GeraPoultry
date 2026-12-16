@@ -1,3 +1,4 @@
+import { DatePresets } from '@/components/admin/date-presets';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import { FormField } from './form-layout';
@@ -7,7 +8,7 @@ export function ReportRangeForm({
   path,
   from,
   to,
-  resetLabel = 'Today',
+  resetLabel = 'Reset',
 }: {
   path: string;
   from?: string;
@@ -24,6 +25,7 @@ export function ReportRangeForm({
       </FormField>
       <Button type="submit">Apply date range</Button>
       <WorkspaceAction href={path}>{resetLabel}</WorkspaceAction>
+      <DatePresets />
     </form>
   );
 }

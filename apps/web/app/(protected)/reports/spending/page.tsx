@@ -1,3 +1,4 @@
+import { DatePresets } from '@/components/admin/date-presets';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormFeedback } from '@/components/admin/form-feedback';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
@@ -156,6 +157,7 @@ export default async function SpendingReportPage({
               </FormField>
               <Button type="submit">Apply filters</Button>
             </FormFields>
+            <DatePresets />
           </form>
           {input.error && (
             <FormFeedback tone="error">{input.error}</FormFeedback>

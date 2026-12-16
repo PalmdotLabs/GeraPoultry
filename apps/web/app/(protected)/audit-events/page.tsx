@@ -33,5 +33,19 @@ export default async function AuditEventsPage({
     () => listAdministrativeAuditEvents(access.supabase, page, 50),
     'Try loading this list again.',
   );
-  return <AuditEventsScreen result={result} page={page} />;
+  const ids = [
+    ...new Set(
+      result.data?.events.flatMap((e) => (e.actorId ? [e.actorId] : [])) ?? [],
+    ),
+  ];
+  const actors = ids.length
+    ? await access.supabase
+        .from('profiles')
+        .select('id,display_name')
+        .in('id', ids)
+    : null;
+  const names = Object.fromEntries(
+    (actors?.data ?? []).map((p) => [p.id, p.display_name]),
+  );
+  return <AuditEventsScreen names={names} result={result} page={page} />;
 }

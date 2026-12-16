@@ -1,4 +1,5 @@
 'use client';
+import { currentFarmDate } from '@/lib/server/report-date';
 import { SetupRequired } from './workspace-actions';
 import {
   FormField,
@@ -56,12 +57,14 @@ function countInput({ trays, looseEggs }: DraftQuantity) {
 }
 
 export function EggCollectionForm({
+  operator,
   setupResult,
   flockResult,
   canManageSetup,
   fixedShed,
   returnTo = path,
 }: {
+  operator: { id: string; displayName: string };
   setupResult: AdminRead<[FarmSetupRecord[], FarmSetupRecord[]]>;
   flockResult: Promise<AdminRead<CollectionFlock[]>>;
   canManageSetup: boolean;
@@ -103,78 +106,41 @@ export function EggCollectionForm({
   }
 
   return (
-    <EggCollectionFields
-      sheds={sheds}
-      grades={grades}
-      flockResult={flockResult}
-      fixedShed={fixedShed}
-      returnTo={returnTo}
-    />
+    <Suspense fallback={<AdminLoadingState title="Loading placements" />}>
+      <EggCollectionFields
+        key={operator.id}
+        operator={operator}
+        sheds={sheds}
+        grades={grades}
+        flockResult={flockResult}
+        fixedShed={fixedShed}
+        returnTo={returnTo}
+      />
+    </Suspense>
   );
 }
 
-function FlockChoice({
-  result,
-  shedId,
-  flockId,
-  onChange,
-  returnTo,
-}: {
-  result: Promise<AdminRead<CollectionFlock[]>>;
+type EntryDraft = {
   shedId: string;
   flockId: string;
-  onChange: (id: string) => void;
-  returnTo: string;
-}) {
-  const flocks = useAdminData(use(result), returnTo);
-  if (flocks.loading)
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading flocks…
-      </p>
-    );
-  if (flocks.error && !flocks.terminalStatus) {
-    return (
-      <AdminErrorState
-        title="Could not load flocks"
-        message="You can still record the collection against a shed."
-        onRetry={flocks.reload}
-      />
-    );
-  }
-  const choices =
-    flocks.data?.filter((flock) =>
-      flock.placements.some((placement) => placement.shedId === shedId),
-    ) ?? [];
-  if (!choices.length) return null;
-
-  return (
-    <FormField>
-      <Label htmlFor="egg-flock">Flock (optional)</Label>
-      <FormSelect
-        id="egg-flock"
-        value={flockId}
-        onValueChange={onChange}
-        allowEmpty
-        placeholder="Record against shed"
-      >
-        {choices.map(({ id, batchCode }) => (
-          <SelectItem key={id} value={id}>
-            {batchCode}
-          </SelectItem>
-        ))}
-      </FormSelect>
-    </FormField>
-  );
-}
+  gradeId: string;
+  date: string;
+  shift: string;
+  quantities: typeof emptyQuantities;
+  attempt: { payload: string; id: string } | null;
+  state: 'Draft' | 'Unconfirmed' | 'Failed';
+  time: string;
+};
 
 function EggCollectionFields({
+  operator,
   sheds,
   grades,
   flockResult,
   fixedShed,
   returnTo,
 }: {
+  operator: { id: string; displayName: string };
   sheds: FarmSetupRecord[];
   grades: FarmSetupRecord[];
   fixedShed?: FarmSetupRecord;
@@ -182,7 +148,24 @@ function EggCollectionFields({
   flockResult: Promise<AdminRead<CollectionFlock[]>>;
 }) {
   const [shedId, setShedId] = useState(fixedShed?.id ?? '');
-  const [flockId, setFlockId] = useState('');
+
+  const flocks = useAdminData(use(flockResult), returnTo);
+  const choices =
+    flocks.data?.filter((f) => f.placements.some((s) => s.shedId === shedId)) ??
+    [];
+  const singleFlock = choices.length === 1 ? choices[0].id : '';
+  const [flockId, setFlockId] = useState(singleFlock);
+  const busy = useRef(false);
+  const draftVersion = useRef<string | null>(null);
+  const [date, setDate] = useState(currentFarmDate);
+  const [shift, setShift] = useState('');
+  const [gradeId, setGrade] = useState('');
+  const [dateKey, resetDate] = useState(0);
+  const [zero, setZero] = useState(false);
+  const [draftInfo, setDraftInfo] = useState('');
+  const [receipt, setReceipt] = useState('');
+  const draftKey =
+    'gera:collection:' + operator.id + ':' + (fixedShed?.id ?? 'farm');
   const [quantities, setQuantities] = useState(emptyQuantities);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -194,18 +177,123 @@ function EggCollectionFields({
     0,
   );
 
+  function draftAvailable() {
+    try {
+      const existing = localStorage.getItem(draftKey);
+      if (existing && existing !== draftVersion.current) {
+        setError(
+          'A saved draft is waiting. Restore it or check history and discard it first.',
+        );
+        return false;
+      }
+    } catch {
+      setDraftInfo('Storage unavailable. Keep this page open until saved.');
+    }
+    return true;
+  }
+  function storeDraft(state: EntryDraft['state']) {
+    if (!draftAvailable()) return;
+    const draft: EntryDraft = {
+      shedId,
+      flockId,
+      gradeId,
+      date,
+      shift,
+      quantities,
+      attempt: attempt.current,
+      state,
+      time: new Date().toISOString(),
+    };
+    try {
+      const encoded = JSON.stringify(draft);
+      localStorage.setItem(draftKey, encoded);
+      draftVersion.current = encoded;
+      setDraftInfo(
+        state + ' · saved on this device only. Restore to continue.',
+      );
+    } catch {
+      setDraftInfo('Could not save a local copy. Keep this page open.');
+    }
+  }
+  function restore() {
+    try {
+      const value = localStorage.getItem(draftKey);
+      if (!value) {
+        setDraftInfo('No draft saved here for this account.');
+        return;
+      }
+      const d: EntryDraft = JSON.parse(value);
+      if (
+        ![d.shedId, d.gradeId, d.shift, d.date, d.flockId, d.time].every(
+          (v) => typeof v === 'string',
+        ) ||
+        (d.state === 'Unconfirmed' && !d.attempt) ||
+        (d.attempt &&
+          (typeof d.attempt.payload !== 'string' ||
+            typeof d.attempt.id !== 'string')) ||
+        (fixedShed && d.shedId !== fixedShed.id) ||
+        !qualityKeys.every(
+          (q) =>
+            typeof d.quantities[q].trays === 'string' &&
+            typeof d.quantities[q].looseEggs === 'string',
+        )
+      )
+        throw Error();
+      draftVersion.current = value;
+      setShedId(d.shedId);
+      setGrade(d.gradeId);
+      setShift(d.shift);
+      setDate(d.date);
+      resetDate((n) => n + 1);
+      setFlockId(d.flockId);
+      setQuantities(d.quantities);
+      setZero(false);
+      attempt.current = d.attempt;
+      setError(null);
+      setSaved(false);
+      setDraftInfo(
+        d.state +
+          ' · ' +
+          new Date(d.time).toLocaleString('en-IN') +
+          ' · Review before submitting. No automatic upload.',
+      );
+    } catch {
+      setDraftInfo('This draft cannot be restored. Check saved records.');
+    }
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (busy.current) return;
     setError(null);
     setSaved(false);
+    if (!total && !zero) {
+      setError('Confirm zero eggs or enter counts.');
+      return;
+    }
+    if (
+      (choices.length && !flockId) ||
+      (flockId && flockId !== 'shed' && !choices.some((f) => f.id === flockId))
+    ) {
+      setError('Choose the flock or explicitly record a shed-only collection.');
+      return;
+    }
+    if (
+      !sheds.some((s) => s.id === shedId) ||
+      !grades.some((g) => g.id === gradeId)
+    ) {
+      setError('Choose a current shed and grade.');
+      return;
+    }
+    const another =
+      (event.nativeEvent as SubmitEvent).submitter?.id === 'another-grade';
     const form = event.currentTarget;
     const fields = new FormData(form);
     const input = recordEggCollectionRequestSchema.safeParse({
       collectionDate: fields.get('collectionDate'),
       shedId,
       gradeId: fields.get('gradeId'),
-      flockId: flockId || null,
+      flockId: flockId === 'shed' ? null : flockId || null,
       shift: fields.get('shift'),
       good: countInput(quantities.good),
       cracked: countInput(quantities.cracked),
@@ -226,14 +314,18 @@ function EggCollectionFields({
       countCollectedEggs(cracked),
       countCollectedEggs(dirty),
     ]);
-    const id =
-      attempt.current && attempt.current.payload !== payload
-        ? crypto.randomUUID()
-        : submissionId;
+    const id = submissionId;
+    if (attempt.current && attempt.current.payload !== payload) {
+      setError('Check the previous submission in history before changing it.');
+      return;
+    }
+    if (!draftAvailable()) return;
+    busy.current = true;
     attempt.current = { payload, id };
     setPending(true);
+    storeDraft('Unconfirmed');
     try {
-      await adminApi.recordEggCollection({
+      const record = await adminApi.recordEggCollection({
         ...details,
         good,
         cracked,
@@ -241,9 +333,24 @@ function EggCollectionFields({
         submissionId: id,
       });
       attempt.current = null;
-      form.reset();
-      setShedId(fixedShed?.id ?? '');
-      setFlockId('');
+      setReceipt(record.id.slice(0, 8));
+      try {
+        if (localStorage.getItem(draftKey) === draftVersion.current)
+          localStorage.removeItem(draftKey);
+        draftVersion.current = null;
+        setDraftInfo('');
+      } catch {
+        setDraftInfo('Saved online. Discard the local copy.');
+      }
+      setGrade('');
+      setZero(false);
+      if (!another) {
+        setDate(currentFarmDate());
+        resetDate((n) => n + 1);
+        setShift('');
+        setShedId(fixedShed?.id ?? '');
+        setFlockId(fixedShed ? singleFlock : '');
+      }
       setQuantities(emptyQuantities);
       setSaved(true);
     } catch (caught) {
@@ -255,6 +362,10 @@ function EggCollectionFields({
       ) {
         setError('Could not confirm the save. Retry with the same details.');
       } else {
+        if (caught instanceof ApiClientError) {
+          attempt.current = null;
+          storeDraft('Failed');
+        }
         setError(
           handleError(caught, 'Could not record the collection. Try again.', {
             source: 'mutation',
@@ -262,6 +373,7 @@ function EggCollectionFields({
         );
       }
     } finally {
+      busy.current = false;
       setPending(false);
     }
   }
@@ -272,7 +384,7 @@ function EggCollectionFields({
     <AdminPanel>
       {saved && (
         <FormFeedback tone="success" role="status">
-          Egg collection recorded.{' '}
+          Egg collection recorded · #{receipt}.{' '}
           <Link href="/egg-collections">View collections</Link>
         </FormFeedback>
       )}
@@ -292,15 +404,78 @@ function EggCollectionFields({
         )}
         <FormSection disabled={pending}>
           <legend>Collection details</legend>
+          <p className="text-sm text-muted-foreground">
+            Recording as {operator.displayName}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                attempt.current
+                  ? setError(
+                      'Restore or retry the unconfirmed entry before saving another draft.',
+                    )
+                  : storeDraft('Draft')
+              }
+            >
+              Save draft
+            </Button>
+            <Button type="button" variant="outline" onClick={restore}>
+              Restore draft
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'Discard the saved draft? Check unconfirmed submissions in history first.',
+                  )
+                ) {
+                  try {
+                    localStorage.removeItem(draftKey);
+                    draftVersion.current = null;
+                    attempt.current = null;
+                    setError(null);
+                    setDraftInfo('Draft removed.');
+                  } catch {
+                    setDraftInfo('Cannot remove this draft.');
+                  }
+                }
+              }}
+            >
+              Discard draft
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground" role="status">
+            {draftInfo ||
+              'One local draft per account on this screen. Restore before continuing a saved entry.'}
+          </p>
           <FormFields>
             <FormField>
               <Label htmlFor="egg-date">Collection date</Label>
-              <DatePicker id="egg-date" name="collectionDate" required />
+              <DatePicker
+                id="egg-date"
+                key={dateKey}
+                defaultValue={date}
+                onDateChange={setDate}
+                name="collectionDate"
+                required
+              />
             </FormField>
             <FormField>
+              <datalist id="shifts">
+                <option value="Morning" />
+                <option value="Afternoon" />
+                <option value="Evening" />
+              </datalist>
               <Label htmlFor="egg-shift">Shift</Label>
               <Input
                 id="egg-shift"
+                list="shifts"
+                value={shift}
+                onChange={(e) => setShift(e.target.value)}
                 name="shift"
                 required
                 maxLength={80}
@@ -318,7 +493,10 @@ function EggCollectionFields({
                   value={shedId}
                   onValueChange={(value) => {
                     setShedId(value);
-                    setFlockId('');
+                    const eligible = flocks.data?.filter((f) =>
+                      f.placements.some((s) => s.shedId === value),
+                    );
+                    setFlockId(eligible?.length === 1 ? eligible[0].id : '');
                   }}
                   placeholder="Choose a shed"
                 >
@@ -336,7 +514,8 @@ function EggCollectionFields({
                 id="egg-grade"
                 name="gradeId"
                 required
-                defaultValue=""
+                value={gradeId}
+                onValueChange={setGrade}
                 placeholder="Choose a grade"
               >
                 {grades.map(({ id, name }) => (
@@ -346,21 +525,40 @@ function EggCollectionFields({
                 ))}
               </FormSelect>
             </FormField>
-            <Suspense
-              fallback={
-                <p role="status" className="text-sm text-muted-foreground">
-                  Loading flocks…
-                </p>
-              }
-            >
-              <FlockChoice
-                result={flockResult}
-                shedId={shedId}
-                returnTo={returnTo}
-                flockId={flockId}
-                onChange={setFlockId}
+            {shedId && choices.length > 0 && (
+              <FormField>
+                <Label htmlFor="egg-flock">Flock attribution</Label>
+                <FormSelect
+                  required
+                  id="egg-flock"
+                  value={flockId}
+                  onValueChange={setFlockId}
+                  placeholder="Choose a flock"
+                >
+                  {choices.map((f) => (
+                    <SelectItem value={f.id} key={f.id}>
+                      {f.batchCode}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="shed">
+                    Shed only · flock unknown
+                  </SelectItem>
+                </FormSelect>
+              </FormField>
+            )}
+            {flocks.error && (
+              <AdminErrorState
+                title="Could not load flocks"
+                message="Reload to attribute these eggs."
+                onRetry={flocks.reload}
               />
-            </Suspense>
+            )}
+            {shedId && (!choices.length || flockId === 'shed') && (
+              <p className="text-sm">
+                Shed-only eggs count in production and are excluded from flock
+                lay percentage.
+              </p>
+            )}
           </FormFields>
         </FormSection>
         <FormSection disabled={pending} aria-describedby="egg-tray-size">
@@ -401,11 +599,13 @@ function EggCollectionFields({
                       <Input
                         id={id}
                         type="number"
+                        inputMode="numeric"
                         min={0}
                         step={1}
                         value={quantities[quality][key]}
                         onChange={(event) => {
                           const value = event.target.value;
+                          setZero(false);
                           setQuantities((current) => ({
                             ...current,
                             [quality]: { ...current[quality], [key]: value },
@@ -425,9 +625,28 @@ function EggCollectionFields({
             {total.toLocaleString('en-IN')} total eggs
           </p>
         </FormSection>
-        <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+        <div className="flex flex-wrap items-center gap-3 border-t pt-4 max-sm:sticky max-sm:bottom-0 max-sm:bg-background max-sm:pb-2">
+          {total === 0 && (
+            <label className="text-sm">
+              <input
+                type="checkbox"
+                checked={zero}
+                onChange={(e) => setZero(e.target.checked)}
+              />{' '}
+              Confirm a zero-egg collection
+            </label>
+          )}
+          <strong className="text-sm sm:hidden">{total} eggs</strong>
           <Button type="submit" disabled={pending}>
             {pending ? 'Saving…' : 'Record collection'}
+          </Button>
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={pending}
+            id="another-grade"
+          >
+            Save &amp; add another grade
           </Button>
         </div>
       </form>

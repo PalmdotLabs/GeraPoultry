@@ -1259,6 +1259,8 @@ isOneToOne: false
               "batch_code": string,"birds_housed": number,"flock_id": string,"id": string,"purchase_cost": string,"purchased_on": string,"supplier_name": string
             }[]
                            },
+"estimate_feed_cost":
+{ Args: { "p_version": string; "p_kg": string }; Returns: { "total_cost": string; "cost_per_kg": string }[] },
 "get_customer_open_sales":
 { Args: { "p_today": string }; Returns: {
               "customer_name": string,"due_on": string,"id": string,"outstanding": string,"overdue": boolean,"paid_amount": string,"payment_terms": string,"sold_on": string,"total_amount": string

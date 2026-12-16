@@ -27,7 +27,7 @@ const areaIcons = {
 
 type NavGroup = {
   label: keyof typeof areaIcons;
-  href?: string;
+
   links: NavLink[];
 };
 
@@ -71,12 +71,9 @@ function NavigationGroup({
         : match,
     undefined,
   );
-  const overviewActive = group.href === pathname;
+
   const Icon = areaIcons[group.label];
-  const open =
-    choice?.pathname === pathname
-      ? choice.open
-      : Boolean(active) || overviewActive;
+  const open = choice?.pathname === pathname ? choice.open : Boolean(active);
   const toggle = () => setChoice({ pathname, open: !open });
   const chevron = (
     <ChevronDown
@@ -87,44 +84,22 @@ function NavigationGroup({
 
   return (
     <section className="min-w-0">
-      {group.href ? (
-        <div className="flex min-w-0 items-center gap-1">
-          <div className="min-w-0 flex-1 [&>a]:w-full">
-            <AdministrationLink
-              href={group.href}
-              label={group.label}
-              icon={<Icon className="text-[var(--rail-icon)]" />}
-              selected={overviewActive}
-            />
-          </div>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={submenuId}
-            aria-label={`${open ? 'Collapse' : 'Expand'} ${group.label} submenu`}
-            className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            onClick={toggle}
-          >
-            {chevron}
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          aria-expanded={open}
-          className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2 text-left text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground aria-expanded:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          onClick={toggle}
-        >
-          <span className="flex items-center gap-2.5">
-            <Icon
-              className="size-[18px] text-[var(--rail-icon)]"
-              aria-hidden="true"
-            />
-            {group.label}
-          </span>
-          {chevron}
-        </button>
-      )}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={submenuId}
+        className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2 text-left text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground aria-expanded:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        onClick={toggle}
+      >
+        <span className="flex items-center gap-2.5">
+          <Icon
+            className="size-[18px] text-[var(--rail-icon)]"
+            aria-hidden="true"
+          />
+          {group.label}
+        </span>
+        {chevron}
+      </button>
       {open && (
         <div id={submenuId} className="mt-1 ml-4 grid gap-0.5 border-l pl-2">
           {group.links.map((link) => (

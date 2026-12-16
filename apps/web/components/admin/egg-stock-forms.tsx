@@ -1,4 +1,7 @@
 'use client';
+import { calculate } from '@/lib/operations';
+import { EggQuantity, StockChange } from './trade-fields';
+import { currentFarmDate } from '@/lib/server/report-date';
 import { useState } from 'react';
 import { AddFarmSetupRecord } from './farm-setup-screen';
 import { ChoiceWithSetup } from './choice-with-setup';
@@ -100,11 +103,17 @@ export function EggStockSettingsForm({
 
 export function EggPurchaseForm({
   grades,
+  suppliers,
   canManage,
 }: {
-  grades: Array<{ id: string; name: string }>;
+  grades: Array<{ id: string; name: string; available?: string }>;
+  suppliers: string[];
   canManage?: boolean;
 }) {
+  const [selected, setSelected] = useState('');
+  const [eggs, setEggs] = useState(0);
+  const [cost, setCost] = useState('');
+  const rate = calculate(cost, String(eggs), 'rate');
   if (grades.length === 0 && !canManage)
     return (
       <EmptyRecords>
@@ -114,6 +123,12 @@ export function EggPurchaseForm({
   return (
     <OperationForm<EggStockRequest>
       label="Record egg purchase"
+      disabled={!Number.isSafeInteger(eggs) || eggs <= 0}
+      onSaved={() => {
+        setSelected('');
+        setEggs(0);
+        setCost('');
+      }}
       schema={schema}
       submit={submit}
       makeRequest={(fields, submissionId) => ({
@@ -129,6 +144,8 @@ export function EggPurchaseForm({
       <ChoiceWithSetup
         name="gradeId"
         label="Egg grade"
+        selected={selected}
+        onSelect={setSelected}
         choices={grades}
         setup={
           canManage
@@ -142,26 +159,36 @@ export function EggPurchaseForm({
         }
       />
       <FormFieldLabel>
-        Supplier or source <Input name="sourceName" maxLength={120} required />
+        Supplier or source{' '}
+        <datalist id="sources">
+          {suppliers.map((s) => (
+            <option value={s} key={s} />
+          ))}
+        </datalist>
+        <Input name="sourceName" list="sources" maxLength={120} required />
       </FormFieldLabel>
       <FormField>
-        <DatePicker label="Purchase date" name="purchasedOn" required />
-      </FormField>
-      <FormFieldLabel>
-        Egg count{' '}
-        <Input
-          name="eggCount"
-          type="number"
-          min={1}
-          max={2147483647}
-          step={1}
+        <DatePicker
+          label="Purchase date"
+          name="purchasedOn"
+          defaultValue={currentFarmDate()}
           required
         />
-      </FormFieldLabel>
+      </FormField>
+      <EggQuantity label="Egg count" onCount={setEggs} />
+      <StockChange
+        add
+        label="Sellable at farm after receipt"
+        unit="eggs"
+        balance={grades.find((g) => g.id === selected)?.available}
+        quantity={String(eggs)}
+      />
+      {rate && <output>₹{rate} per egg</output>}
       <FormFieldLabel>
         Purchase cost (₹)
         <Input
           name="purchaseCost"
+          onChange={(e) => setCost(e.target.value)}
           inputMode="decimal"
           pattern="[0-9]+(\.[0-9]+)?"
           maxLength={40}
@@ -195,9 +222,12 @@ export function EggStorageForm({
     grade_id: string;
     location_id: string | null;
     stock_count: string;
+    farm_good_count: string;
+    purchased_count: string;
     farm_dirty_count: string;
   }[];
 }) {
+  const [eggs, setEggs] = useState(0);
   const [movement, setMovement] = useState(direction);
   const [grade, setGrade] = useState(selectedGrade ?? '');
   const [locationId, setLocationId] = useState(selectedLocation ?? '');
@@ -212,9 +242,14 @@ export function EggStorageForm({
       row.location_id === (sending ? null : selected?.id) &&
       row.grade_id === grade,
   );
+  const target = balances?.find(
+    (row) =>
+      row.location_id === (sending ? selected?.id : null) &&
+      row.grade_id === grade,
+  );
   const facility = selected?.name ?? 'Cold storage location';
-  const sourceName = sending ? 'Available at farm' : facility;
-  const destination = sending ? facility : 'Available at farm';
+  const sourceName = sending ? 'Farm' : facility;
+  const destination = sending ? facility : 'Farm';
   const quantity =
     balances && grade && (sending || selected)
       ? ((pool === 'dirty'
@@ -231,8 +266,15 @@ export function EggStorageForm({
   return (
     <OperationForm<EggStockRequest>
       label="Record stock movement"
-      disabled={!selected || !grade}
+      disabled={
+        !selected ||
+        !grade ||
+        eggs <= 0 ||
+        !Number.isSafeInteger(eggs) ||
+        (quantity !== undefined && BigInt(eggs) > BigInt(quantity))
+      }
       onSaved={() => {
+        setEggs(0);
         setMovement(direction);
         setGrade(selectedGrade ?? '');
         setLocationId(selectedLocation ?? '');
@@ -357,17 +399,34 @@ export function EggStorageForm({
           required
         />
       </FormField>
-      <FormFieldLabel>
-        Eggs to move
-        <Input
-          name="eggCount"
-          type="number"
-          min={1}
-          max={2147483647}
-          step={1}
-          required
-        />
-      </FormFieldLabel>
+      <EggQuantity label="Eggs to move" onCount={setEggs} />
+      {quantity !== undefined && selected && (
+        <>
+          <p className="col-span-full text-sm">
+            {sourceName} before transfer · {balance?.farm_good_count ?? '0'}{' '}
+            good farm eggs · {balance?.purchased_count ?? '0'} purchased ·{' '}
+            {balance?.farm_dirty_count ?? '0'} dirty or stained. The oldest
+            eligible receipts move first.
+          </p>
+          <StockChange
+            label={sourceName}
+            balance={quantity}
+            quantity={String(eggs)}
+            unit="eggs"
+          />
+          <StockChange
+            label={destination}
+            balance={
+              (pool === 'dirty'
+                ? target?.farm_dirty_count
+                : target?.stock_count) ?? '0'
+            }
+            add
+            quantity={String(eggs)}
+            unit="eggs"
+          />
+        </>
+      )}
     </OperationForm>
   );
 }

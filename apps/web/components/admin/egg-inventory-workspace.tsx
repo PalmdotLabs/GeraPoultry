@@ -1,3 +1,5 @@
+import { dayLabel } from './format';
+import { stockCounts, trays } from '@/lib/operations';
 import { WorkspaceOverlay } from './workspace-overlay';
 import {
   ArrowDownToLine,
@@ -164,7 +166,7 @@ export async function EggInventoryWorkspace({
       ) : entry ? (
         <EggRecordPanel headingId="receive-eggs" title="Purchase details">
           {canReadGrades ? (
-            purchaseForm(supabase, canManage)
+            purchaseForm(supabase, canManage, can('eggs.stock.read'))
           ) : (
             <p>
               Recording an egg purchase requires access to configured egg
@@ -239,9 +241,21 @@ function StockRows({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <strong className="text-sm">{row.grade_name}</strong>
             <span className="text-lg font-semibold tabular-nums">
-              {format.format(BigInt(row.stock_count))}
+              {format.format(stockCounts(row).physical)} eggs ·{' '}
+              {trays(stockCounts(row).physical)}
             </span>
           </div>
+          <p className="text-sm text-muted-foreground">
+            {location ? (
+              'Recover before sale'
+            ) : (
+              <strong className="text-primary">
+                {format.format(stockCounts(row).sellable)} sellable ·{' '}
+                {trays(stockCounts(row).sellable)}
+              </strong>
+            )}{' '}
+            · {format.format(BigInt(row.stock_count))} in counted stock
+          </p>
           <dl className="grid grid-cols-3 gap-1 text-xs text-muted-foreground">
             <div>
               <dt>Good farm</dt>
@@ -292,13 +306,21 @@ function StockHeading({
 }) {
   const Icon = cold ? Snowflake : Boxes;
   const total = rows.reduce(
-    (count, row) => count + BigInt(row.stock_count),
+    (count, row) => count + stockCounts(row).physical,
     0n,
   );
   return (
     <div className="flex flex-wrap items-center gap-3 bg-[var(--tone-wash)] p-4 text-[var(--tone-ink)]">
       <Icon className="size-5 shrink-0" aria-hidden="true" />
       <h3 className="text-sm font-semibold">{label}</h3>
+      {!cold && (
+        <strong>
+          {formatEggs.format(
+            rows.reduce((n, r) => n + stockCounts(r).sellable, 0n),
+          )}{' '}
+          sellable
+        </strong>
+      )}
       <p className="ml-auto text-2xl font-semibold tabular-nums">
         {formatEggs.format(total)}{' '}
         <span className="text-sm font-medium">eggs</span>
@@ -332,9 +354,9 @@ async function stockByGrade(db: FarmDatabase, canMove: boolean) {
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        Dirty or stained eggs are{' '}
-        {settings.data.include_dirty ? 'included in' : 'excluded from'} these
-        totals.
+        Physical totals include dirty or stained eggs. They cannot be sold and
+        are {settings.data.include_dirty ? 'included in' : 'excluded from'}{' '}
+        counted stock. Cold eggs must be recovered before sale.
       </p>
       {farmRows.length === 0 ? (
         <EmptyRecords>No egg grades have been configured.</EmptyRecords>
@@ -344,7 +366,7 @@ async function stockByGrade(db: FarmDatabase, canMove: boolean) {
             data-tone="gold"
             className="min-w-0 overflow-hidden rounded-xl border"
           >
-            <StockHeading label="Available at farm" rows={farmRows} />
+            <StockHeading label="Physically at farm" rows={farmRows} />
             <StockRows rows={farmRows} canMove={canMove} />
           </section>
           <section
@@ -470,12 +492,13 @@ async function stockMovements(db: FarmDatabase) {
     <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
       {movements.data.map((movement) => (
         <li key={movement.id}>
-          {movement.moved_on} ·{' '}
+          {dayLabel(movement.moved_on)} ·{' '}
           {gradeNames.get(movement.grade_id) ?? movement.grade_id} ·{' '}
           {movement.direction === 'store'
             ? `Sent to ${facilityNames.get(movement.location_id) ?? 'cold storage'}`
             : `Recovered to farm from ${facilityNames.get(movement.location_id) ?? 'cold storage'}`}{' '}
-          · {movement.egg_count} eggs · Farm {movement.farm_count} · Purchased{' '}
+          · #{movement.id.slice(0, 8)} · {movement.egg_count} eggs ·{' '}
+          {trays(movement.egg_count)} · Farm {movement.farm_count} · Purchased{' '}
           {movement.egg_count - movement.farm_count}
           {movement.dirty_count > 0 &&
             ` · Dirty or stained ${movement.dirty_count}`}
@@ -485,11 +508,37 @@ async function stockMovements(db: FarmDatabase) {
   );
 }
 
-async function purchaseForm(db: FarmDatabase, canManage: boolean) {
-  const grades = await loadGrades(db);
+async function purchaseForm(
+  db: FarmDatabase,
+  canManage: boolean,
+  showStock: boolean,
+) {
+  const [grades, suppliers, stock] = await Promise.all([
+    loadGrades(db),
+    db.from('suppliers').select('name').order('name'),
+    showStock ? loadStorageStock(db) : null,
+  ]);
+  const farm =
+    stock?.data && stock.data.length === stock.count
+      ? stock.data.filter((r) => r.location_id === null)
+      : null;
   if (grades.error) return <EggRecordsUnavailable />;
   return grades.data.length || canManage ? (
-    <EggPurchaseForm grades={grades.data} canManage={canManage} />
+    <EggPurchaseForm
+      suppliers={suppliers.data?.map((s) => s.name) ?? []}
+      grades={grades.data.map((g) => {
+        const row = farm?.find((r) => r.grade_id === g.id);
+        return {
+          ...g,
+          available: row
+            ? String(stockCounts(row).sellable)
+            : farm
+              ? '0'
+              : undefined,
+        };
+      })}
+      canManage={canManage}
+    />
   ) : (
     <SetupRequired
       canManage={canManage}
@@ -518,9 +567,10 @@ async function eggPurchases(db: FarmDatabase, canLoadGrades: boolean) {
     <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
       {purchases.data.map((row) => (
         <li key={row.id}>
-          {row.purchased_on} · {row.source_name} ·{' '}
+          {dayLabel(row.purchased_on)} · {row.source_name} ·{' '}
           {gradeNames.get(row.grade_id ?? '') ?? row.grade_id} · {row.egg_count}{' '}
-          eggs · ₹{row.purchase_cost}
+          eggs · {trays(row.egg_count)} · ₹{row.purchase_cost} · #
+          {row.id.slice(0, 8)}
         </li>
       ))}
     </ul>

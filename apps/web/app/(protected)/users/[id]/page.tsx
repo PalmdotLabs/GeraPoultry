@@ -23,7 +23,7 @@ export default async function UserDetailPage({
       <>
         <PageHeader
           title="User details"
-          description="Inspect Auth and profile state, activation, and assigned roles."
+          description="Review account status, activation, and assigned roles."
         />
         <AdminForbiddenState permission="users.read" />
       </>

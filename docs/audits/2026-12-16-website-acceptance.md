@@ -1,0 +1,38 @@
+# Website audit follow-up · 16 December 2026
+
+This is the local verification record for the six website phases. The [workflow decisions](../decisions/workflow-decision-register.md) and [approved scope](../README.md#source-of-truth) govern business rules. The external audit supplied usability findings. Earlier hosted checks are recorded [separately](2026-12-16-web-workflows.md).
+
+## What changed
+
+| Phase                            | Website changes                                                                                                                                                                                                                   | Check during the demo                                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 1 · Stock and transaction safety | Separate physical, counted, dirty, sellable and cold quantities. Full-width batch checks show shortages, capacity and ingredient cost estimates.                                                                                  | An infeasible recipe stays blocked. Changing its weight invalidates the preview.                                            |
+| 2 · Daily work                   | Compact dashboard, permission-based sections and shortcuts, overdue balances, missing layer collections, vaccinations, stage counts, ingredient warnings and mill stock.                                                          | Compare an administrator and a shed supervisor. Confirm that payment information stays private.                             |
+| 3 · Flocks and sheds             | Shed actions, source and destination counts, mortality preview, whole-flock stage warning, scheduled dose links, operator identity, explicit flock choice for mixed sheds, zero confirmation, repeated grades and draft recovery. | A shed-only entry stays separate from attributed production. Missing hen observations stay missing.                         |
+| 4 · Trading and purchasing       | Tray conversion, sale totals, optional previous rate, payment terms, stock and balance previews, overdue ageing, customer history, purchase register, unit prices, feed history filters, formula versions and expense totals.     | Compare the purchase, transfer, dispatch, receipt and tray histories against the same business day.                         |
+| 5 · Reports and administration   | Date presets, shorter record references, source links, role suggestions, named audit events, explicit reversal and replacement choices, linked effects and smaller-screen controls.                                               | Review a paid sale, including its stock, receipts, amount due and tray impact. No destructive action is selected initially. |
+| 6 · Regression and rehearsal     | Isolated database, synthetic accounts, Chrome walkthrough and build checks.                                                                                                                                                       | Use a disposable farm for the five scenarios below.                                                                         |
+
+## Guided rehearsal
+
+1. Register a flock and link the chick purchase. Move two birds, record one loss, check the stage warning and record a scheduled dose. Confirm the selected dose is now recorded.
+2. Enter two trays and four loose eggs. Save the draft, reload and restore it. Record another grade in the same shed and shift. Check an explicit zero, a shed-only record and a missing dated hen count independently.
+3. Receive ingredients and create a formula version. Attempt a batch larger than the stock allows, then check a feasible weight and post it. Issue feed and return unused feed. Compare the net issued quantity with the mill balance.
+4. Receive purchased eggs, move a quantity to a named facility and recover it. Sell one tray and two loose eggs for ₹5.25 each with seven days of credit. Dispatch one plastic tray. Reject an overpayment, collect ₹68 and verify ₹100 is still due on the ₹168 sale.
+5. As an administrator, review that sale and receipt, enter a reason and confirm the linked reversal. Check the reversal history. Correct a separate expense and verify its new value. Switch to the restricted worker to check direct links and API denials.
+
+## Test evidence
+
+- The repository suite passed 141 tests. It includes exact decimal arithmetic, date rollover, tray conversion, production capacity, reminder ageing and searches across multiple result pages.
+- PostgreSQL 17 applied 37 migrations to an empty local database. All 28 SQL test files and four two-session concurrency scripts passed. The feed estimate returned ₹1,280 for a 40 kg batch at ₹32/kg and rejected the shortage and unauthorized cases. The concurrency scripts cover administrator access, role assignment, expense corrections and medicine purchase corrections.
+- Chrome exercised 37 scenario groups over several runs against local Next.js, PostgREST and PostgreSQL. The local sign-in fixture supplied synthetic identities. Checks included all five purchase types, recipe and batch entry, both feed directions, egg and feed sales, stock transfer and recovery, dated counts, vaccinations, stage change, role creation, expense replacement and a linked reversal. Dropping the response after a successful collection write and retrying from the restored draft produced one record. A restricted worker's direct payment request returned HTTP 403.
+- All 88 Chrome URL checks passed, including 12 spending detail links. Each page loaded at 1280 × 870 and was resized to 390 × 844. Checks include page errors, load failures and horizontal page overflow. Keyboard checks cover opening and dismissing a selector, focus return and invalid numeric entry. Keyboard and device coverage is sampled. Outdoor readability and physical device testing remain open.
+
+- Web ESLint, TypeScript and the optimized Next.js build passed. The signed-in browser runs used the development server. They did not use client credentials or a hosted database.
+
+## Release boundaries
+
+- The new [read-only estimate migration](../../supabase/migrations/20261216133039_web_feed_cost_estimate.sql) has been tested locally. Apply it to the intended environment before relying on cost estimates there. The existing posting transaction remains authoritative.
+- No real messages, hosted writes, production release, GitHub push, client sign-off or mobile changes were part of this pass. Verify invitation and recovery delivery with a designated inbox and run a hosted smoke test after deployment. Check outdoor readability and touch operation on actual farm devices.
+- Draft recovery covers egg collection. No automatic background replay of money or inventory operations is enabled. The website uses in-app payment reminders. Confirm recipients and delivery channels before enabling external notifications.
+- Customer pricing remains agreed per sale. Previous rates require an explicit choice. No standing price schedule, automatic ledger-derived hen observations, new master-data lifecycle, environmental records, exports or new payment rules were introduced. Dirty eggs remain excluded from dispatch pending client confirmation. The hen-day denominator uses explicit observations for the date, flock and shed.

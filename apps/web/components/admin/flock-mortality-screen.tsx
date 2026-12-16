@@ -1,4 +1,5 @@
 'use client';
+import { currentFarmDate } from '@/lib/server/report-date';
 import Link from 'next/link';
 import { AdminTable } from '@/components/admin/admin-table';
 import {
@@ -67,6 +68,7 @@ export function FlockMortalityScreen({
   const path = returnTo ?? `/flocks/${flockId}/mortality`;
   const counts = useAdminData(countsResult, path);
   const sheds = useAdminData(shedsResult, path);
+  const [loss, setLoss] = useState(0);
   const [shedId, setShedId] = useState(sourceShed?.id ?? '');
   const [pending, setPending] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -114,6 +116,7 @@ export function FlockMortalityScreen({
       });
       attempt.current = null;
       form.reset();
+      setLoss(0);
       setShedId(sourceShed?.id ?? '');
       setSaved(true);
       counts.reload();
@@ -385,6 +388,7 @@ export function FlockMortalityScreen({
                       <DatePicker
                         id="mortality-date"
                         name="recordedDate"
+                        defaultValue={currentFarmDate()}
                         required
                       />
                     </FormField>
@@ -395,7 +399,8 @@ export function FlockMortalityScreen({
                         name="birdCount"
                         type="number"
                         min={1}
-                        max={sourceShed ? selected?.liveBirdCount : 2147483647}
+                        max={selected?.liveBirdCount}
+                        onChange={(e) => setLoss(+e.target.value)}
                         step={1}
                         required
                       />
@@ -416,6 +421,19 @@ export function FlockMortalityScreen({
                   </FormFields>
                 </FormSection>
                 <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+                  {selected && (
+                    <p
+                      className="rounded-lg bg-muted p-3 text-sm"
+                      role="status"
+                    >
+                      {loss > selected.liveBirdCount
+                        ? 'Loss exceeds birds in this shed.'
+                        : 'Live birds in this shed · ' +
+                          selected.liveBirdCount +
+                          ' → ' +
+                          (selected.liveBirdCount - loss)}
+                    </p>
+                  )}
                   <Button type="submit" disabled={pending || counts.loading}>
                     {pending ? 'Saving…' : 'Record mortality'}
                   </Button>

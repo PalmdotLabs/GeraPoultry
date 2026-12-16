@@ -157,13 +157,13 @@ export default async function Ledger({
                           })
                         }
                       >
-                        {row.id}
+                        Review #{row.id.slice(0, 8)}
                       </Link>
                     ) : (
-                      row.id
+                      '#' + row.id.slice(0, 8)
                     )}
                     {'sale_id' in row && row.sale_id !== row.id && (
-                      <p>Sale · {row.sale_id}</p>
+                      <p>Sale · #{row.sale_id.slice(0, 8)}</p>
                     )}
                   </td>
                 </tr>

@@ -133,8 +133,18 @@ function WorkspaceNavigation({
     },
     {
       label: 'Feed Mill',
-      href: '/feed-mill',
       links: [
+        can(
+          'purchases.read',
+          'feed.formulas.read',
+          'feed.formulas.manage',
+          'feed.production.read',
+          'feed.production.create',
+          'feed.distribution.read',
+          'feed.distribution.create',
+          'feed.sales.read',
+          'feed.sales.create',
+        ) && { href: '/feed-mill', label: 'Mill overview', icon: <Factory /> },
         can('purchases.read') && {
           href: '/ingredient-stock',
           label: 'Ingredient stock',
@@ -165,6 +175,11 @@ function WorkspaceNavigation({
     {
       label: 'Purchases',
       links: [
+        can('purchases.read') && {
+          href: '/purchases',
+          label: 'Purchase register',
+          icon: <ClipboardList />,
+        },
         purchases && {
           href: '/other-purchases',
           label: 'Purchase types',
@@ -211,6 +226,11 @@ function WorkspaceNavigation({
     {
       label: 'Reporting',
       links: [
+        isAdmin && {
+          href: '/corrections',
+          label: 'Corrections and reversals',
+          icon: <ClipboardList />,
+        },
         can(...reportPermissions) && {
           href: '/reports',
           label: 'Reports',
@@ -252,7 +272,7 @@ function WorkspaceNavigation({
   const visibleGroups = groups
     .map((group) => ({
       label: group.label,
-      href: 'href' in group ? group.href : undefined,
+
       links: group.links.filter((link) => link !== false),
     }))
     .filter(({ links }) => links.length);

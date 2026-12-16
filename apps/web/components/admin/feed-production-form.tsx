@@ -1,4 +1,5 @@
 'use client';
+import { calculate } from '@/lib/operations';
 import { useState, useTransition } from 'react';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
@@ -51,6 +52,20 @@ export function FeedProductionForm({
       ? preview.result
       : undefined;
 
+  const verified =
+    result?.rows?.length &&
+    result.rows.every((row) => row.availableKg !== undefined && !row.short);
+  const capacity = result?.rows?.every((row) => row.capacityKg !== undefined)
+    ? result.rows.reduce(
+        (min, row) =>
+          row.capacityKg &&
+          min &&
+          calculate(row.capacityKg, min, 'subtract')?.startsWith('-')
+            ? row.capacityKg
+            : min,
+        result.rows[0]?.capacityKg,
+      )
+    : undefined;
   function checkStock() {
     setPreview(undefined);
     startTransition(async () => {
@@ -79,6 +94,7 @@ export function FeedProductionForm({
   return (
     <OperationForm<FeedProductionRequest>
       label="Record feed batch"
+      disabled={canPreviewStock && (pending || !verified)}
       schema={feedProductionRequestSchema}
       submit={adminApi.recordFeedProduction}
       onSaved={() => {
@@ -138,7 +154,7 @@ export function FeedProductionForm({
       </FormFieldLabel>
       {canPreviewStock && (
         <section
-          className="grid min-w-0 gap-3 border-t pt-4"
+          className="col-span-full grid min-w-0 gap-3 border-t pt-4"
           aria-label="Ingredient stock preview"
         >
           <div>
@@ -151,12 +167,54 @@ export function FeedProductionForm({
               {pending ? 'Checking stock…' : 'Check ingredient stock'}
             </Button>
           </div>
+          {!result && !pending && (
+            <p className="text-sm">
+              Check stock for this formula and weight before recording
+              production.
+            </p>
+          )}
           {result?.error && (
             <FormFeedback tone="error">{result.error}</FormFeedback>
           )}
           {result?.rows && (
             <>
-              <AdminTable>
+              <div role="status" className="rounded-lg bg-muted p-3 text-sm">
+                <strong>
+                  {verified
+                    ? 'Enough stock for this batch'
+                    : capacity === undefined
+                      ? 'Stock unavailable. Check again.'
+                      : 'Insufficient ingredients'}
+                </strong>
+                {verified && result.canEstimate && (
+                  <p>
+                    {result.estimate
+                      ? 'Estimated ingredients · ₹' +
+                        result.estimate.total_cost +
+                        ' total · ₹' +
+                        result.estimate.cost_per_kg +
+                        '/kg. Moving weighted average. Final cost is calculated when saved.'
+                      : 'Ingredient estimate unavailable. Final cost is calculated when saved.'}
+                  </p>
+                )}
+                {capacity !== undefined && (
+                  <p>
+                    Maximum from current stock (rounded down to 1 g) ·{' '}
+                    {capacity} kg
+                  </p>
+                )}
+                {result.rows
+                  .filter((row) => row.short)
+                  .map((row) => (
+                    <p
+                      key={row.ingredientId}
+                      className="text-destructive wrap-anywhere"
+                    >
+                      {row.ingredientName} · short by {row.shortageKg} kg
+                    </p>
+                  ))}
+              </div>
+              <AdminTable aria-label="Ingredients for this batch">
                 <TableHeader>
                   <TableRow>
                     <TableHead scope="col">Ingredient</TableHead>

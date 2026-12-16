@@ -2,6 +2,10 @@
 
 **16 December 2026 update.** See [web corrections and reversals](../audits/2026-12-16-web-workflows.md) for current coverage and constraints. It supersedes the earlier correction and reversal gaps below where implemented.
 
+**Website entry and recovery.** The dashboard and stock views separate physical, counted and sellable quantities. The dispatch preview uses good farm eggs plus purchased eggs at the farm. A tray is 30 eggs. Plastic and paper dispatch quantities are entered separately. The customer and grade may have a price suggestion from the most recent 50 visible sales. The operator must choose or enter the agreed rate. Changing customer or grade clears it. Same-day, next-day and credit-day terms calculate a due date. Custom terms require a date. Payments remain separate receipts.
+
+Egg collection allows one browser-local draft per user and entry context (general or a particular shed). Restore the draft on the same browser, review the details and submit it explicitly. An unconfirmed request retains its submission ID. Retry unchanged or check history before discarding it. Local storage can be cleared or unavailable. On a shared device, finish or discard the draft before handing over the browser. Changing another stock or money form does not schedule an automatic upload.
+
 See [the workflow specification](../README.md#source-of-truth) §§2–3 and 7–9, and C-04/C-07 in the [decision register](../decisions/workflow-decision-register.md).
 
 | Workflow             | Source-backed behavior                                                                                                                                  | Acceptance                                                                                                        |

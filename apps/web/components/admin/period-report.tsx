@@ -1,3 +1,4 @@
+import { DatePresets } from '@/components/admin/date-presets';
 import { type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -74,6 +75,7 @@ export function PeriodFilters({
         {children}
         <Button type="submit">Apply filters</Button>
         <WorkspaceAction href={path}>Reset</WorkspaceAction>
+        <DatePresets />
       </form>
       {!range.valid ? (
         <FormFeedback tone="error">Choose valid dates in order.</FormFeedback>

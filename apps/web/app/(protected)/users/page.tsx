@@ -21,7 +21,7 @@ export default async function UsersPage({
       <>
         <PageHeader
           title="Users"
-          description="Review Auth identity, profile access, invitations, and assigned roles."
+          description="Review user access, invitations, and assigned roles."
         />
         <AdminForbiddenState permission="users.read" />
       </>

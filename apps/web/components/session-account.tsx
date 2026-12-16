@@ -57,7 +57,13 @@ export function SessionAccount({ session }: { session: Session }) {
                   aria-label="Effective permissions"
                 >
                   {session.permissions.map((permission) => (
-                    <li key={permission}>{permission}</li>
+                    <li
+                      className="capitalize"
+                      key={permission}
+                      title={permission}
+                    >
+                      {permission.replaceAll('.', ' · ').replaceAll('_', ' ')}
+                    </li>
                   ))}
                 </ul>
               ) : (

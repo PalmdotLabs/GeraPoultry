@@ -2,6 +2,8 @@
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormFieldLabel } from '@/components/admin/form-layout';
 import { Input } from '@/components/ui/input';
+import { EggQuantity, SaleTerms, StockChange } from './trade-fields';
+import { calculate } from '@/lib/operations';
 import { useState } from 'react';
 
 import {
@@ -71,15 +73,33 @@ export function CustomerForm({
 
 export function EggSaleForm({
   customers,
+  recent,
   grades,
   today,
   canManage,
 }: {
   customers: Choice[];
-  grades: Choice[];
+  grades: (Choice & { available: string; gradeName: string })[];
+  recent: {
+    customer_name: string;
+    grade_name: string;
+    unit_price: string | null;
+    sold_on: string;
+  }[];
   today: string;
   canManage?: boolean;
 }) {
+  const [customer, setCustomer] = useState('');
+  const [grade, setGrade] = useState('');
+  const [eggs, setEggs] = useState(0);
+  const [price, setPrice] = useState('');
+  const available = grades.find((g) => g.id === grade)?.available;
+  const previous = recent.find(
+    (row) =>
+      row.customer_name === customers.find((c) => c.id === customer)?.name &&
+      row.grade_name === grades.find((g) => g.id === grade)?.gradeName,
+  );
+  const amount = calculate(String(eggs), price, 'price');
   if (!grades.length || (!customers.length && !canManage))
     return (
       <EmptyRecords>
@@ -89,6 +109,17 @@ export function EggSaleForm({
   return (
     <OperationForm<EggSalesRequest>
       label="Record egg sale"
+      disabled={
+        eggs <= 0 ||
+        !Number.isSafeInteger(eggs) ||
+        (available != null && BigInt(eggs) > BigInt(available))
+      }
+      onSaved={() => {
+        setCustomer('');
+        setGrade('');
+        setEggs(0);
+        setPrice('');
+      }}
       schema={schema}
       submit={submit}
       makeRequest={(f, submissionId) => ({
@@ -108,6 +139,11 @@ export function EggSaleForm({
       <ChoiceWithSetup
         name="customer"
         label="Customer"
+        selected={customer}
+        onSelect={(id) => {
+          setCustomer(id);
+          setPrice('');
+        }}
         choices={customers}
         setup={
           canManage
@@ -118,10 +154,55 @@ export function EggSaleForm({
             : undefined
         }
       />
-      <Choose name="grade" label="Grade" choices={grades} />
-      <DateField name="soldOn" label="Sale date" today={today} />
-      <CountField name="eggCount" label="Egg quantity" />
-      <DecimalField name="unitPrice" label="Price per egg (₹)" />
+      <Choose
+        name="grade"
+        label="Grade"
+        choices={grades}
+        selected={grade}
+        onSelect={(v) => {
+          setGrade(v);
+          setPrice('');
+        }}
+      />
+      <SaleTerms today={today} />
+      <EggQuantity label="Egg quantity" onCount={setEggs} />
+      <FormFieldLabel>
+        Agreed price per egg (₹)
+        <Input
+          name="unitPrice"
+          inputMode="decimal"
+          pattern="[0-9]+(\.[0-9]+)?"
+          maxLength={40}
+          required
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+        />
+      </FormFieldLabel>
+      {previous?.unit_price && (
+        <button
+          type="button"
+          className="text-left text-sm text-primary underline"
+          onClick={() => setPrice(previous.unit_price ?? '')}
+        >
+          Use previous price · ₹{previous.unit_price} per egg for this customer
+          and grade on {previous.sold_on}
+        </button>
+      )}
+      {amount && (
+        <output className="text-lg font-semibold self-center">
+          Sale total · ₹{amount}
+        </output>
+      )}
+      <StockChange
+        balance={available}
+        label="Sellable after sale"
+        quantity={String(eggs)}
+        unit="eggs"
+      />
+      <p className="col-span-full text-sm">
+        Enter actual packaging separately. Dispatch counts do not change the
+        number of eggs sold.
+      </p>
       <CountField
         name="plasticTrayCount"
         label="Plastic trays dispatched"
@@ -132,11 +213,6 @@ export function EggSaleForm({
         label="Paper trays dispatched"
         allowZero
       />
-      <FormFieldLabel>
-        Payment terms
-        <Input name="terms" required maxLength={120} />
-      </FormFieldLabel>
-      <DateField name="dueOn" label="Due date" />
     </OperationForm>
   );
 }
@@ -146,10 +222,16 @@ export function SalePaymentForm({
   today,
   selectedSale,
 }: {
-  sales: (Choice & { outstanding: string })[];
+  sales: (Choice & {
+    outstanding: string;
+    paid: string;
+    total: string;
+    due: string;
+  })[];
   selectedSale?: string;
   today: string;
 }) {
+  const [amount, setAmount] = useState('');
   const [saleId, setSaleId] = useState(selectedSale ?? '');
   const sale = sales.find(({ id }) => id === saleId);
   if (!sales.length)
@@ -161,7 +243,14 @@ export function SalePaymentForm({
   return (
     <OperationForm<EggSalesRequest>
       label="Record payment"
-      onSaved={() => setSaleId(selectedSale ?? '')}
+      disabled={
+        !!sale &&
+        calculate(sale.outstanding, amount, 'subtract')?.startsWith('-')
+      }
+      onSaved={() => {
+        setSaleId(selectedSale ?? '');
+        setAmount('');
+      }}
       schema={schema}
       submit={submit}
       makeRequest={(f, submissionId) => ({
@@ -188,11 +277,25 @@ export function SalePaymentForm({
       )}
       {sale && (
         <p className="col-span-full rounded-md bg-muted p-3 text-sm">
-          Outstanding <strong>₹{sale.outstanding}</strong>
+          Sale ₹{sale.total} · Paid ₹{sale.paid} · Due {sale.due} · Outstanding{' '}
+          <strong>₹{sale.outstanding}</strong>
         </p>
       )}
       <DateField name="paidOn" label="Payment date" today={today} />
-      <DecimalField name="amount" label="Payment amount (₹)" cents />
+      <DecimalField
+        name="amount"
+        label="Payment amount (₹)"
+        cents
+        onAmount={setAmount}
+      />
+      {sale && amount && (
+        <StockChange
+          label="Balance after receipt"
+          balance={sale.outstanding}
+          quantity={amount}
+          unit="INR"
+        />
+      )}
     </OperationForm>
   );
 }
@@ -210,6 +313,7 @@ export function PlasticTrayForm({
   selectedCustomer?: string;
   balances?: { customer_id: string; outstanding: string }[];
 }) {
+  const [returned, setReturned] = useState('');
   const [customerId, setCustomerId] = useState(selectedCustomer ?? '');
   const balance = balances?.find((row) => row.customer_id === customerId);
   if (!customers.length)
@@ -225,7 +329,11 @@ export function PlasticTrayForm({
   return (
     <OperationForm<EggSalesRequest>
       label="Record plastic tray activity"
-      onSaved={() => setCustomerId(selectedCustomer ?? '')}
+      disabled={!!balance && Number(returned) > Number(balance.outstanding)}
+      onSaved={() => {
+        setCustomerId(selectedCustomer ?? '');
+        setReturned('');
+      }}
       schema={schema}
       submit={submit}
       makeRequest={(f, submissionId) => ({
@@ -256,7 +364,23 @@ export function PlasticTrayForm({
       )}
       <Choose name="kind" label="Tray activity" choices={kinds} />
       <DateField name="recordedOn" label="Tray activity date" today={today} />
-      <CountField name="quantity" label="Plastic tray quantity" />
+      <FormFieldLabel>
+        Plastic tray quantity
+        <Input
+          name="quantity"
+          type="number"
+          required
+          min={1}
+          max={balance?.outstanding}
+          onChange={(e) => setReturned(e.target.value)}
+        />
+      </FormFieldLabel>
+      <StockChange
+        label="Outstanding after activity"
+        balance={balance?.outstanding}
+        quantity={returned}
+        unit="trays"
+      />
     </OperationForm>
   );
 }

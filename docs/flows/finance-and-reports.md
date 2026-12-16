@@ -24,7 +24,9 @@ On 10 December 2026, hosted-development Chrome rejected a same-amount correction
 
 In **Egg sales** or **Feed distribution**, authorized users record a payment against one posted sale. Payments may be partial and are recorded to two decimal places. A payment date can be the sale date or later. The server rejects a payment above the outstanding balance. The receivables section shows outstanding amounts by customer, open sales with due dates and paid amounts, and recent payments. Open balances are overdue from the day after the recorded due date in the farm calendar.
 
-Payment allocation across sales, refunds and reminder delivery remain open. See C-09 for erroneous postings.
+The **Payment reminders** section on the dashboard and in Receivables shows open egg and feed sales due today or overdue in Asia/Kolkata. It requires `receivables.read`. Select a reminder to see the matching sales, then filter by sale type. The totals count sales and sum their remaining balances. **Show all due dates** brings future balances back into view. Only users with `payments.create` can record payments.
+
+Reminders are calculated on page load and after payment submission. Partial payments reduce the balance. Settled and reversed sales disappear. Reversing a receipt restores any balance still due. The website sends no customer messages or Android push notifications. Cross-sale payment allocation and refunds remain open. See C-09 for erroneous postings.
 
 Hosted Chrome verified that ₹50.00 and ₹25.75 in payments on a ₹183.75 sale left ₹108.00 outstanding. It also verified overdue display and excessive payment rejection. Competing payments in disposable PostgreSQL could not exceed the balance.
 

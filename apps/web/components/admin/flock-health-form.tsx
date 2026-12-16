@@ -1,4 +1,5 @@
 'use client';
+import { currentFarmDate } from '@/lib/server/report-date';
 
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { Label } from '@/components/ui/label';
@@ -39,19 +40,26 @@ export function VaccinationForm({
   sheds,
   vaccines,
   schedules = [],
+  initialDose,
   fixedShed,
 }: {
   flockId?: string;
   fixedShed?: NamedRecord;
   sheds: NamedRecord[];
   vaccines: NamedRecord[];
+  initialDose?: string;
   schedules?: { id: string; vaccine_id: string; dose_label: string }[];
 }) {
-  const [vaccineId, setVaccineId] = useState('');
+  const selected = schedules.find((s) => s.id === initialDose);
+  const [vaccineId, setVaccineId] = useState(selected?.vaccine_id ?? '');
+  const [scheduleId, setScheduleId] = useState(selected?.id ?? '');
   return (
     <FlockHealthForm
       label="Record vaccination"
-      onSaved={() => setVaccineId('')}
+      onSaved={() => {
+        setVaccineId('');
+        setScheduleId('');
+      }}
       makeRequest={(fields, submissionId) => ({
         action: 'vaccination',
         flockId,
@@ -71,7 +79,10 @@ export function VaccinationForm({
           name="vaccineId"
           required
           value={vaccineId}
-          onValueChange={setVaccineId}
+          onValueChange={(id) => {
+            setVaccineId(id);
+            setScheduleId('');
+          }}
           placeholder="Choose a vaccine"
         >
           {vaccines.map(({ id, name }) => (
@@ -88,7 +99,8 @@ export function VaccinationForm({
             id="health-scheduleId"
             name="scheduleId"
             key={vaccineId}
-            defaultValue=""
+            value={scheduleId}
+            onValueChange={setScheduleId}
             allowEmpty
             placeholder="Unscheduled vaccination"
           >
@@ -102,6 +114,14 @@ export function VaccinationForm({
           </FormSelect>{' '}
         </FormField>
       )}
+      <p
+        role="status"
+        className="col-span-full rounded-lg bg-muted p-3 text-sm"
+      >
+        {scheduleId
+          ? 'Scheduled dose · This will mark the selected flock dose as recorded. Check coverage before saving.'
+          : 'Unscheduled vaccination · Does not complete a scheduled flock dose.'}
+      </p>
       {fixedShed ? (
         <FormFieldLabel>
           Shed <Input value={fixedShed.name} readOnly />
@@ -130,7 +150,12 @@ export function VaccinationForm({
         )
       )}
       <FormField>
-        <DatePicker label="Vaccination date" name="date" required />
+        <DatePicker
+          label="Vaccination date"
+          defaultValue={currentFarmDate()}
+          name="date"
+          required
+        />
       </FormField>
       <FormFieldLabel>
         Remarks (optional) <Input name="remarks" maxLength={500} />
@@ -154,6 +179,10 @@ export function StageForm({ flockId }: { flockId: string }) {
         submissionId,
       })}
     >
+      <p className="col-span-full text-sm">
+        Changing the stage affects the entire flock, including birds in other
+        sheds.
+      </p>
       <FlockStageField
         label="New stage"
         required

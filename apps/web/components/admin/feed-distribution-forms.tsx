@@ -1,4 +1,6 @@
 'use client';
+import { SaleTerms, StockChange } from './trade-fields';
+import { calculate } from '@/lib/operations';
 import { useState } from 'react';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormFieldLabel } from '@/components/admin/form-layout';
@@ -47,15 +49,17 @@ export function FeedShedMovementForm({
     net_transferred_kg: string | null;
   }[];
 }) {
+  const [kg, setKg] = useState('');
   const [direction, setDirection] = useState<string>(selectedDirection ?? '');
   const [formula, setFormula] = useState(selectedFormula ?? '');
   const [shed, setShed] = useState(fixedShed?.id ?? selectedShed ?? '');
   const millBalance = millBalances?.find(
     (row) => row.id === formula,
   )?.quantity_kg;
-  const shedTotal = shedTotals?.find(
-    (row) => row.formula_id === formula && row.shed_id === shed,
-  )?.net_transferred_kg;
+  const shedTotal =
+    shedTotals?.find(
+      (row) => row.formula_id === formula && row.shed_id === shed,
+    )?.net_transferred_kg ?? (shedTotals && formula && shed ? '0' : undefined);
   if (!formulas.length || !sheds.length)
     return (
       <EmptyRecords>
@@ -65,7 +69,13 @@ export function FeedShedMovementForm({
   return (
     <OperationForm<FeedDistributionRequest>
       label="Record feed movement"
+      disabled={calculate(
+        (direction === 'return' ? shedTotal : millBalance) ?? '',
+        kg,
+        'subtract',
+      )?.startsWith('-')}
       onSaved={() => {
+        setKg('');
         setDirection(selectedDirection ?? '');
         setFormula(selectedFormula ?? '');
         setShed(fixedShed?.id ?? selectedShed ?? '');
@@ -124,7 +134,29 @@ export function FeedShedMovementForm({
         </p>
       )}
       <DateField name="date" label="Movement date" today={today} />
-      <DecimalField name="quantity" label="Movement weight (kg)" />
+      <DecimalField
+        name="quantity"
+        label="Movement weight (kg)"
+        onAmount={setKg}
+      />
+      {direction && (
+        <StockChange
+          label="Mill after movement"
+          balance={millBalance}
+          quantity={kg}
+          unit="kg"
+          add={direction === 'return'}
+        />
+      )}
+      {direction && shed && formula && (
+        <StockChange
+          label="Net issued to shed · assumed consumed unless returned"
+          balance={shedTotal ?? (shedTotals ? '0' : null)}
+          quantity={kg}
+          unit="kg"
+          add={direction === 'transfer'}
+        />
+      )}
     </OperationForm>
   );
 }
@@ -135,11 +167,16 @@ export function FeedSaleForm({
   today,
   canManage,
 }: {
-  formulas: Choice[];
+  formulas: (Choice & { available: string })[];
   customers: Choice[];
   today: string;
   canManage?: boolean;
 }) {
+  const [formula, setFormula] = useState('');
+  const [qty, setQty] = useState('');
+  const [price, setPrice] = useState('');
+  const available = formulas.find((f) => f.id === formula)?.available;
+  const amount = calculate(qty, price, 'price');
   if (!formulas.length || (!customers.length && !canManage))
     return (
       <EmptyRecords>
@@ -149,6 +186,12 @@ export function FeedSaleForm({
   return (
     <OperationForm<FeedDistributionRequest>
       label="Record feed sale"
+      disabled={calculate(available ?? '', qty, 'subtract')?.startsWith('-')}
+      onSaved={() => {
+        setFormula('');
+        setQty('');
+        setPrice('');
+      }}
       schema={schema}
       submit={submit}
       makeRequest={(fields, submissionId) => ({
@@ -176,15 +219,31 @@ export function FeedSaleForm({
             : undefined
         }
       />
-      <Choose name="formula" label="Feed formula" choices={formulas} />
-      <DateField name="soldOn" label="Sale date" today={today} />
-      <DecimalField name="quantity" label="Sale weight (kg)" />
-      <DecimalField name="price" label="Price per kg (₹)" />
-      <FormFieldLabel>
-        Payment terms
-        <Input name="terms" required maxLength={120} />
-      </FormFieldLabel>
-      <DateField name="dueOn" label="Due date" />
+      <Choose
+        name="formula"
+        label="Feed formula"
+        choices={formulas}
+        selected={formula}
+        onSelect={setFormula}
+      />
+      <SaleTerms today={today} />
+      <DecimalField
+        name="quantity"
+        label="Sale weight (kg)"
+        onAmount={setQty}
+      />
+      <DecimalField name="price" label="Price per kg (₹)" onAmount={setPrice} />
+      {amount && (
+        <output className="text-lg font-semibold">
+          Sale total · ₹{amount}
+        </output>
+      )}
+      <StockChange
+        label="Mill after sale"
+        balance={available}
+        quantity={qty}
+        unit="kg"
+      />
     </OperationForm>
   );
 }

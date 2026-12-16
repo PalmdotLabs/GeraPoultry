@@ -17,6 +17,20 @@ export function SettingsDirectory({
       icon: Sprout,
       tone: undefined,
       links: [
+        can('farm.setup.read') && { href: '/farm-setup/sheds', label: 'Sheds' },
+        can('farm.setup.read') && {
+          href: '/farm-setup/breeds',
+          label: 'Breeds',
+        },
+        can('farm.setup.read') &&
+          (can('eggs.collection.read') || can('eggs.collection.create')) && {
+            href: '/farm-setup/egg-grades',
+            label: 'Egg grades',
+          },
+        isAdmin && {
+          href: '/farm-setup/cold-storage-locations',
+          label: 'Cold storage locations',
+        },
         isAdmin && { href: '/settings/ingredients', label: 'Ingredients' },
         isAdmin && { href: '/settings/medicines', label: 'Medicines' },
         isAdmin && {
@@ -47,11 +61,6 @@ export function SettingsDirectory({
       icon: ShieldCheck,
       tone: 'blue',
       links: [
-        !isAdmin &&
-          can('farm.setup.read') && {
-            href: '/farm-setup',
-            label: 'Farm setup',
-          },
         !isAdmin && can('users.read') && { href: '/users', label: 'Users' },
         !isAdmin && can('roles.read') && { href: '/roles', label: 'Roles' },
         !isAdmin &&

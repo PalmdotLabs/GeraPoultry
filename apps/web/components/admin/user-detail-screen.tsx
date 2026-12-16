@@ -211,7 +211,7 @@ export function UserDetailScreen({
     <>
       <PageHeader
         title={data?.user.displayName ?? 'User details'}
-        description="Inspect Auth and profile state, then save activation and role assignments independently."
+        description="Review account status, then save activation and role assignments independently."
         actions={
           <Button asChild variant="outline">
             <Link href="/users">Back to users</Link>

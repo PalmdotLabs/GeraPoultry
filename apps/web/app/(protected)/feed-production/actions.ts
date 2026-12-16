@@ -65,7 +65,23 @@ export async function checkFeedBatchStock(input: {
       id && quantity_kg !== null ? [[id, quantity_kg] as const] : [],
     ),
   );
-  return {
-    rows: previewFeedBatch(producedKg, basisKg, composition.data, balances),
-  };
+  const rows = previewFeedBatch(
+    producedKg,
+    basisKg,
+    composition.data,
+    balances,
+  );
+  const canEstimate = access.session.permissions.includes(
+    'feed.production.read',
+  );
+  const estimate =
+    canEstimate && rows.every((r) => !r.short && r.availableKg !== undefined)
+      ? await access.supabase
+          .rpc('estimate_feed_cost', {
+            p_version: formulaVersionId,
+            p_kg: producedKg,
+          })
+          .maybeSingle()
+      : null;
+  return { rows, estimate: estimate?.data, canEstimate };
 }

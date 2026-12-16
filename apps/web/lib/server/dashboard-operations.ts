@@ -45,6 +45,11 @@ export async function readDashboardHarvest(client: Client, today: string) {
   });
   const rows = await readShedEggs(client, { from: dates[0], to: today });
   const totals = new Map<string, bigint>();
+  const attributed = new Set(
+    rows
+      .filter((r) => r.collection_date === today && r.flock_id)
+      .map((r) => r.flock_id + '/' + r.shed_id),
+  );
   for (const { collection_date, total_egg_count } of rows) {
     if (total_egg_count === null)
       throw new Error('Collection total is missing.');
@@ -53,7 +58,11 @@ export async function readDashboardHarvest(client: Client, today: string) {
       (totals.get(collection_date) ?? 0n) + BigInt(total_egg_count),
     );
   }
-  return dates.map((date) => ({ date, eggs: totals.get(date) ?? null }));
+  return dates.map((date) => ({
+    date,
+    eggs: totals.get(date) ?? null,
+    attributed: date === today ? attributed : undefined,
+  }));
 }
 
 export async function readDashboardLayers(
@@ -71,9 +80,8 @@ export async function readDashboardLayers(
   }
 
   const flockIds = [...liveByFlock.keys()];
-  let birdsInLayers = 0n;
-  let unstaged = 0;
-  const layers: string[] = [];
+  const layers = new Set<string>();
+  const byStage = new Map<string, bigint>();
   for (let index = 0; index < flockIds.length; index += 10) {
     const stages = await Promise.all(
       flockIds.slice(index, index + 10).map(async (id) => ({
@@ -82,14 +90,21 @@ export async function readDashboardLayers(
       })),
     );
     for (const { id, stage } of stages) {
-      if (!stage) unstaged += 1;
+      const key = stage?.trim() || 'Unassigned';
+      byStage.set(key, (byStage.get(key) ?? 0n) + (liveByFlock.get(id) ?? 0n));
       if (stage?.trim().toLowerCase() === 'layers') {
-        layers.push(id);
-        birdsInLayers += liveByFlock.get(id) ?? 0n;
+        layers.add(id);
       }
     }
   }
-  return { birds: birdsInLayers, layers, unstaged };
+  return {
+    total: [...liveByFlock.values()].reduce((a, b) => a + b, 0n),
+
+    byStage,
+    placements: (await birds).filter(
+      (b) => layers.has(b.flock_id) && b.live_bird_count > 0,
+    ),
+  };
 }
 
 export async function readDashboardVaccineReminders(

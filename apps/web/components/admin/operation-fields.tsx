@@ -66,16 +66,19 @@ export function DecimalField({
   name,
   label,
   cents = false,
+  onAmount,
 }: {
   name: string;
   label: string;
   cents?: boolean;
+  onAmount?: (value: string) => void;
 }) {
   return (
     <FormFieldLabel>
       {label}
       <Input
         name={name}
+        onChange={(e) => onAmount?.(e.target.value)}
         inputMode="decimal"
         pattern={cents ? '[0-9]+(\\.[0-9]{1,2})?' : '[0-9]+(\\.[0-9]+)?'}
         maxLength={40}

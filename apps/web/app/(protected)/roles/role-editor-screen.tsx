@@ -452,7 +452,7 @@ export function RoleEditorScreen({
               >
                 <div className="grid min-w-0 gap-4 sm:grid-cols-2">
                   <FormField>
-                    <Label htmlFor="role-code">Role code</Label>
+                    <Label htmlFor="role-code">Role identifier</Label>
                     <Input
                       id="role-code"
                       name="code"
@@ -481,7 +481,7 @@ export function RoleEditorScreen({
                     >
                       {mode === 'edit'
                         ? 'The role code is immutable.'
-                        : 'Use 2–40 characters of lower snake case, for example records_viewer.'}
+                        : 'Suggested from the role name. Use lowercase letters, numbers and underscores.'}
                     </p>
                   </FormField>
                   <FormField>
@@ -493,6 +493,11 @@ export function RoleEditorScreen({
                       value={name}
                       onChange={(event) => {
                         clearMutationFeedback();
+                        if (
+                          mode === 'create' &&
+                          (!code || code === roleIdentifier(name))
+                        )
+                          setCode(roleIdentifier(event.target.value));
                         setName(event.target.value);
                       }}
                       required
@@ -536,32 +541,73 @@ export function RoleEditorScreen({
                     Select only the access this role needs. Empty permission
                     sets are allowed.
                   </p>
+                  {mode === 'create' && (
+                    <div className="grid gap-2 rounded-lg border p-3">
+                      <strong>Start with a suggested selection</strong>
+                      <p className="text-sm">
+                        Choose a starting point, then review each permission.
+                        Selecting one replaces the current selection. Website
+                        access is separate.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {Object.entries(roleSuggestions).map(
+                          ([label, grants]) => (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={pending !== null}
+                              key={label}
+                              onClick={() => {
+                                clearMutationFeedback();
+                                setSelectedPermissions(
+                                  new Set(
+                                    data.permissions
+                                      .filter((p) => grants.includes(p.code))
+                                      .map((p) => p.id),
+                                  ),
+                                );
+                              }}
+                            >
+                              {label}
+                            </Button>
+                          ),
+                        )}
+                      </div>
+                    </div>
+                  )}
                   {data.permissions.length ? (
                     <div className="grid min-w-0 gap-2 sm:grid-cols-2">
-                      {data.permissions.map((permission) => (
-                        <Label
-                          className="flex min-w-0 items-start gap-3 rounded-md border p-3 text-sm"
-                          key={permission.id}
-                          htmlFor={`permission-${permission.id}`}
-                        >
-                          <Checkbox
-                            className="mt-0.5"
-                            id={`permission-${permission.id}`}
-                            checked={selectedPermissions.has(permission.id)}
-                            onCheckedChange={() =>
-                              togglePermission(permission.id)
-                            }
-                          />
-                          <span className="grid min-w-0 gap-1 [&_small]:text-muted-foreground">
-                            <strong>{permission.name}</strong>
-                            <code>{permission.code}</code>
-                            <span>
-                              {permission.description ||
-                                'No description provided'}
+                      {data.permissions
+                        .toSorted((a, b) => a.code.localeCompare(b.code))
+                        .map((permission) => (
+                          <Label
+                            className="flex min-w-0 items-start gap-3 rounded-md border p-3 text-sm"
+                            key={permission.id}
+                            htmlFor={`permission-${permission.id}`}
+                          >
+                            <Checkbox
+                              className="mt-0.5"
+                              id={`permission-${permission.id}`}
+                              checked={selectedPermissions.has(permission.id)}
+                              onCheckedChange={() =>
+                                togglePermission(permission.id)
+                              }
+                            />
+                            <span className="grid min-w-0 gap-1 [&_small]:text-muted-foreground">
+                              <strong>{permission.name}</strong>
+                              <span className="text-xs capitalize text-muted-foreground">
+                                {permission.code
+                                  .split('.')
+                                  .slice(0, -1)
+                                  .join(' ')}
+                              </span>
+                              <span>
+                                {permission.description ||
+                                  'No description provided'}
+                              </span>
                             </span>
-                          </span>
-                        </Label>
-                      ))}
+                          </Label>
+                        ))}
                     </div>
                   ) : (
                     <p className="text-sm text-muted-foreground">
@@ -671,3 +717,41 @@ export function RoleEditorScreen({
     </>
   );
 }
+
+function roleIdentifier(name: string) {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^[^a-z]+/, '')
+    .slice(0, 40);
+}
+const roleSuggestions: Record<string, string[]> = {
+  'Shed supervisor': [
+    'farm.setup.read',
+    'flocks.read',
+    'eggs.collection.read',
+    'eggs.collection.create',
+    'flocks.mortality.create',
+    'flocks.vaccination.create',
+  ],
+  'Feed mill': [
+    'feed.formulas.read',
+    'feed.production.read',
+    'feed.production.create',
+    'feed.distribution.read',
+    'feed.distribution.create',
+  ],
+  Inventory: [
+    'farm.setup.read',
+    'purchases.read',
+    'eggs.stock.read',
+    'trays.read',
+  ],
+  Accounts: [
+    'expenses.read',
+    'receivables.read',
+    'payments.create',
+    'purchases.read',
+  ],
+};

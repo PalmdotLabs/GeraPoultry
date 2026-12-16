@@ -1,4 +1,7 @@
 'use client';
+import { calculate } from '@/lib/operations';
+import { currentFarmDate } from '@/lib/server/report-date';
+import { useState } from 'react';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormField, FormFieldLabel } from '@/components/admin/form-layout';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -92,6 +95,10 @@ export function IngredientPurchaseForm({
   suppliers: NamedRecord[];
   selectedIngredient?: string;
 }) {
+  const [qty, setQty] = useState('');
+  const [cost, setCost] = useState('');
+  const rate = calculate(cost, qty, 'rate');
+
   if (ingredients.length === 0 || suppliers.length === 0)
     return (
       <EmptyRecords>
@@ -102,6 +109,10 @@ export function IngredientPurchaseForm({
   return (
     <OperationForm<IngredientPurchaseRequest>
       label="Record purchase"
+      onSaved={() => {
+        setQty('');
+        setCost('');
+      }}
       schema={schema}
       submit={submit}
       makeRequest={(fields, submissionId) => ({
@@ -147,12 +158,18 @@ export function IngredientPurchaseForm({
         </FormSelect>{' '}
       </FormField>
       <FormField>
-        <DatePicker label="Purchase date" name="purchasedOn" required />
+        <DatePicker
+          label="Purchase date"
+          name="purchasedOn"
+          defaultValue={currentFarmDate()}
+          required
+        />
       </FormField>
       <FormFieldLabel>
         Quantity (kg)
         <Input
           name="quantityKg"
+          onChange={(e) => setQty(e.target.value)}
           inputMode="decimal"
           pattern="[0-9]+(\.[0-9]+)?"
           required
@@ -163,12 +180,14 @@ export function IngredientPurchaseForm({
         Total purchase cost (₹)
         <Input
           name="purchaseCost"
+          onChange={(e) => setCost(e.target.value)}
           inputMode="decimal"
           pattern="[0-9]+(\.[0-9]+)?"
           required
           maxLength={40}
         />
       </FormFieldLabel>
+      {rate && <output>Purchase rate · ₹{rate} per kg</output>}{' '}
     </OperationForm>
   );
 }

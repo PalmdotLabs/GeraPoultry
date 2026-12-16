@@ -45,6 +45,7 @@ export function OperationForm<Input, Result = unknown>({
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
   const [saved, setSaved] = useState(false);
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -77,7 +78,10 @@ export function OperationForm<Input, Result = unknown>({
     try {
       const record = await submit(result.data);
       attempt.current = null;
-      if (reset) form.reset();
+      if (reset) {
+        form.reset();
+        setRevision((n) => n + 1);
+      }
       onSaved?.(record, result.data);
       overlay?.saved(
         typeof savedMessage === 'function'
@@ -126,7 +130,7 @@ export function OperationForm<Input, Result = unknown>({
       )}
       <FormSection disabled={pending}>
         <legend className="sr-only">{label}</legend>
-        <FormFields>{children}</FormFields>
+        <FormFields key={revision}>{children}</FormFields>
         <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
           {overlay && (
             <Button type="button" variant="outline" onClick={overlay.cancel}>

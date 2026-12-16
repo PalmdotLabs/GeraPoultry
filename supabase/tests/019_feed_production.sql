@@ -37,6 +37,12 @@ begin
   blend := public.record_feed_formula_version('Production Blend','3',
     jsonb_build_array(jsonb_build_object('ingredientId',maize,'quantityKg','2'),
       jsonb_build_object('ingredientId',supplement,'quantityKg','1')),gen_random_uuid(),gen_random_uuid());
+  if not exists (select from public.estimate_feed_cost(formula,'40') where total_cost='1280.00' and cost_per_kg='32.00')
+    or exists (select from public.estimate_feed_cost(blend,'1'))
+    or exists (select from public.estimate_feed_cost(formula,'151'))
+    or exists (select from public.estimate_feed_cost(formula,'0')) then
+    raise exception 'Expected weighted estimate only for feasible positive batches';
+  end if;
   batch := public.record_feed_batch(formula,'2026-11-27','40',submission,gen_random_uuid());
   if not exists (select 1 from public.feed_batch_history where id=batch and produced_kg='40'
      and ingredient_cost='1280.00' and cost_per_kg='32.00')
@@ -83,6 +89,9 @@ begin
   end if;
 
   perform set_config('request.jwt.claims','{"sub":"d6000000-0000-4000-8000-000000000002"}',true);
+  if exists (select from public.estimate_feed_cost(formula,'1')) then
+    raise exception 'A production reader without purchase or entry permissions could estimate costs';
+  end if;
   if not exists (select 1 from public.feed_batch_history where id=batch)
     or exists (select 1 from public.feed_ingredient_stock where id=maize) then
     raise exception 'Reader permissions are incorrect';

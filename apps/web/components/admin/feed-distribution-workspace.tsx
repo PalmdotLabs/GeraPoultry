@@ -1,3 +1,10 @@
+import { dayLabel } from './format';
+import { DatePresets } from './date-presets';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { FormField, FormFieldLabel } from './form-layout';
+import { reportDateSchema } from '@poultry/validation';
 import { WorkspaceOverlay } from './workspace-overlay';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
@@ -27,6 +34,10 @@ export async function FeedDistributionWorkspace({
     formula?: string;
     shed?: string;
     record?: string | string[];
+    from?: string;
+    to?: string;
+    recipe?: string;
+    party?: string;
   }>;
 }) {
   const [access, query] = await Promise.all([getCookieSession(), searchParams]);
@@ -121,6 +132,71 @@ export async function FeedDistributionWorkspace({
         .order('id')
         .limit(50)
     : null;
+  const from = reportDateSchema.safeParse(query.from).data;
+  const to = reportDateSchema.safeParse(query.to).data;
+  const recipe =
+    typeof query.recipe === 'string' ? query.recipe.trim().slice(0, 120) : '';
+  const party =
+    typeof query.party === 'string' ? query.party.trim().slice(0, 120) : '';
+  const invalid = !!(
+    (query.from && !from) ||
+    (query.to && !to) ||
+    (from && to && from > to)
+  );
+  const filters = (
+    <form method="get" className="flex gap-3 flex-wrap items-end">
+      <FormField>
+        <DatePicker label="From" name="from" defaultValue={from} />
+      </FormField>
+      <FormField>
+        <DatePicker label="Through" name="to" defaultValue={to} />
+      </FormField>
+      <FormFieldLabel>
+        Formula name
+        <Input name="recipe" defaultValue={recipe} maxLength={120} />
+      </FormFieldLabel>
+      <FormFieldLabel>
+        {salesView ? 'Customer name' : 'Shed name'}
+        <Input name="party" defaultValue={party} maxLength={120} />
+      </FormFieldLabel>
+      <Button type="submit">Filter history</Button>
+      <DatePresets />
+      <WorkspaceAction href={href}>Clear</WorkspaceAction>
+      <p className="basis-full text-sm text-muted-foreground">
+        Latest 50 matches. Stock and net issued totals cover all dates.
+      </p>
+    </form>
+  );
+  if (!record && invalid)
+    return (
+      <>
+        {header}
+        {filters}
+        <p role="alert">Check the date range.</p>
+      </>
+    );
+  if (!record) {
+    if (from) {
+      movementQuery?.gte('moved_on', from);
+      salesQuery?.gte('sold_on', from);
+    }
+    if (to) {
+      movementQuery?.lte('moved_on', to);
+      salesQuery?.lte('sold_on', to);
+    }
+    const contains = (v: string) =>
+      '%' +
+      v.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_') +
+      '%';
+    if (recipe) {
+      movementQuery?.ilike('formula_name', contains(recipe));
+      salesQuery?.ilike('formula_name', contains(recipe));
+    }
+    if (party) {
+      movementQuery?.ilike('shed_name', contains(party));
+      salesQuery?.ilike('customer_name', contains(party));
+    }
+  }
   if (record) {
     movementQuery?.eq('id', record);
     salesQuery?.eq('id', record);
@@ -168,6 +244,7 @@ export async function FeedDistributionWorkspace({
   const saleFormulas =
     formulas?.data?.map(({ id, name }) => ({
       id,
+      available: stockByFormula.get(id) ?? '0',
       name: `${name} · ${stockByFormula.get(id) ?? '0'} kg at mill`,
     })) ?? [];
   const direction =
@@ -296,7 +373,8 @@ export async function FeedDistributionWorkspace({
                   <li key={`${row.shed_id}-${row.formula_id}`}>
                     {row.shed_name} · {row.formula_name} · {row.transferred_kg}{' '}
                     kg transferred · {row.returned_kg} kg returned ·{' '}
-                    {row.net_transferred_kg} kg net transferred
+                    {row.net_transferred_kg} kg net issued · assumed consumed
+                    unless returned
                     {canCreate &&
                       row.shed_id &&
                       row.formula_id &&
@@ -317,6 +395,10 @@ export async function FeedDistributionWorkspace({
             ) : !record ? (
               <EmptyRecords>No shed feed movements recorded.</EmptyRecords>
             ) : null}
+            {!record && filters}
+            {!record && !movements.data.length && (
+              <EmptyRecords>No matching movements.</EmptyRecords>
+            )}
             {record && !movements.data.length && (
               <EmptyRecords>
                 This feed movement could not be found.
@@ -330,8 +412,9 @@ export async function FeedDistributionWorkspace({
                 <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                   {movements.data.map((row) => (
                     <li key={row.id}>
-                      {row.moved_on} · {row.shed_name} · {row.formula_name} ·{' '}
-                      {row.quantity_kg} kg ·{' '}
+                      #{reference(row.id)} · {dayLabel(row.moved_on)} ·{' '}
+                      {row.shed_name} · {row.formula_name} · {row.quantity_kg}{' '}
+                      kg ·{' '}
                       {row.direction === 'return'
                         ? 'Returned to mill'
                         : 'Transferred to shed'}
@@ -380,14 +463,16 @@ export async function FeedDistributionWorkspace({
             {record && (
               <WorkspaceAction href={href}>All feed sales</WorkspaceAction>
             )}
+            {!record && filters}
             {sales.data.length ? (
               <ul className="grid gap-2 divide-y text-sm [&>li]:min-w-0 [&>li]:wrap-anywhere [&>li]:pb-2">
                 {sales.data.map((row) => (
                   <li key={row.id}>
-                    #{reference(row.id)} · {row.customer_name} · {row.sold_on} ·{' '}
-                    {row.formula_name} · {row.quantity_kg} kg at ₹
-                    {row.unit_price}/kg · ₹{row.total_amount} ·{' '}
-                    {row.payment_terms} · Due {row.due_on}
+                    #{reference(row.id)} · {row.customer_name} ·{' '}
+                    {dayLabel(row.sold_on)} · {row.formula_name} ·{' '}
+                    {row.quantity_kg} kg at ₹{row.unit_price}/kg · ₹
+                    {row.total_amount} · {row.payment_terms} · Due{' '}
+                    {dayLabel(row.due_on)}
                   </li>
                 ))}
               </ul>
@@ -395,7 +480,7 @@ export async function FeedDistributionWorkspace({
               <EmptyRecords>
                 {record
                   ? 'This feed sale could not be found.'
-                  : 'No external feed sales recorded.'}
+                  : 'No matching feed sales.'}
               </EmptyRecords>
             )}
           </AdminPanel>

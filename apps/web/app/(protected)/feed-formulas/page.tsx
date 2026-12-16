@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: 'Feed formulas' };
 export default async function FeedFormulasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ entry?: string }>;
+  searchParams: Promise<{ entry?: string; version?: string }>;
 }) {
   const query = await searchParams;
   const access = await getCookieSession();
@@ -64,6 +64,14 @@ export default async function FeedFormulasPage({
       </>
     );
 
+  const previous =
+    entry && canRead && query.version
+      ? await supabase
+          .from('feed_formula_history')
+          .select('name,composition,basis_kg')
+          .eq('id', query.version)
+          .maybeSingle()
+      : null;
   const [ingredients, history] = await Promise.all([
     entry
       ? supabase.from('feed_ingredients').select('id,name').order('name')
@@ -77,7 +85,14 @@ export default async function FeedFormulasPage({
           .limit(50)
       : null,
   ]);
-  if (ingredients?.error || history?.error)
+  const source = feedFormulaCompositionSchema.safeParse(
+    previous?.data?.composition,
+  );
+  if (
+    ingredients?.error ||
+    history?.error ||
+    (entry && canRead && query.version && (!previous?.data || !source.success))
+  )
     return (
       <>
         {header}
@@ -97,7 +112,17 @@ export default async function FeedFormulasPage({
               Record a formula version
             </h2>
             {ingredients?.data?.length ? (
-              <FeedFormulaForm ingredients={ingredients.data} />
+              <FeedFormulaForm
+                existing={previous?.data?.name ?? undefined}
+                originalBasis={previous?.data?.basis_kg ?? ''}
+                originalWeights={Object.fromEntries(
+                  source.data?.map((row) => [
+                    row.ingredientId,
+                    row.quantityKg,
+                  ]) ?? [],
+                )}
+                ingredients={ingredients.data}
+              />
             ) : (
               <SetupRequired
                 canManage={session.roles.some(({ code }) => code === 'admin')}
@@ -121,7 +146,7 @@ export default async function FeedFormulasPage({
             {history.data.length === 0 ? (
               <EmptyRecords>No feed formulas have been saved.</EmptyRecords>
             ) : (
-              history.data.map((entry) => {
+              history.data.map((entry, index) => {
                 const recipe = feedFormulaCompositionSchema.safeParse(
                   entry.composition,
                 );
@@ -130,10 +155,24 @@ export default async function FeedFormulasPage({
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <h3 className="text-sm font-semibold">
-                          {entry.name} · Version {entry.version}
+                          {entry.name} · Version {entry.version}{' '}
+                          {history.data[index - 1]?.name !== entry.name
+                            ? ' · Latest'
+                            : ' · Earlier version'}
                         </h3>
                         <p className="text-sm">Basis {entry.basis_kg} kg</p>
                       </div>
+                      {canManage &&
+                        entry.id &&
+                        history.data[index - 1]?.name !== entry.name && (
+                          <WorkspaceAction
+                            href={
+                              '/feed-formulas?entry=new&version=' + entry.id
+                            }
+                          >
+                            New version
+                          </WorkspaceAction>
+                        )}
                       {canStartBatch && entry.id && recipe.success && (
                         <WorkspaceAction
                           href={`/feed-production?entry=new&formulaVersionId=${entry.id}`}

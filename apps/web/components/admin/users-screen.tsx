@@ -35,7 +35,7 @@ export function UsersScreen({
     <>
       <PageHeader
         title="Users"
-        description="Review Auth identity, profile access, invitations, and assigned roles."
+        description="Review user access, invitations, and assigned roles."
         actions={
           canManage ? (
             <Button asChild>
@@ -118,7 +118,13 @@ export function UsersScreen({
                           <Badge
                             variant={user.isActive ? 'secondary' : 'outline'}
                           >
-                            {user.isActive ? 'Active' : 'Inactive'}
+                            {!user.isActive
+                              ? 'Inactive'
+                              : user.invitedAt && !user.emailConfirmedAt
+                                ? 'Invitation pending'
+                                : !user.roles.length
+                                  ? 'No access · assign a role'
+                                  : 'Active'}
                           </Badge>
                         </TableCell>
                         <TableCell>

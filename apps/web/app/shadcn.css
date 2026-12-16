@@ -228,3 +228,22 @@
     color: var(--tone-ink, var(--forest-strong));
   }
 }
+
+@media (max-width: 640px) {
+  main [data-slot='button'],
+  main [data-slot='select-trigger'],
+  main [data-slot='input'],
+  main select,
+  [role='dialog'] [data-slot='button'],
+  [role='dialog'] [data-slot='input'],
+  [role='dialog'] [data-slot='select-trigger'],
+  [data-slot='select-item'] {
+    min-height: 44px;
+  }
+  main input[type='radio'],
+  main input[type='checkbox'] {
+    width: 1.25rem;
+    height: 1.25rem;
+    vertical-align: middle;
+  }
+}

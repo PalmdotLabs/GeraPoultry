@@ -13,8 +13,14 @@ import {
 import { AdminTable } from '@/components/admin/admin-table';
 import { WorkspaceAction } from '@/components/admin/workspace-actions';
 import { PageHeader } from '@/components/admin/page-header';
-import { ReportDateForm } from '@/components/admin/report-date-form';
-import { resolveReportDate } from '@/lib/server/report-date';
+import { DatePresets } from '@/components/admin/date-presets';
+import { DatePicker } from '@/components/ui/date-picker';
+import { FormFieldLabel, FormField } from '@/components/admin/form-layout';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { calculate } from '@/lib/operations';
+import { readExpenseRange } from '@/lib/server/register';
+import { resolveReportRange, currentFarmDate } from '@/lib/server/report-date';
 import { getCookieSession } from '@/lib/server/session-context';
 
 export const metadata: Metadata = { title: 'Expenses' };
@@ -22,7 +28,13 @@ export const metadata: Metadata = { title: 'Expenses' };
 export default async function ExpensesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string | string[]; entry?: string }>;
+  searchParams: Promise<{
+    date?: string | string[];
+    entry?: string;
+    from?: string;
+    to?: string;
+    q?: string;
+  }>;
 }) {
   const access = await getCookieSession();
   if (access.status === 'unauthenticated') redirect('/login?next=%2Fexpenses');
@@ -33,17 +45,25 @@ export default async function ExpensesPage({
   const canManage = session.roles.some(({ code }) => code === 'admin');
   if (!canRead && !canCreate) return <AdminForbiddenState />;
   const query = await searchParams;
-  const date = resolveReportDate(query.date);
+  const range = resolveReportRange(query);
+  const q = typeof query.q === 'string' ? query.q.trim().slice(0, 120) : '';
+  const date = {
+    success: range.valid,
+    data: range.from === range.to ? range.from : currentFarmDate(),
+  };
   const entry = canCreate && (!canRead || query.entry === 'new');
   const entryPage = entry && !canRead;
-  const href = date.success ? `/expenses?date=${date.data}` : '/expenses';
+  const href = date.success
+    ? '/expenses?' +
+      new URLSearchParams({ from: range.from!, to: range.to!, q })
+    : '/expenses';
   const header = (
     <PageHeader
       title={entryPage ? 'Record expense' : 'Expenses'}
       description={
         entryPage
           ? 'Enter the amount, payment method and date.'
-          : 'Review posted expense entries and category totals for a date.'
+          : 'Review posted expense entries and category totals by date, category and payment method.'
       }
       actions={
         <>
@@ -66,23 +86,29 @@ export default async function ExpensesPage({
       }
     />
   );
-  const [categories, totals, history] = await Promise.all([
+  const [categories, records] = await Promise.all([
     entry
       ? supabase.from('expense_categories').select('id,name').order('name')
       : null,
-    canRead && date.success
-      ? supabase.rpc('get_daily_expense_totals', { p_expense_date: date.data })
-      : null,
-    canRead && date.success
-      ? supabase
-          .from('expense_history')
-          .select('*')
-          .eq('expense_date', date.data)
-          .order('id')
-          .limit(50)
-      : null,
+    canRead && range.valid
+      ? readExpenseRange(supabase, range.from!, range.to!, q)
+      : [],
   ]);
-  if (categories?.error || totals?.error || history?.error) {
+  const groups = new Map<string, string>();
+  for (const row of records ?? [])
+    groups.set(
+      row.category,
+      calculate(groups.get(row.category) ?? '0', row.amount ?? '0', 'add')!,
+    );
+  const totals = {
+    data: [...groups].map(([category_name, total_amount]) => ({
+      category_id: category_name,
+      category_name,
+      total_amount,
+    })),
+  };
+  const history = { data: records };
+  if (categories?.error || !records) {
     return (
       <>
         {header}
@@ -121,7 +147,30 @@ export default async function ExpensesPage({
             <h2 className="text-lg font-semibold tracking-tight">
               Expenses by date
             </h2>
-            <ReportDateForm date={date.success ? date.data : undefined} />
+            <form className="flex flex-wrap gap-2 items-end" method="get">
+              <FormField>
+                <DatePicker
+                  label="From"
+                  name="from"
+                  defaultValue={range.from}
+                  required
+                />
+              </FormField>
+              <FormField>
+                <DatePicker
+                  label="Through"
+                  name="to"
+                  defaultValue={range.to}
+                  required
+                />
+              </FormField>
+              <FormFieldLabel>
+                Category, payment method or remarks
+                <Input name="q" maxLength={120} defaultValue={q} />
+              </FormFieldLabel>
+              <Button type="submit">Filter expenses</Button>
+              <DatePresets />
+            </form>
             {!date.success && (
               <FormFeedback tone="error">
                 Choose a valid report date.
@@ -129,7 +178,7 @@ export default async function ExpensesPage({
             )}
             {totals?.data &&
               (totals.data.length === 0 ? (
-                <EmptyRecords>No expenses recorded on this date.</EmptyRecords>
+                <EmptyRecords>No expenses match these filters.</EmptyRecords>
               ) : (
                 <>
                   <h3 className="text-sm font-semibold">Category totals</h3>
@@ -152,11 +201,12 @@ export default async function ExpensesPage({
             {Boolean(history?.data?.length) && (
               <>
                 <h3 className="text-sm font-semibold">
-                  Expense records (up to 50)
+                  Expense records · {records.length}
                 </h3>
                 <AdminTable aria-label="Expense records">
                   <thead>
                     <tr>
+                      <th scope="col">Date</th>
                       <th scope="col">Category</th>
                       <th scope="col">Amount (₹)</th>
                       <th scope="col">Payment method</th>
@@ -166,6 +216,7 @@ export default async function ExpensesPage({
                   <tbody>
                     {history?.data?.map((row) => (
                       <tr key={row.id}>
+                        <td>{row.expense_date}</td>
                         <td>{row.category}</td>
                         <td>
                           <span className="tabular-nums">{row.amount}</span>

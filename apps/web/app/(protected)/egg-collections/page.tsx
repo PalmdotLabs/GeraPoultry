@@ -119,6 +119,8 @@ export default async function EggCollectionsPage({
             <EggCollectionListScreen
               supabase={access.supabase}
               canReadSetup={canReadSetup}
+              canReadFlocks={permissions.includes('flocks.read')}
+              admin={access.session.roles.some((r) => r.code === 'admin')}
               page={page}
               source={source}
               listPath={listPath}

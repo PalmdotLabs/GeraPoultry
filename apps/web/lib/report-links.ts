@@ -100,7 +100,8 @@ export const reportLinks = [
   {
     title: 'Receivables',
     href: '/receivables',
-    description: 'Due balances and customer payments for egg and feed sales.',
+    description:
+      'Payment reminders, balances and receipts for egg and feed sales.',
     any: ['receivables.read'],
   },
   {

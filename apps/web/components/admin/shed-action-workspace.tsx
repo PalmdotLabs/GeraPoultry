@@ -482,6 +482,7 @@ async function ShedActionForm({
     );
     return (
       <EggCollectionForm
+        operator={session.user}
         setupResult={setupResult}
         flockResult={Promise.resolve({
           data: flocks,

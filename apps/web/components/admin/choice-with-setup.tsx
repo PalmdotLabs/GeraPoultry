@@ -14,17 +14,25 @@ export function ChoiceWithSetup({
   label,
   choices,
   selected,
+  onSelect,
   setup,
 }: {
   name: string;
   label: string;
   choices: Choice[];
   selected?: string;
+  onSelect?: (value: string) => void;
   setup?: ChoiceSetup | ChoiceSetup[];
 }) {
   if (!setup) {
     return (
-      <Choose name={name} label={label} choices={choices} selected={selected} />
+      <Choose
+        name={name}
+        label={label}
+        choices={choices}
+        selected={selected}
+        onSelect={onSelect}
+      />
     );
   }
   return (
@@ -33,6 +41,7 @@ export function ChoiceWithSetup({
       label={label}
       choices={choices}
       selected={selected}
+      onSelect={onSelect}
       setup={setup}
     />
   );
@@ -43,12 +52,14 @@ function EditableChoice({
   label,
   choices,
   selected,
+  onSelect,
   setup,
 }: {
   name: string;
   label: string;
   choices: Choice[];
   selected?: string;
+  onSelect?: (value: string) => void;
   setup: ChoiceSetup | ChoiceSetup[];
 }) {
   const group = useRef<HTMLDivElement>(null);
@@ -78,7 +89,10 @@ function EditableChoice({
           label={label}
           choices={options}
           selected={value}
-          onSelect={setValue}
+          onSelect={(id) => {
+            setValue(id);
+            onSelect?.(id);
+          }}
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -91,6 +105,7 @@ function EditableChoice({
                   record,
                 ]);
                 setValue(record.id);
+                onSelect?.(record.id);
               })}
             </WorkspaceOverlay>
           ),

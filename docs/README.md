@@ -4,6 +4,7 @@ This folder keeps the current project brief, accepted architecture and known wor
 
 ## Start here
 
+- [Website audit follow-up and demonstration](audits/2026-12-16-website-acceptance.md) maps phases 1–6 to the website, verification and remaining live checks.
 - [Web reports, corrections and workflow verification](audits/2026-12-16-web-workflows.md) covers the December implementation, test evidence and remaining acceptance.
 - [November progress audit](audits/2026-11-26-progress-audit.md): verified capabilities, corrections, limitations and Notion reconciliation.
 - [Admin web navigation audit](audits/2026-12-01-web-navigation.md) records the development trace, browser measurements and outstanding sources of delay.

@@ -2,7 +2,7 @@
 
 ## What changed
 
-The two December 16 migrations add dated observations, period reporting and reviewed corrections. [Owner decisions C-09 and C-10](../decisions/workflow-decision-register.md) govern linked reversals and historical counts. Apply both migrations before serving the updated dashboard. The public schema types were generated from a fresh PostgreSQL 17 database and compared with a second clean installation.
+The first two December 16 migrations add dated observations, period reporting and reviewed corrections. [Owner decisions C-09 and C-10](../decisions/workflow-decision-register.md) govern linked reversals and historical counts. Apply both migrations before serving the updated dashboard. The public schema types were generated from a fresh PostgreSQL 17 database and compared with a second clean installation.
 
 ### Reports
 
@@ -36,6 +36,14 @@ The isolated stack used a production-mode Next.js server, Chrome, PostgREST, Pos
 The hosted development session check separately verified disabled signup, rejection of anonymous and invalid credentials, and administrator access. With owner approval, we applied `20261216090000_range_ledgers_and_laying_counts.sql` and `20261216091000_reviewed_reversals.sql` to hosted development on 16 December. A follow-up dry run found no pending migrations. The generated hosted schema types matched the repository. Using that database, the local optimized build passed signed-in checks for the reports hub, sales, trays, lay percentage with a selected placement, corrections, reversal history, linked-entry preview and sign-out. No reversal was submitted on hosted development.
 
 Prettier passed for the web app, documentation and validation package. The repository-wide command flagged the mobile TypeScript configuration and CLI-generated database types. The generated file matches the public schema output byte for byte.
+
+## Follow-up · In-app payment reminders
+
+Chrome exercised egg and feed reminders against a disposable service fixture. A ₹23.44 payment reduced ₹123.45 to ₹100.01 and settlement cleared the reminder. Filters survived submission. The checks covered a future balance, read-only access, a user without receivables access and a failed ledger read. The optimized build also passed a read-only check on hosted development for the dashboard, all six sale-type and due-date combinations at 375 px, unfiltered receivables and sign-out. The automated suite now passes 132 tests, including split pages, incomplete results and exact paise totals. These reminders use existing open-sale queries and require no migration.
+
+## Website audit follow-up
+
+See [phases 1–6 and local acceptance](2026-12-16-website-acceptance.md) for subsequent website changes, including the new read-only ingredient estimate migration. Earlier hosted results apply only to the version checked at that time.
 
 ## Remaining acceptance
 

@@ -39,6 +39,19 @@ export function previewFeedBatch(
         ingredientId,
         ingredientName,
         requiredKg: decimalWeight(required),
+        shortageKg:
+          availableKg !== undefined && required > weightUnits(availableKg)
+            ? decimalWeight(required - weightUnits(availableKg))
+            : '0',
+        capacityKg:
+          availableKg === undefined
+            ? undefined
+            : decimalWeight(
+                ((weightUnits(availableKg) * basis) /
+                  weightUnits(quantityKg) /
+                  (scale / 1000n)) *
+                  (scale / 1000n),
+              ),
         availableKg,
         short: availableKg !== undefined && weightUnits(availableKg) < required,
       };

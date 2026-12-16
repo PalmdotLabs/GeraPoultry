@@ -110,12 +110,13 @@ export function ChangeEditor({
   back: string;
 }) {
   const { submit, pending, error, done } = useChange(false);
-  const [replace, setReplace] = useState(false);
+  const [replace, setReplace] = useState<boolean | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const submission = useRef('');
   const root = review.entries[0];
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (replace === null || !confirmed || pending) return;
     const form = new FormData(e.currentTarget);
     submission.current ||= crypto.randomUUID();
     const fields = replace
@@ -153,11 +154,51 @@ export function ChangeEditor({
         }}
       >
         <legend className="mb-3 font-semibold">Choose an action</legend>
+        <div className="grid gap-1 rounded-xl bg-muted p-4 text-sm">
+          <strong>What reversing these records changes</strong>
+          {review.entries.some((r) => r.kind === 'customer_sales') && (
+            <p>
+              Each listed sale restores the issued stock, removes its sale value
+              and cancels its tray dispatch. This does not mean goods were
+              physically returned.
+            </p>
+          )}
+          {review.entries.some((r) => r.kind === 'customer_payments') && (
+            <p>
+              Listed receipts leave collections. A surviving sale becomes due
+              again by that amount. No refund is sent.
+            </p>
+          )}
+          {review.entries.some((r) => r.kind === 'plastic_tray_activity') && (
+            <p>
+              Reversing plastic returns, damage or reductions adds those trays
+              back to the customer balance.
+            </p>
+          )}
+          {review.entries.some(
+            (r) => r.kind === 'egg_collections' || r.kind === 'egg_purchases',
+          ) && (
+            <p>
+              Listed egg receipts leave stock. Farm collections also leave
+              production reports.
+            </p>
+          )}
+          {review.entries.some((r) => r.kind === 'feed_batches') && (
+            <p>Finished feed is removed and ingredients are restored.</p>
+          )}
+          {review.entries.length > 1 && (
+            <strong>
+              Only the first entry can be replaced. Re-enter any valid linked
+              records separately.
+            </strong>
+          )}
+        </div>
         <label>
           <input
             type="radio"
             name="mode"
-            checked={!replace}
+            checked={replace === false}
+            required
             onChange={() => setReplace(false)}
           />{' '}
           Reverse all listed entries
@@ -167,7 +208,7 @@ export function ChangeEditor({
             <input
               type="radio"
               name="mode"
-              checked={replace}
+              checked={replace === true}
               onChange={() => setReplace(true)}
             />{' '}
             Reverse all listed entries and replace the selected entry with
@@ -245,7 +286,10 @@ export function ChangeEditor({
       </label>
       {error && <FormFeedback tone="error">{error}</FormFeedback>}
       <div className="flex flex-wrap items-center gap-4">
-        <Button variant="destructive" disabled={!confirmed || pending}>
+        <Button
+          variant="destructive"
+          disabled={!confirmed || pending || replace === null}
+        >
           {pending
             ? 'Saving…'
             : replace

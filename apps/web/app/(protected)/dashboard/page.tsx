@@ -1,3 +1,11 @@
+import { getFeedMillAccess } from '@/lib/feed-mill-overview';
+import {
+  readFeedMillIngredients,
+  readFeedMillFinishedStock,
+} from '@/lib/server/feed-mill-operations';
+import { formatFeed } from '@/lib/shed-metrics';
+import { stockCounts, trays } from '@/lib/operations';
+import { DashboardPayments } from '@/components/admin/payment-reminders';
 import { AdminPanel } from '@/components/admin/admin-panel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -57,7 +65,7 @@ function Insight({
         </span>
       </div>
       <div className="grid gap-2">
-        <p className="text-[1.85rem]/none font-semibold tracking-tight tabular-nums">
+        <p className="text-[1.55rem]/none wrap-anywhere font-semibold tracking-tight tabular-nums">
           {value || '—'}
         </p>
         <p className="text-sm text-muted-foreground">{detail}</p>
@@ -81,6 +89,27 @@ const quickActions = [
     requires: ['eggs.collection.create', 'farm.setup.read'],
     icon: Egg,
     tone: 'gold',
+  },
+  {
+    label: 'Receive payment',
+    description: 'Record an egg or feed receipt.',
+    href: '/receivables?entry=new',
+    requires: ['payments.create'],
+    icon: ShoppingBasket,
+  },
+  {
+    label: 'Record egg sale',
+    description: 'Check sellable eggs and dispatch.',
+    href: '/egg-sales?entry=new',
+    requires: ['eggs.sales.create'],
+    icon: Egg,
+  },
+  {
+    label: 'Shed operations',
+    description: 'Record losses, movements and vaccines.',
+    href: '/sheds/operations',
+    requires: ['farm.setup.read', 'flocks.read'],
+    icon: UsersRound,
   },
   {
     label: 'Register flock',
@@ -121,69 +150,56 @@ export default async function DashboardPage() {
     timeZone: 'Asia/Kolkata',
   }).format(new Date(today));
 
-  const actions = quickActions.filter(({ requires }) =>
-    requires.every((code) => permissions.includes(code)),
-  );
-
   return (
     <>
-      <header className="dashboard-hero rounded-2xl px-5 py-5 sm:px-8 sm:py-7">
+      <header className="dashboard-hero rounded-2xl px-5 py-4">
         <p className="flex items-center gap-2 text-sm font-medium text-[#f2daaa]">
           <CalendarDays className="size-4" aria-hidden="true" /> {dateLabel}
         </p>
-        <h1 className="mt-2 text-4xl sm:text-5xl">Farm operations</h1>
+        <h1 className="mt-2 text-2xl sm:text-3xl">Farm operations</h1>
         <p className="mt-2 max-w-sm text-sm/relaxed text-[#e5e8dc]">
-          Harvest, flock activity and daily mill operations.
+          Review today’s priorities and record farm activity.
         </p>
       </header>
+      <section aria-labelledby="priorities" className="grid gap-3">
+        <h2 className="text-lg font-semibold" id="priorities">
+          Today’s priorities
+        </h2>
+        <Suspense
+          fallback={
+            <AdminLoadingState title="Checking stock and collections" />
+          }
+        >
+          <FarmPriorities access={access} today={today} />
+        </Suspense>
+        <div className="grid gap-3 xl:grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))]">
+          {permissions.includes('receivables.read') && (
+            <Suspense
+              fallback={<AdminLoadingState title="Loading payment reminders" />}
+            >
+              <DashboardPayments access={access} today={today} />
+            </Suspense>
+          )}
+          {birds && (
+            <Suspense
+              fallback={
+                <AdminLoadingState title="Loading vaccination reminders" />
+              }
+            >
+              <DashboardVaccinations
+                access={access}
+                today={today}
+                birds={birds}
+              />
+            </Suspense>
+          )}
+        </div>
+      </section>
       <Suspense
         fallback={<AdminLoadingState title="Loading dashboard insights" />}
       >
         <DashboardInsights access={access} today={today} birds={birds} />
       </Suspense>
-      {birds && (
-        <Suspense
-          fallback={<AdminLoadingState title="Loading vaccination reminders" />}
-        >
-          <DashboardVaccinations access={access} today={today} birds={birds} />
-        </Suspense>
-      )}
-      {actions.length > 0 && (
-        <section aria-labelledby="quick-actions" className="grid gap-3">
-          <h2
-            id="quick-actions"
-            className="text-lg font-semibold tracking-tight"
-          >
-            Quick actions
-          </h2>
-          <div className="grid gap-3 md:grid-cols-2">
-            {actions.map(({ label, description, href, icon: Icon, tone }) => (
-              <Link
-                key={href}
-                href={href}
-                data-tone={tone}
-                className="group flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-input"
-              >
-                <span className="area-icon size-10">
-                  <Icon className="size-5" aria-hidden="true" />
-                </span>
-                <span className="grid min-w-0 flex-1 gap-1">
-                  <span className="text-sm font-semibold group-hover:underline">
-                    {label}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {description}
-                  </span>
-                </span>
-                <ArrowRight
-                  className="size-4 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
     </>
   );
 }
@@ -200,6 +216,9 @@ async function DashboardInsights({
   today: string;
   birds: ReturnType<typeof readShedBirds> | null;
 }) {
+  const actions = quickActions.filter(({ requires }) =>
+    requires.every((p) => permissions.includes(p)),
+  );
   const canReadProduction =
     permissions.includes('eggs.collection.read') &&
     permissions.includes('farm.setup.read');
@@ -229,24 +248,35 @@ async function DashboardInsights({
     canReadSales ? readDailyEggSales(supabase, today) : null,
   ]);
 
+  const recorded = harvest?.at(-1)?.attributed;
+  const missing = recorded
+    ? layers?.placements.filter(
+        (b) => !recorded.has(b.flock_id + '/' + b.shed_id),
+      )
+    : null;
   const todaysEggs = harvest?.at(-1)?.eggs ?? null;
   const stockRows = stock?.data?.length === stock?.count ? stock?.data : null;
   const stockTotals = stockRows?.reduce(
     (totals, row) => {
-      if (row.location === 'available')
-        totals.available += BigInt(row.stock_count);
-      if (row.location === 'cold') totals.cold += BigInt(row.stock_count);
+      const counts = stockCounts(row);
+      if (row.location === 'available') {
+        totals.available += counts.sellable;
+        totals.dirty += counts.dirty;
+      }
+      if (row.location === 'cold') totals.cold += counts.physical;
       return totals;
     },
-    { available: 0n, cold: 0n },
+    { available: 0n, cold: 0n, dirty: 0n },
   );
   if (
+    !actions.length &&
     !canReadProduction &&
     !birds &&
     !canReadStock &&
     !canReadFeed &&
     !canReadSales
   ) {
+    if (permissions.includes('receivables.read')) return null;
     return (
       <AdminPanel>
         No dashboard insights are available for your current access.
@@ -256,33 +286,47 @@ async function DashboardInsights({
 
   return (
     <>
+      {!!missing?.length && (
+        <div className="rounded-xl border bg-card p-4 text-sm">
+          <strong>Layer flocks without a collection attributed today</strong>
+          <p className="text-muted-foreground">
+            Check shed-only entries before adding a record. A confirmed zero
+            counts as recorded.
+          </p>
+          <ul className="flex gap-3 flex-wrap mt-1">
+            {missing.map((row) => (
+              <li key={row.shed_id + row.flock_id}>
+                <Link
+                  href={'/sheds/' + row.shed_id}
+                  className="font-semibold text-primary underline"
+                >
+                  {row.flocks?.batch_code} ·{' '}
+                  {quantity.format(row.live_bird_count)} birds · Open shed
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <section aria-labelledby="operations-overview" className="grid gap-3">
         <h2 id="operations-overview" className="sr-only">
           Operations overview
         </h2>
-        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] items-stretch gap-3">
+        <div className="grid min-w-0 sm:grid-cols-2 xl:grid-cols-5 items-stretch gap-3">
           {birds && (
             <Insight
-              title="Live layers"
+              title="Live birds"
               icon={UsersRound}
-              value={
-                layers && (layers.layers.length || !layers.unstaged)
-                  ? quantity.format(layers.birds)
-                  : undefined
-              }
+              value={layers ? quantity.format(layers.total) : undefined}
               detail={
                 !layers
                   ? 'Live layer counts are unavailable.'
-                  : [
-                      layers.layers.length
-                        ? `Birds across ${quantity.format(layers.layers.length)} layer ${layers.layers.length === 1 ? 'flock' : 'flocks'}.`
-                        : 'No live flocks marked Layers.',
-                      layers.unstaged
-                        ? `${quantity.format(layers.unstaged)} without a stage.`
-                        : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')
+                  : [...layers.byStage]
+                      .map(
+                        ([label, count]) =>
+                          label + ' · ' + quantity.format(count),
+                      )
+                      .join(' / ') || 'No live placements.'
               }
               href="/flocks"
               linkLabel="View flocks"
@@ -290,7 +334,7 @@ async function DashboardInsights({
           )}
           {canReadProduction && (
             <Insight
-              title="Today’s harvest"
+              title="Today’s egg collection"
               icon={Egg}
               tone="gold"
               value={
@@ -309,7 +353,7 @@ async function DashboardInsights({
           )}
           {canReadStock && (
             <Insight
-              title="Egg stock"
+              title="Sellable eggs"
               icon={Boxes}
               tone="blue"
               value={
@@ -321,7 +365,7 @@ async function DashboardInsights({
                 !stockRows
                   ? 'Stock data is unavailable.'
                   : stockRows.length && stockTotals
-                    ? `Eggs available · ${quantity.format(stockTotals.cold)} in cold storage`
+                    ? `${trays(stockTotals.available)} · ${quantity.format(stockTotals.dirty)} dirty · ${quantity.format(stockTotals.available + stockTotals.dirty)} at farm · ${quantity.format(stockTotals.cold)} in cold storage`
                     : 'No egg grades configured.'
               }
               href="/egg-stock"
@@ -367,6 +411,42 @@ async function DashboardInsights({
           )}
         </div>
       </section>
+      {actions.length > 0 && (
+        <section aria-labelledby="quick-actions" className="grid gap-3">
+          <h2
+            id="quick-actions"
+            className="text-lg font-semibold tracking-tight"
+          >
+            Quick actions
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {actions.map(({ label, description, href, icon: Icon, tone }) => (
+              <Link
+                key={href}
+                href={href}
+                data-tone={tone}
+                className="group flex items-center gap-3 rounded-xl border bg-card px-3 py-2 hover:border-input"
+              >
+                <span className="area-icon size-10">
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <span className="grid min-w-0 flex-1 gap-1">
+                  <span className="text-sm font-semibold group-hover:underline">
+                    {label}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {description}
+                  </span>
+                </span>
+                <ArrowRight
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
       {(canReadProduction || canReadYield) && (
         <div
           className={
@@ -379,22 +459,22 @@ async function DashboardInsights({
           {canReadYield && (
             <AdminPanel aria-labelledby="lay-yield">
               <h2 id="lay-yield" className="text-lg font-semibold">
-                Lay yield
+                Lay percentage
               </h2>
               <p className="text-sm text-muted-foreground">
-                A lay yield trend needs dated laying-hen counts. For a single
-                date, open a flock’s hen-day calculator and enter its count.
+                Use dated laying-hen counts by flock and shed. Missing days are
+                flagged.
               </p>
               <Link
                 href={
-                  layers?.layers.length === 1
-                    ? `/flocks/${layers.layers[0]}/hen-day`
+                  permissions.includes('farm.setup.read')
+                    ? '/reports/lay'
                     : '/flocks'
                 }
                 className="text-sm font-semibold text-primary hover:underline"
               >
-                {layers?.layers.length === 1
-                  ? 'Open hen-day calculator'
+                {permissions.includes('farm.setup.read')
+                  ? 'Review dated counts'
                   : 'Choose a flock'}
                 <ArrowUpRight
                   className="ml-1 inline size-4"
@@ -428,7 +508,7 @@ function HarvestTrend({
   return (
     <AdminPanel aria-labelledby="harvest-trend">
       <h2 id="harvest-trend" className="text-lg font-semibold">
-        Harvest trend
+        Egg collection trend
       </h2>
       <p className="text-sm text-muted-foreground">
         Eggs collected over the last 7 days
@@ -516,10 +596,10 @@ async function DashboardVaccinations({
   return (
     <AdminPanel aria-labelledby="dashboard-vaccinations">
       <h2 id="dashboard-vaccinations" className="text-lg font-semibold">
-        Vaccination reminders
+        Vaccination reminders {reminders?.length ? '· ' + reminders.length : ''}
       </h2>
       {reminders?.length ? (
-        <ul className="grid divide-y text-sm">
+        <ul className="grid max-h-60 divide-y overflow-auto text-sm">
           {reminders.map(
             ({
               id,
@@ -534,7 +614,7 @@ async function DashboardVaccinations({
                 className="flex flex-wrap items-center justify-between gap-2 py-2"
               >
                 <Link
-                  href={`/flocks/${flockId}/health`}
+                  href={`/flocks/${flockId}/health${access.session.permissions.includes('flocks.vaccination.create') ? '?dose=' + id + '#record-vaccination' : ''}`}
                   className="font-semibold text-primary underline-offset-4 hover:underline"
                 >
                   {vaccine_name} · {dose_label} · {batchCode}
@@ -561,5 +641,84 @@ async function DashboardVaccinations({
         </p>
       )}
     </AdminPanel>
+  );
+}
+
+async function FarmPriorities({
+  access,
+  today,
+}: {
+  access: AuthenticatedSession;
+  today: string;
+}) {
+  const {
+    supabase,
+    session: { permissions },
+  } = access;
+  const mill = getFeedMillAccess(permissions);
+  const canCollect =
+    permissions.includes('eggs.collection.read') &&
+    permissions.includes('farm.setup.read');
+  const [ingredients, feed, eggs] = await Promise.all([
+    mill.canReadIngredients
+      ? readFeedMillIngredients(supabase).catch(() => null)
+      : null,
+    mill.canReadFinished
+      ? readFeedMillFinishedStock(supabase).catch(() => null)
+      : null,
+    canCollect
+      ? supabase
+          .from('egg_collections')
+          .select('id', { head: true, count: 'exact' })
+          .eq('collection_date', today)
+      : null,
+  ]);
+  const notices = [
+    canCollect && {
+      title: 'Egg collection',
+      value:
+        eggs?.count == null
+          ? 'Could not check'
+          : eggs.count
+            ? eggs.count +
+              (eggs.count === 1 ? ' entry today' : ' entries today')
+            : 'No entries today',
+      href: '/egg-collections',
+    },
+    mill.canReadIngredients && {
+      title: 'Low ingredients',
+      value: ingredients
+        ? ingredients.lowStockCount + ' below threshold'
+        : 'Could not check',
+      href: '/ingredient-stock',
+    },
+    mill.canReadFinished && {
+      title: 'Finished feed at mill',
+      value: feed ? formatFeed(feed.totalUnits) : 'Could not check',
+      href: '/feed-mill',
+    },
+  ].filter((n) => n !== false);
+  if (!notices.length)
+    return (
+      <p className="text-sm text-muted-foreground">
+        Use the menu to open your assigned tasks.
+      </p>
+    );
+  return (
+    <div className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
+      {notices.map(({ title, value, href }) => (
+        <Link
+          href={href}
+          key={title}
+          className="rounded-xl bg-card p-3 border text-sm hover:border-primary"
+        >
+          <span className="flex items-center justify-between text-muted-foreground">
+            {title}
+            <ArrowUpRight className="size-4" aria-hidden="true" />
+          </span>
+          <strong>{value}</strong>
+        </Link>
+      ))}
+    </div>
   );
 }

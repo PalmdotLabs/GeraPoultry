@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { calculate } from '@/lib/operations';
+import type { PostingReview } from '@poultry/validation';
+import type { AuthenticatedSession } from '@/lib/server/session-context';
 import {
   postingKindSchema,
   postingKinds,
@@ -82,7 +85,7 @@ export default async function Corrections({
                       <span>{row.layingCounts} laying-count records</span>
                     )}
                     <span className="text-xs text-muted-foreground">
-                      {row.id}
+                      #{row.id.slice(0, 8)}
                     </span>
                   </li>
                 ))}
@@ -95,6 +98,9 @@ export default async function Corrections({
               </p>
             </AdminPanel>
             <AdminPanel>
+              {review.entries[0].kind === 'customer_sales' && (
+                <SaleImpact db={access.supabase} review={review} />
+              )}
               <ChangeEditor key={review.token} review={review} back={back} />
             </AdminPanel>
           </>
@@ -164,12 +170,16 @@ export default async function Corrections({
               <td>{row.booked}</td>
               <td>
                 {postingKinds[row.kind]}
-                <p className="text-xs text-muted-foreground">{row.id}</p>
+                <p className="text-xs text-muted-foreground">
+                  #{row.id.slice(0, 8)}
+                </p>
               </td>
               <td>
                 {row.label}
                 {row.replacement && (
-                  <p className="text-xs">Replacement · {row.replacement}</p>
+                  <p className="text-xs">
+                    Replacement · #{row.replacement.slice(0, 8)}
+                  </p>
                 )}
               </td>
               <td>
@@ -203,5 +213,115 @@ export default async function Corrections({
         </PeriodTable>
       )}
     </>
+  );
+}
+
+async function SaleImpact({
+  db,
+  review,
+}: {
+  db: AuthenticatedSession['supabase'];
+  review: PostingReview;
+}) {
+  const id = review.entries[0].id;
+  const { egg_count, plastic_tray_count, paper_tray_count, quantity_kg } =
+    review.fields;
+  const [sale, payments, egg, feed] = await Promise.all([
+    db
+      .from('customer_sales')
+      .select('customer_id,total_amount::text')
+      .eq('id', id)
+      .single(),
+    db
+      .from('customer_payment_history')
+      .select('amount', { count: 'exact' })
+      .eq('sale_id', id),
+    egg_count
+      ? db.from('egg_sales').select('grade_id').eq('sale_id', id).single()
+      : null,
+    quantity_kg
+      ? db.from('feed_sales').select('formula_id').eq('sale_id', id).single()
+      : null,
+  ]);
+  if (
+    !sale.data ||
+    !payments.data ||
+    payments.count !== payments.data.length ||
+    payments.data.some((p) => !p.amount) ||
+    payments.count !==
+      review.entries.filter((r) => r.kind === 'customer_payments').length
+  )
+    return (
+      <p role="alert">
+        Could not reconcile this sale with its receipts. Reload and review the
+        linked records.
+      </p>
+    );
+  const paid = payments.data.reduce(
+    (n, p) => calculate(n, p.amount!, 'add')!,
+    '0',
+  );
+  const total = sale.data.total_amount;
+  const [eggs, mill, trays] = await Promise.all([
+    egg?.data
+      ? db
+          .rpc('get_egg_saleable_stock')
+          .eq('grade_id', egg.data.grade_id)
+          .maybeSingle()
+      : null,
+    feed?.data
+      ? db
+          .from('finished_feed_stock')
+          .select('quantity_kg')
+          .eq('id', feed.data.formula_id)
+          .maybeSingle()
+      : null,
+    Number(plastic_tray_count) > 0
+      ? db
+          .rpc('get_plastic_tray_balances')
+          .eq('customer_id', sale.data.customer_id)
+          .maybeSingle()
+      : null,
+  ]);
+  const balance = eggs?.data?.available_eggs ?? mill?.data?.quantity_kg;
+  const returned = egg_count ?? quantity_kg;
+  const plastic = trays?.data?.outstanding;
+  return (
+    <div className="mb-5 grid gap-2 rounded-lg border p-4 text-sm wrap-anywhere">
+      <strong>Sale #{id.slice(0, 8)} · Before any replacement</strong>
+      <p>
+        Sale ₹{total} → ₹0 · Receipts ₹{paid} → ₹0 · Still due ₹
+        {calculate(total, paid, 'subtract')} → ₹0
+      </p>
+      <p>
+        {egg_count ? 'Sellable eggs' : 'Mill stock (kg)'} ·{' '}
+        {balance != null
+          ? balance + ' → ' + calculate(balance, returned, 'add')
+          : '+' + returned}
+      </p>
+      {egg_count && (
+        <p>
+          Cancel dispatch · {plastic_tray_count} plastic and {paper_tray_count}{' '}
+          paper trays.
+        </p>
+      )}
+      {plastic &&
+        !review.entries.some((r) => r.kind === 'plastic_tray_activity') && (
+          <p>
+            Customer plastic balance · {plastic} →{' '}
+            {calculate(plastic, plastic_tray_count, 'subtract')}
+          </p>
+        )}
+      {review.entries.some((r) => r.kind === 'plastic_tray_activity') && (
+        <p>
+          All plastic issues and linked returns for this customer will be
+          reversed. The remaining balance will be zero.
+        </p>
+      )}
+      <p className="text-muted-foreground">
+        Balances reflect this review. Saving checks the linked entries and
+        available stock again.
+      </p>
+    </div>
   );
 }
