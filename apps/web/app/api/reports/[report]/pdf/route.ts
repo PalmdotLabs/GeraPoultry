@@ -26,7 +26,6 @@ import {
   receivables,
   trayLedger,
 } from '@/lib/server/report-pdf/ledgers';
-import { renderPdf } from '@/lib/server/report-pdf/render';
 import {
   InvalidFilters,
   type Filters,
@@ -138,6 +137,7 @@ export async function GET(
             : 'Flock counts and mortality'
           : 'Flock counts'
         : link.title;
+    const { renderPdf } = await import('@/lib/server/report-pdf/render');
     const bytes = await renderPdf(title, data, today);
     return new Response(new Uint8Array(bytes), {
       headers: {

@@ -1,5 +1,5 @@
-import pdfMake from 'pdfmake';
-import fonts from 'pdfmake/fonts/Roboto';
+import pdfMake from 'pdfmake/build/pdfmake';
+import fonts from 'pdfmake/build/vfs_fonts';
 import type {
   Content,
   TDocumentDefinitions,
@@ -10,10 +10,10 @@ import type { Report, Section, Value } from './types';
 const brand = 'Demo Poultry App';
 const green = '#184D40';
 const muted = '#536C67';
-const localFonts = new Set(Object.values(fonts.Roboto));
-pdfMake.setFonts(fonts);
+// Bundle the renderer and Roboto together. Serverless functions can then
+// render without a runtime node_modules tree or separate font files.
+pdfMake.addVirtualFileSystem(fonts);
 pdfMake.setUrlAccessPolicy(() => false);
-pdfMake.setLocalAccessPolicy((path) => localFonts.has(path));
 
 function display(value: Value) {
   return String(value ?? '-').replace(

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { canReadReport, reportLinks } from '../../report-links';
 import { periodReport } from './period';
 import { pdfDefinition, renderPdf } from './render';
@@ -7,6 +9,32 @@ import { allRows, InvalidFilters, type Client, type Report } from './types';
 
 const day = '2026-12-18';
 const customer = '14522743-6135-4485-b22b-48646bfb07dc';
+
+test('the hosted renderer works when CommonJS cannot require ESM dependencies', () => {
+  // The external Node build of PDFKit requires an ESM-only fontkit at startup.
+  // Reproduce the host's loading rules, even on newer local Node versions.
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--no-experimental-require-module',
+      '--import',
+      'tsx',
+      '--input-type=module',
+      '--eval',
+      `const { renderPdf } = await import(process.argv[1]);
+       const bytes = await renderPdf('Tray activity', {
+         subtitle: '2026-12-01 to 2026-12-18  ·  Demo Morning Market',
+         metrics: [['Plastic issued', 28], ['Plastic outstanding now', 10]],
+         sections: [{title:'Customer activity', headers:['Activity','Plastic change'], rows:[['Good',-11]]}],
+       }, '2026-12-18');
+       process.stdout.write(bytes.subarray(0, 5));`,
+      pathToFileURL(__dirname + '/render.ts').href,
+    ],
+    { encoding: 'utf8' },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '%PDF-');
+});
 
 test('report downloads use distinct paths and the same read permissions as the hub', () => {
   const ids = new Set(reportLinks.map(({ href }) => href.split('/').at(-1)));

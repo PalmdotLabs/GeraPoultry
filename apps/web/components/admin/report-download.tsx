@@ -29,7 +29,11 @@ export function ReportDownload({
       );
       if (
         !response.ok ||
-        response.headers.get('Content-Type') !== 'application/pdf'
+        response.headers
+          .get('Content-Type')
+          ?.split(';')[0]
+          .trim()
+          .toLowerCase() !== 'application/pdf'
       ) {
         setError(
           response.status === 401
