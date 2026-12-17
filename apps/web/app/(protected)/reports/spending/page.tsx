@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import { DatePresets } from '@/components/admin/date-presets';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormFeedback } from '@/components/admin/form-feedback';
@@ -112,9 +113,21 @@ export default async function SpendingReportPage({
       {header}
       <div className="grid min-w-0 gap-4">
         <AdminPanel>
-          <h2 className="text-lg font-semibold tracking-tight">
-            Report filters
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold tracking-tight">
+              Report filters
+            </h2>
+            {filters && data?.success && (
+              <ReportDownload
+                path={path}
+                filters={{
+                  from: filters.from,
+                  to: filters.to,
+                  category: filters.category,
+                }}
+              />
+            )}
+          </div>
           <form className="grid min-w-0 gap-4" method="get" action={path}>
             <FormFields>
               <FormField>

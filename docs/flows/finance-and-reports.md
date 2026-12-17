@@ -44,6 +44,12 @@ The report includes feed ingredients, medicines, vaccines, chicks, eggs, paper t
 
 Hosted Chrome verified the hub, inclusive dates, category filters, exact totals, source entries, filter restoration and a narrow viewport. Hosted and disposable PostgreSQL verified seven source categories, 51 records across two pages, and purchase-only, expense-only and create-only permission cases.
 
+### PDF downloads
+
+Open a report from **Reports**, apply the desired filters and select **Download PDF**. Lay percentage requires a flock and shed. The flock list, individual flock counts and the single-day hen-day result each have their own download. The latter is a preview and does not save a count.
+
+The web server checks the signed-in user's administrative and report permissions again, then reads all matching pages. A report includes its applied filters and available totals. Current balances retain their full-history meaning. Feed stock and costing includes every permitted activity section. Empty results remain downloadable. The PDF uses **Demo Poultry App** in the document, metadata and filename. Matching farm branding in displayed values is replaced only in the PDF. Source records and website branding are unchanged.
+
 ## Web egg production and flock mortality by period
 
 **Egg production** accepts inclusive dates in the farm calendar. It defaults to today and preserves earlier single-date links. Period totals include good, cracked or broken, and dirty or stained eggs regardless of stock inclusion. Daily rows group by shed and grade. Each row opens the corresponding source collections, with the selected range and results page available on return. Reading the report requires egg collection read and farm setup read.

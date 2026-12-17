@@ -1,10 +1,10 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import { dayLabel } from './format';
 import { DatePresets } from './date-presets';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { FormField, FormFieldLabel } from './form-layout';
-import { reportDateSchema } from '@poultry/validation';
 import { WorkspaceOverlay } from './workspace-overlay';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
@@ -18,7 +18,10 @@ import {
 } from '@/components/admin/feed-distribution-forms';
 import { PageHeader } from '@/components/admin/page-header';
 import { currentFarmDate } from '@/lib/server/report-date';
-import { feedSourceRecordId } from '@/lib/feed-stock-report';
+import {
+  feedHistoryFilters,
+  feedHistoryQueries,
+} from '@/lib/server/feed-history';
 import { getCookieSession } from '@/lib/server/session-context';
 
 const reference = (id: string | null) => id?.slice(0, 8);
@@ -56,6 +59,8 @@ export async function FeedDistributionWorkspace({
   );
   const entry = canCreate && (!canRead || query.entry === 'new');
   const entryPage = entry && (salesView || !canRead);
+  const history = feedHistoryFilters(query);
+  const { record, from, to, recipe, party, invalid } = history;
   const header = (
     <PageHeader
       title={entryPage ? action : title}
@@ -66,6 +71,12 @@ export async function FeedDistributionWorkspace({
       }
       actions={
         <>
+          {!entryPage && canRead && (record || !invalid) && (
+            <ReportDownload
+              path={href}
+              filters={record ? { record } : { from, to, recipe, party }}
+            />
+          )}
           {entryPage && canRead && (
             <WorkspaceAction href={href}>
               Back to {title.toLowerCase()}
@@ -115,34 +126,9 @@ export async function FeedDistributionWorkspace({
     );
 
   const today = currentFarmDate();
-  const record = feedSourceRecordId(query.record);
-  const movementQuery = readMovements
-    ? supabase
-        .from('feed_shed_history')
-        .select('*')
-        .order('moved_on', { ascending: false })
-        .order('id')
-        .limit(50)
-    : null;
-  const salesQuery = readSales
-    ? supabase
-        .from('feed_sale_history')
-        .select('*')
-        .order('sold_on', { ascending: false })
-        .order('id')
-        .limit(50)
-    : null;
-  const from = reportDateSchema.safeParse(query.from).data;
-  const to = reportDateSchema.safeParse(query.to).data;
-  const recipe =
-    typeof query.recipe === 'string' ? query.recipe.trim().slice(0, 120) : '';
-  const party =
-    typeof query.party === 'string' ? query.party.trim().slice(0, 120) : '';
-  const invalid = !!(
-    (query.from && !from) ||
-    (query.to && !to) ||
-    (from && to && from > to)
-  );
+  const queries = feedHistoryQueries(supabase, history);
+  const movementQuery = readMovements ? queries.movementQuery.limit(50) : null;
+  const salesQuery = readSales ? queries.salesQuery.limit(50) : null;
   const filters = (
     <form method="get" className="flex gap-3 flex-wrap items-end">
       <FormField>
@@ -175,32 +161,6 @@ export async function FeedDistributionWorkspace({
         <p role="alert">Check the date range.</p>
       </>
     );
-  if (!record) {
-    if (from) {
-      movementQuery?.gte('moved_on', from);
-      salesQuery?.gte('sold_on', from);
-    }
-    if (to) {
-      movementQuery?.lte('moved_on', to);
-      salesQuery?.lte('sold_on', to);
-    }
-    const contains = (v: string) =>
-      '%' +
-      v.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_') +
-      '%';
-    if (recipe) {
-      movementQuery?.ilike('formula_name', contains(recipe));
-      salesQuery?.ilike('formula_name', contains(recipe));
-    }
-    if (party) {
-      movementQuery?.ilike('shed_name', contains(party));
-      salesQuery?.ilike('customer_name', contains(party));
-    }
-  }
-  if (record) {
-    movementQuery?.eq('id', record);
-    salesQuery?.eq('id', record);
-  }
   const [stock, formulas, sheds, movements, summary, customers, sales] =
     await Promise.all([
       canSeeStock

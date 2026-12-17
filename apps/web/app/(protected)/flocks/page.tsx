@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -65,6 +66,7 @@ export default async function FlocksPage({
         description="Review live birds, shed allocations, and flock history by arrival status."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {canRead && <ReportDownload path="/flocks" filters={{ view }} />}
             {canRead && canReadSetup && (
               <>
                 <Button asChild variant="outline" size="sm">

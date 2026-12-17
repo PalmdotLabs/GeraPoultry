@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { PageHeader } from './page-header';
@@ -34,7 +35,14 @@ export function FlockRecordHeading({
       <PageHeader
         title={`Batch ${batch}`}
         description={description ?? context[section]}
-        actions={<WorkspaceAction href="/flocks">All flocks</WorkspaceAction>}
+        actions={
+          <>
+            {section === 'mortality' && (
+              <ReportDownload path="/flocks" filters={{ flock: flockId }} />
+            )}
+            <WorkspaceAction href="/flocks">All flocks</WorkspaceAction>
+          </>
+        }
       />
       <nav
         aria-label="Flock records"

@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import {
   SetupRequired,
   WorkspaceAction,
@@ -61,15 +62,23 @@ export default async function FeedProductionPage({
     <PageHeader
       title={entry ? 'Record feed batch' : 'Feed production'}
       actions={
-        entry && canRead ? (
-          <WorkspaceAction href="/feed-production">
-            Back to feed production
-          </WorkspaceAction>
-        ) : !entry && canCreate ? (
-          <WorkspaceAction primary href="/feed-production?entry=new">
-            Record feed batch
-          </WorkspaceAction>
-        ) : undefined
+        <>
+          {canRead && !entry && (!dates || dates.valid) && (
+            <ReportDownload
+              path={path}
+              filters={{ from: dates?.from, to: dates?.to, record }}
+            />
+          )}
+          {entry && canRead ? (
+            <WorkspaceAction href="/feed-production">
+              Back to feed production
+            </WorkspaceAction>
+          ) : !entry && canCreate ? (
+            <WorkspaceAction primary href="/feed-production?entry=new">
+              Record feed batch
+            </WorkspaceAction>
+          ) : undefined}
+        </>
       }
       description="Record feed batches and review ingredient costs."
     />

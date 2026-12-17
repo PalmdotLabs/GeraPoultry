@@ -1,4 +1,6 @@
 'use client';
+import { ReportDownload } from '@/components/admin/report-download';
+
 import {
   FormField,
   FormFields,
@@ -203,6 +205,15 @@ function HenDayResult({
             {shedName} · <time dateTime={report.date}>{report.date}</time>
           </p>
         </div>
+        <ReportDownload
+          path="/flocks"
+          filters={{
+            flock: report.flockId,
+            shed: report.shedId,
+            date: report.date,
+            hens: report.liveLayingHens?.toString(),
+          }}
+        />
       </div>
       <dl className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 [&_dd]:m-0 [&_dd]:wrap-anywhere [&_dd]:font-medium [&_dt]:text-sm [&_dt]:text-muted-foreground [&>div]:min-w-0 [&>div]:rounded-md [&>div]:bg-muted/45 [&>div]:p-3">
         <div>

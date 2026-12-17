@@ -110,8 +110,20 @@ export const reportLinks = [
     description: 'Plastic balances, returns and paper tray dispatches.',
     any: ['trays.read'],
   },
-];
+] as const;
+
+export type ReportLink = (typeof reportLinks)[number];
+
+export function canReadReport(
+  link: ReportLink,
+  permissions: readonly string[],
+) {
+  return (
+    link.any.some((code) => permissions.includes(code)) &&
+    (!('also' in link) || link.also.every((code) => permissions.includes(code)))
+  );
+}
 
 export const reportPermissions = [
-  ...new Set(reportLinks.flatMap((link) => link.any)),
+  ...new Set(reportLinks.flatMap((link): readonly string[] => link.any)),
 ];

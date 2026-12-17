@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FormFeedback } from '@/components/admin/form-feedback';
 import {
@@ -104,7 +105,10 @@ export default async function EggProductionPage({
     <>
       {header}
       <AdminPanel aria-label="Egg production filters">
-        <ReportRangeForm path={path} from={from} to={to} />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <ReportRangeForm path={path} from={from} to={to} />
+          {report && <ReportDownload path={path} filters={{ from, to }} />}
+        </div>
         {!valid && (
           <FormFeedback tone="error">
             Choose valid start and end dates in order.

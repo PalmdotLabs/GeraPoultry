@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -190,9 +191,12 @@ export default async function FeedStockReportPage({
       {header}
       <section className="grid gap-3" aria-labelledby="current-feed-stock">
         <div>
-          <h2 id="current-feed-stock" className="text-lg font-semibold">
-            Current stock
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="current-feed-stock" className="text-lg font-semibold">
+              Current stock
+            </h2>
+            {dates && <ReportDownload path={path} filters={dates} />}
+          </div>
           <p className="text-sm text-muted-foreground">
             Balances reflect all posted activity.
           </p>

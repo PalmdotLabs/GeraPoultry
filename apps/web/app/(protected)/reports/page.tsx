@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
 import { WorkspaceAction } from '@/components/admin/workspace-actions';
 import { PageHeader } from '@/components/admin/page-header';
-import { reportLinks } from '@/lib/report-links';
+import { canReadReport, reportLinks } from '@/lib/report-links';
 import { getCookieSession } from '@/lib/server/session-context';
 
 export const metadata: Metadata = { title: 'Reports' };
@@ -36,10 +36,8 @@ export default async function ReportsPage() {
     );
 
   const { permissions } = access.session;
-  const available = reportLinks.filter(
-    (link) =>
-      link.any.some((code) => permissions.includes(code)) &&
-      (link.also?.every((code) => permissions.includes(code)) ?? true),
+  const available = reportLinks.filter((link) =>
+    canReadReport(link, permissions),
   );
   const groups = [
     {

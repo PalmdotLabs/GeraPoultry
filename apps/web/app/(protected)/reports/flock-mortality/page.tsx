@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { flockMortalityReportSchema } from '@poultry/validation';
@@ -86,7 +87,10 @@ export default async function FlockMortalityReportPage({
     <>
       {header}
       <AdminPanel aria-label="Mortality report filters">
-        <ReportRangeForm path={path} from={from} to={to} />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <ReportRangeForm path={path} from={from} to={to} />
+          {report && <ReportDownload path={path} filters={{ from, to }} />}
+        </div>
         {!valid && (
           <FormFeedback tone="error">
             Choose valid start and end dates in order.

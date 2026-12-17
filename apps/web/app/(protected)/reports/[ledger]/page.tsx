@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { activityReportSchema } from '@poultry/validation';
@@ -58,6 +59,16 @@ export default async function Ledger({
         }
         actions={
           <>
+            {report && (
+              <ReportDownload
+                path={sales ? '/reports/sales' : '/reports/trays'}
+                filters={{
+                  from: range.from,
+                  to: range.to,
+                  customer: customer ?? undefined,
+                }}
+              />
+            )}
             <WorkspaceAction href={sales ? '/receivables' : '/tray-ledger'}>
               Customer balances
             </WorkspaceAction>

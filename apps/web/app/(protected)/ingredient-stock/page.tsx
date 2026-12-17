@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import { AlertTriangle, Wheat } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { redirect } from 'next/navigation';
@@ -34,6 +35,7 @@ export default async function IngredientStockPage() {
         description="Review feed ingredient balances and low-stock thresholds."
         actions={
           <>
+            {!error && <ReportDownload path="/ingredient-stock" />}
             <WorkspaceAction href="/ingredient-purchases">
               Purchase history
             </WorkspaceAction>

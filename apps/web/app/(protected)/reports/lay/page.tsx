@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import Link from 'next/link';
 import { layReportSchema } from '@poultry/validation';
 import { AdminForbiddenState } from '@/components/admin/admin-states';
@@ -52,7 +53,17 @@ export default async function LayReport({
       <PageHeader
         title="Lay percentage"
         description="Hen-day production uses eggs attributed to the flock divided by observed live laying hens. The period uses total eggs divided by total hen-days. A rate requires a collection and a positive hen count for every day."
-        actions={<WorkspaceAction href="/reports">Reports</WorkspaceAction>}
+        actions={
+          <>
+            {report?.entries && flock && shed && (
+              <ReportDownload
+                path={path}
+                filters={{ from: range.from, to: range.to, pair }}
+              />
+            )}
+            <WorkspaceAction href="/reports">Reports</WorkspaceAction>
+          </>
+        }
       />
       <PeriodFilters range={range} path={path} failed={!report}>
         <FormFieldLabel>

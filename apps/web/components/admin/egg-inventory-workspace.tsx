@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import { dayLabel } from './format';
 import { stockCounts, trays } from '@/lib/operations';
 import { WorkspaceOverlay } from './workspace-overlay';
@@ -83,6 +84,9 @@ export async function EggInventoryWorkspace({
         description={description}
         actions={
           <>
+            {inventory && read && !entryPage && (
+              <ReportDownload path="/egg-stock" />
+            )}
             {read && entryPage && (
               <WorkspaceAction href={href}>
                 Back to {title.toLowerCase()}

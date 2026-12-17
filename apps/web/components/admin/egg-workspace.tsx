@@ -1,3 +1,4 @@
+import { ReportDownload } from '@/components/admin/report-download';
 import { dayLabel } from './format';
 import Link from 'next/link';
 import { trays } from '@/lib/operations';
@@ -133,6 +134,12 @@ export async function EggWorkspace({
 
   const actions = (
     <>
+      {!entryPage && read && view !== 'purchases' && (
+        <ReportDownload
+          path={views[view].href}
+          filters={view === 'finance' ? { type: filter, due } : undefined}
+        />
+      )}
       {entryPage && read && (
         <WorkspaceAction href={listHref}>
           Back to {title.toLowerCase()}
