@@ -147,6 +147,7 @@ export default async function FlockMortalityPage({
         flockId={id}
         batch={data.batch_code}
         section="mortality"
+        canReadMortality={canCorrect}
         description={description}
         canReadHenDay={access.session.permissions.includes(
           'eggs.collection.read',

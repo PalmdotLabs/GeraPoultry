@@ -5,6 +5,7 @@ import { flockAge } from '../../shed-metrics';
 import { readFlockOverview } from '../flock-overview';
 import { readFlockLiveCounts, readFlockStages } from '../flock-details';
 import { parseUuid, type AdministrativeContext } from '../admin-api';
+import { optionalRange, periodLabel } from './period';
 import {
   allPages,
   allRows,
@@ -22,6 +23,10 @@ export async function flockReport(
   today: string,
 ): Promise<Report> {
   const setup = session.permissions.includes('farm.setup.read');
+  const range = optionalRange(input);
+  const canReadHistory = setup && session.roles.some((r) => r.code === 'admin');
+  if (range && (input.date || (input.flock && !canReadHistory)))
+    throw new InvalidFilters();
   const sheds = setup
     ? await allRows((s, e) =>
         db
@@ -88,7 +93,7 @@ export async function flockReport(
     const stages = await readFlockStages(db, id, 1);
     const sections: Section[] = [
       {
-        title: 'Counts by shed',
+        title: 'Current counts by shed',
         headers: ['Shed', 'Initially housed', 'Live birds'],
         numeric: [1, 2],
         rows: placements.map((r) => [
@@ -98,18 +103,20 @@ export async function flockReport(
         ]),
       },
     ];
-    if (setup && session.roles.some((r) => r.code === 'admin')) {
-      const history = await allRows((s, e) =>
-        db
+    if (canReadHistory) {
+      const history = await allRows((s, e) => {
+        const q = db
           .from('flock_mortality')
           .select('id,shed_id,recorded_date,bird_count,corrected_bird_count', {
             count: 'exact',
           })
           .eq('flock_id', id)
           .order('recorded_date', { ascending: false })
-          .order('id')
-          .range(s, e),
-      );
+          .order('id');
+        if (range)
+          q.gte('recorded_date', range.from).lte('recorded_date', range.to);
+        return q.range(s, e);
+      });
       sections.push({
         title: 'Mortality history',
         headers: ['Date', 'Shed', 'Original count', 'Birds lost', 'Reference'],
@@ -124,7 +131,11 @@ export async function flockReport(
       });
     }
     return {
-      subtitle: flock.batch_code + '  ·  Arrival ' + flock.arrival_date,
+      subtitle:
+        flock.batch_code +
+        '  ·  Arrival ' +
+        flock.arrival_date +
+        (range ? '  ·  Mortality ' + periodLabel(range) : ''),
       metrics: [
         ['Stage', stages[0]?.stage ?? 'Unset'],
         [
@@ -151,12 +162,15 @@ export async function flockReport(
       page: offset / 50 + 1,
       view,
       today,
+      arrivals: range,
       perPage: 50,
     });
     return { rows: flocks, total };
   });
   return {
-    subtitle: flockViewTitle(view),
+    subtitle:
+      flockViewTitle(view) +
+      (range ? '  ·  Arrivals ' + periodLabel(range) : ''),
     metrics: [
       ['Flocks', flocks.length],
       ['Live birds', flocks.reduce((n, f) => n + f.liveBirdCount, 0n)],

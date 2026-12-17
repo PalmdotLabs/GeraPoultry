@@ -10,7 +10,7 @@ import {
 } from '../feed-mill-operations';
 import { readFeedActivity } from '../feed-stock-report';
 import { feedHistoryFilters, feedHistoryQueries } from '../feed-history';
-import { dates } from './period';
+import { dates, optionalRange, periodLabel } from './period';
 import {
   allRows,
   InvalidFilters,
@@ -25,7 +25,7 @@ import {
 async function millStock(db: Client): Promise<Section> {
   const stock = required(await readFeedMillFinishedStock(db));
   return {
-    title: 'Finished feed at the mill  ·  ' + formatFeed(stock.totalUnits),
+    title: 'Current mill stock  ·  ' + formatFeed(stock.totalUnits),
     headers: ['Formula', 'Current stock'],
     numeric: [1],
     rows: stock.rows.map((r) => [r.name, formatFeed(r.units)]),
@@ -55,6 +55,7 @@ export async function feedStock(
     });
   }
   if (allowed.finished) sections.push(await millStock(db));
+  if (allowed.ingredients) sections.push(await purchases(db, range));
   for (const { key, label } of allowed.sections) {
     const activity = required(await readFeedActivity(db, range, key));
     metrics.push([
@@ -93,16 +94,45 @@ export async function feedStock(
     });
   }
   return {
-    subtitle: allowed.finished
-      ? range.from + ' to ' + range.to
-      : 'Current balances',
+    subtitle: periodLabel(range),
     metrics,
     note: 'Stock balances reflect all posted activity.',
     sections,
   };
 }
 
-export async function ingredients(db: Client): Promise<Report> {
+async function purchases(
+  db: Client,
+  range: ReturnType<typeof dates>,
+): Promise<Section> {
+  const rows = await allRows((start, end) =>
+    db
+      .from('ingredient_purchase_history')
+      .select('id,purchased_on,ingredient,supplier,quantity_kg', {
+        count: 'exact',
+      })
+      .gte('purchased_on', range.from)
+      .lte('purchased_on', range.to)
+      .order('purchased_on', { ascending: false })
+      .order('id')
+      .range(start, end),
+  );
+  return {
+    title: 'Ingredient purchases',
+    headers: ['Date', 'Ingredient', 'Supplier', 'Received (kg)', 'Reference'],
+    numeric: [3],
+    rows: rows.map((r) => [
+      r.purchased_on,
+      r.ingredient,
+      r.supplier,
+      r.quantity_kg,
+      reference(required(r.id)),
+    ]),
+  };
+}
+
+export async function ingredients(db: Client, input: Filters): Promise<Report> {
+  const range = optionalRange(input);
   const items = await allRows((start, end) =>
     db
       .from('feed_ingredient_stock')
@@ -113,13 +143,14 @@ export async function ingredients(db: Client): Promise<Report> {
       .range(start, end),
   );
   return {
+    subtitle: range && 'Purchases  ·  ' + periodLabel(range),
     metrics: [
       ['Ingredients', items.length],
       ['Below threshold', items.filter((i) => i.low_stock).length],
     ],
     sections: [
       {
-        title: 'Current balances',
+        title: 'Current balances (all dates)',
         headers: ['Ingredient', 'Available (kg)', 'Threshold (kg)', 'Alert'],
         numeric: [1, 2],
         rows: items.map((r) => [
@@ -129,12 +160,13 @@ export async function ingredients(db: Client): Promise<Report> {
           r.low_stock ? 'Low stock' : null,
         ]),
       },
+      ...(range ? [await purchases(db, range)] : []),
     ],
   };
 }
 
 export async function production(db: Client, input: Filters): Promise<Report> {
-  const range = input.from || input.to ? dates(input) : null;
+  const range = optionalRange(input);
   const record = feedSourceRecordId(input.record);
   if (input.record && !record) throw new InvalidFilters();
   const batches = await allRows((start, end) => {
@@ -148,10 +180,7 @@ export async function production(db: Client, input: Filters): Promise<Report> {
     return q.range(start, end);
   });
   return {
-    subtitle: [
-      range ? range.from + ' to ' + range.to : 'All dates',
-      record && reference(record),
-    ]
+    subtitle: [periodLabel(range), record && reference(record)]
       .filter(Boolean)
       .join('  ·  '),
     sections: [
@@ -203,7 +232,7 @@ export async function feedHistory(
 ): Promise<Report> {
   const filters = feedHistoryFilters(input);
   const { from, to, recipe, party, record } = filters;
-  if ((!record && filters.invalid) || (input.record && !record))
+  if (filters.invalid || (input.record && !record) || (record && (from || to)))
     throw new InvalidFilters();
   const subtitle = record
     ? reference(record)

@@ -29,10 +29,12 @@ import { useAdminData } from './use-admin-data';
 
 export function HenDayScreen({
   flockId,
+  canReadLayReport,
   placementsResult,
   shedsResult,
 }: {
   flockId: string;
+  canReadLayReport: boolean;
   placementsResult: AdminRead<FlockLiveCounts>;
   shedsResult: AdminRead<FarmSetupRecord[]>;
 }) {
@@ -175,6 +177,7 @@ export function HenDayScreen({
       </AdminPanel>
       {report && (
         <HenDayResult
+          canReadLayReport={canReadLayReport}
           report={report}
           shedName={names.get(report.shedId) ?? report.shedId}
         />
@@ -184,9 +187,11 @@ export function HenDayScreen({
 }
 
 function HenDayResult({
+  canReadLayReport,
   report,
   shedName,
 }: {
+  canReadLayReport: boolean;
   report: HenDayReport;
   shedName: string;
 }) {
@@ -206,6 +211,7 @@ function HenDayResult({
           </p>
         </div>
         <ReportDownload
+          allowRange={canReadLayReport}
           path="/flocks"
           filters={{
             flock: report.flockId,

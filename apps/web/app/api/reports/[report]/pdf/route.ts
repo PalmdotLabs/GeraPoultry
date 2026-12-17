@@ -71,7 +71,7 @@ async function readReport(
     case '/flocks':
       return flockReport(access, input, today);
     case '/ingredient-stock':
-      return ingredients(db);
+      return ingredients(db, input);
     case '/feed-production':
       return production(db, input);
     case '/feed-sales':
@@ -79,13 +79,13 @@ async function readReport(
     case '/feed-distribution':
       return feedHistory(db, input, false);
     case '/egg-sales':
-      return eggSales(db);
+      return eggSales(db, input);
     case '/egg-stock':
-      return eggStock(db);
+      return eggStock(db, input);
     case '/receivables':
       return receivables(db, input, today);
     case '/tray-ledger':
-      return trayLedger(db);
+      return trayLedger(db, input);
   }
 }
 
@@ -138,7 +138,10 @@ export async function GET(
           : 'Flock counts'
         : link.title;
     const { renderPdf } = await import('@/lib/server/report-pdf/render');
-    const bytes = await renderPdf(title, data, today);
+    const period =
+      input.from && input.to ? { from: input.from, to: input.to } : undefined;
+    const bytes = await renderPdf(title, data, today, period);
+    const fileDates = period ? period.from + '-to-' + period.to : today;
     return new Response(new Uint8Array(bytes), {
       headers: {
         ...adminResponseHeaders,
@@ -147,7 +150,7 @@ export async function GET(
           'attachment; filename="demo-poultry-app-' +
           report +
           '-' +
-          today +
+          fileDates +
           '.pdf"',
         'X-Content-Type-Options': 'nosniff',
       },

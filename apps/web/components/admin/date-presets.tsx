@@ -2,7 +2,7 @@
 import { Button } from '@/components/ui/button';
 import { setInputValue } from '@/components/ui/input';
 import { currentFarmDate } from '@/lib/server/report-date';
-export function DatePresets() {
+export function DatePresets({ submit = true }: { submit?: boolean }) {
   return (
     <div
       className="flex flex-wrap gap-1"
@@ -12,6 +12,7 @@ export function DatePresets() {
       {['Today', 'Last 7 days', 'This month'].map((label, i) => (
         <Button
           variant="ghost"
+          size={submit ? 'default' : 'sm'}
           type="button"
           key={label}
           onClick={(e) => {
@@ -30,7 +31,7 @@ export function DatePresets() {
             if (i === 2) day.setUTCDate(1);
             setInputValue(start, day.toISOString().slice(0, 10));
             setInputValue(end, today);
-            form.requestSubmit();
+            if (submit) form.requestSubmit();
           }}
         >
           {label}

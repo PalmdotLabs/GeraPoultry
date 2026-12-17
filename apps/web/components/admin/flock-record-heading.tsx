@@ -16,12 +16,14 @@ export function FlockRecordHeading({
   batch,
   section,
   canReadHenDay,
+  canReadMortality = false,
   description,
 }: {
   flockId: string;
   batch: string;
   section: (typeof sections)[number]['id'];
   canReadHenDay: boolean;
+  canReadMortality?: boolean;
   description?: string;
 }) {
   const context = {
@@ -38,7 +40,11 @@ export function FlockRecordHeading({
         actions={
           <>
             {section === 'mortality' && (
-              <ReportDownload path="/flocks" filters={{ flock: flockId }} />
+              <ReportDownload
+                allowRange={canReadMortality}
+                path="/flocks"
+                filters={{ flock: flockId }}
+              />
             )}
             <WorkspaceAction href="/flocks">All flocks</WorkspaceAction>
           </>

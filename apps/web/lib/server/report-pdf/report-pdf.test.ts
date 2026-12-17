@@ -3,7 +3,10 @@ import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { canReadReport, reportLinks } from '../../report-links';
-import { periodReport } from './period';
+import { createClient } from '@supabase/supabase-js';
+import type { Database } from '@poultry/types';
+import { optionalRange, periodReport } from './period';
+import { eggSales, eggStock, receivables, trayLedger } from './ledgers';
 import { pdfDefinition, renderPdf } from './render';
 import { allRows, InvalidFilters, type Client, type Report } from './types';
 
@@ -165,4 +168,142 @@ test('PDF branding covers metadata and report data without changing source recor
   const bytes = await renderPdf('Sales', report, day);
   assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
   assert.match(bytes.toString('latin1'), /%%EOF\s*$/);
+});
+
+const range = { from: '2026-12-01', to: day };
+
+test('optional export ranges accept one day, reject incomplete and invalid periods, and preserve all dates', () => {
+  assert.equal(optionalRange({}), undefined);
+  assert.deepEqual(optionalRange({ from: day, to: day }), {
+    from: day,
+    to: day,
+  });
+  for (const input of [
+    { from: day },
+    { to: day },
+    { from: '2026-11-31', to: day },
+    { from: day, to: range.from },
+  ])
+    assert.throws(() => optionalRange(input), InvalidFilters);
+});
+
+test('PDF ledgers use inclusive activity dates and keep stock and balance queries unbounded', async () => {
+  const queries = new Map<string, URLSearchParams>();
+  const db = createClient<Database>('http://localhost:54321', 'test', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (url, init) => {
+        const { pathname, searchParams } = new URL(String(url));
+        const table = pathname.split('/').at(-1)!;
+        queries.set(table, searchParams);
+        if (table === 'ledger_report') {
+          const args = JSON.parse(String(init?.body));
+          assert.equal(args.p_from, range.from);
+          assert.equal(args.p_to, range.to);
+          return Response.json({
+            entries: [],
+            count: 0,
+            choices: [],
+            summary: ['Plastic issued', '0'],
+          });
+        }
+        if (table === 'egg_stock_settings')
+          return Response.json({ include_dirty: false });
+        const rows =
+          table === 'get_customer_open_sales'
+            ? ['2026-11-30', range.from, day, '2026-12-19'].map(
+                (sold_on, i) => ({
+                  sold_on,
+                  id: String(i),
+                  customer_name: 'Market',
+                  due_on: day,
+                  overdue: false,
+                  total_amount: '2.00',
+                  paid_amount: '0.75',
+                  outstanding: '1.25',
+                }),
+              )
+            : [];
+        return Response.json(rows, {
+          headers: { 'Content-Range': rows.length ? '0-3/4' : '*/0' },
+        });
+      },
+    },
+  });
+  const eggs = await eggSales(db, {});
+  assert.equal(eggs.subtitle, 'All dates');
+  assert.deepEqual(queries.get('egg_sale_history')?.getAll('sold_on'), []);
+  await eggSales(db, range);
+  await eggStock(db, range);
+  await trayLedger(db, range);
+  const report = await receivables(db, range, day);
+  assert.deepEqual(
+    report.sections
+      .find((s) => s.title === 'Open sales')
+      ?.rows.map((r) => r[4]),
+    [range.from, day],
+  );
+  assert.deepEqual(report.metrics?.slice(0, 2), [
+    ['Matching sales', 2],
+    ['Outstanding', '₹2.50'],
+  ]);
+  for (const [source, column] of [
+    ['egg_sale_history', 'sold_on'],
+    ['egg_storage_movements', 'moved_on'],
+    ['customer_payment_history', 'paid_on'],
+  ]) {
+    assert.deepEqual(queries.get(source)?.getAll(column), [
+      'gte.' + range.from,
+      'lte.' + range.to,
+    ]);
+  }
+  for (const table of [
+    'get_customer_receivable_totals',
+    'get_plastic_tray_balances',
+    'get_egg_stock_by_location',
+  ]) {
+    assert.ok(queries.has(table));
+    assert.doesNotMatch(String(queries.get(table)), /gte\.|lte\./);
+  }
+});
+
+test('every printed page has an A4 media box, including continuation pages of wide tables', async () => {
+  for (const count of [6, 9]) {
+    const headers = Array.from({ length: count }, (_, i) => 'Field ' + i);
+    const report = {
+      subtitle: range.from + ' to ' + range.to,
+      sections: [
+        {
+          title: 'Activity',
+          headers,
+          rows: Array.from({ length: 40 }, () => headers),
+        },
+      ],
+    };
+    const definition = pdfDefinition('Test', report, day, range);
+    assert.deepEqual(definition.pageMargins, [36, 64, 36, 62]);
+    assert.equal(typeof definition.header, 'function');
+    if (typeof definition.header === 'function')
+      assert.match(
+        JSON.stringify(
+          definition.header(2, 3, {
+            width: 595,
+            height: 842,
+            orientation: 'portrait',
+          }),
+        ),
+        /2026-12-01 to 2026-12-18/,
+      );
+    const bytes = await renderPdf('Test', report, day, range);
+    const pages =
+      bytes.toString('latin1').match(/\/MediaBox \[[^\]]+\]/g) ?? [];
+    assert.ok(pages.length > 1);
+    for (const box of pages)
+      assert.equal(
+        box,
+        count === 6
+          ? '/MediaBox [0 0 595.28 841.89]'
+          : '/MediaBox [0 0 841.89 595.28]',
+      );
+  }
 });

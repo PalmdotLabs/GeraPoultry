@@ -84,6 +84,7 @@ export default async function HenDayPage({
         )}
       />
       <HenDayScreen
+        canReadLayReport={canReadSetup}
         key={id}
         placementsResult={placements}
         shedsResult={sheds}

@@ -28,6 +28,16 @@ export function dates(input: Filters) {
   return { from, to };
 }
 
+export function optionalRange({ from, to }: Filters) {
+  if (from === undefined && to === undefined) return;
+  if (!from || !to) throw new InvalidFilters();
+  return dates({ from, to });
+}
+
+export function periodLabel(range: ReturnType<typeof optionalRange>) {
+  return range ? range.from + ' to ' + range.to : 'All dates';
+}
+
 // Aggregate values are for the entire period. A change between pages
 // invalidates the export, so never add the repeated totals together.
 async function periodRows<T extends { entries: unknown[] }>(
@@ -58,7 +68,7 @@ export async function periodReport(
   input: Filters,
 ): Promise<Report> {
   const { from, to } = dates(input);
-  const period = from + ' to ' + to;
+  const period = periodLabel({ from, to });
   const args = (p_offset: number) => ({ p_from: from, p_to: to, p_offset });
   switch (kind) {
     case 'egg-production': {

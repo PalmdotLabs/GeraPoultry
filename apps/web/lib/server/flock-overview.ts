@@ -27,14 +27,23 @@ export async function readFlockOverview(
     page,
     view,
     today,
+    arrivals,
     perPage = listPageSize,
-  }: { page: number; view: FlockView; today: string; perPage?: number },
+  }: {
+    page: number;
+    view: FlockView;
+    today: string;
+    arrivals?: { from: string; to: string };
+    perPage?: number;
+  },
 ) {
   const { start, end } = overviewRange(page, perPage);
   const query = supabase
     .from('flocks')
     .select(overviewColumns, { count: 'exact' });
 
+  if (arrivals)
+    query.gte('arrival_date', arrivals.from).lte('arrival_date', arrivals.to);
   if (view === 'upcoming') {
     query.gt('arrival_date', today);
   } else {
@@ -59,6 +68,10 @@ export async function readFlockOverview(
     const countQuery = supabase
       .from('flocks')
       .select('id,live:flock_placements()', { count: 'exact', head: true });
+    if (arrivals)
+      countQuery
+        .gte('arrival_date', arrivals.from)
+        .lte('arrival_date', arrivals.to);
     if (view === 'upcoming') {
       countQuery.gt('arrival_date', today);
     } else {

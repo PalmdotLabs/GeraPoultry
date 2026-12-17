@@ -5,7 +5,7 @@ import {
   readOpenSales,
   reminderTotal,
 } from '../payment-reminders';
-import { periodReport } from './period';
+import { optionalRange, periodLabel, periodReport } from './period';
 import {
   allRows,
   InvalidFilters,
@@ -28,7 +28,11 @@ export async function receivables(
     (due === 'all' || due === 'today' || due === 'overdue')
   ))
     throw new InvalidFilters();
-  const sales = required(await readOpenSales(db, today, type));
+  const range = optionalRange(input);
+  const open = required(await readOpenSales(db, today, type));
+  const sales = range
+    ? open.filter((r) => r.sold_on >= range.from && r.sold_on <= range.to)
+    : open;
   const groups = paymentReminders(sales, today);
   const visible = due === 'all' ? sales : groups[due];
   const sections: Section[] = [
@@ -84,17 +88,18 @@ export async function receivables(
           .order('customer_id')
           .range(start, end),
       ),
-      allRows((start, end) =>
-        db
+      allRows((start, end) => {
+        const q = db
           .from('customer_payment_history')
           .select('id,customer_name,sale_id,paid_on,amount', { count: 'exact' })
           .order('paid_on', { ascending: false })
-          .order('id')
-          .range(start, end),
-      ),
+          .order('id');
+        if (range) q.gte('paid_on', range.from).lte('paid_on', range.to);
+        return q.range(start, end);
+      }),
     ]);
     sections.unshift({
-      title: 'Customer balances',
+      title: 'Current customer balances (all dates)',
       headers: ['Customer', 'Outstanding', 'Overdue'],
       numeric: [1, 2],
       rows: customers.map((r) => [
@@ -118,9 +123,14 @@ export async function receivables(
   }
   return {
     subtitle:
+      periodLabel(range) +
+      '  ·  ' +
       { all: 'All sales', egg: 'Egg sales', feed: 'Feed sales' }[type] +
       '  ·  ' +
       { all: 'All due dates', today: 'Due today', overdue: 'Overdue' }[due],
+    note: range
+      ? 'Open sales use sale dates and payments use receipt dates. Outstanding amounts and overdue status are current.'
+      : undefined,
     metrics: [
       ['Matching sales', visible.length],
       ['Outstanding', reminderTotal(visible)],
@@ -135,7 +145,8 @@ export async function receivables(
   };
 }
 
-export async function trayLedger(db: Client): Promise<Report> {
+export async function trayLedger(db: Client, input: Filters): Promise<Report> {
+  const range = optionalRange(input);
   // The recent-dispatch query caps paper trays at 50. The activity RPC
   // includes the complete history under the same trays.read permission.
   const [balances, history] = await Promise.all([
@@ -146,14 +157,18 @@ export async function trayLedger(db: Client): Promise<Report> {
         .order('customer_id')
         .range(start, end),
     ),
-    periodReport(db, 'trays', { from: '0001-01-01', to: '9999-12-31' }),
+    periodReport(
+      db,
+      'trays',
+      range ?? { from: '0001-01-01', to: '9999-12-31' },
+    ),
   ]);
   return {
     ...history,
-    subtitle: 'All dates',
+    subtitle: periodLabel(range),
     sections: [
       {
-        title: 'Plastic balances',
+        title: 'Current plastic balances (all dates)',
         headers: [
           'Customer',
           'Issued',
@@ -177,20 +192,22 @@ export async function trayLedger(db: Client): Promise<Report> {
   };
 }
 
-export async function eggSales(db: Client): Promise<Report> {
-  const rows = await allRows((start, end) =>
-    db
+export async function eggSales(db: Client, input: Filters): Promise<Report> {
+  const range = optionalRange(input);
+  const rows = await allRows((start, end) => {
+    const q = db
       .from('egg_sale_history')
       .select(
         'id,customer_name,sold_on,grade_name,egg_count,unit_price,total_amount,plastic_tray_count,paper_tray_count,payment_terms,due_on',
         { count: 'exact' },
       )
       .order('sold_on', { ascending: false })
-      .order('id')
-      .range(start, end),
-  );
+      .order('id');
+    if (range) q.gte('sold_on', range.from).lte('sold_on', range.to);
+    return q.range(start, end);
+  });
   return {
-    subtitle: 'All dates',
+    subtitle: periodLabel(range),
     sections: [
       {
         title: 'Egg dispatches',
@@ -222,7 +239,8 @@ export async function eggSales(db: Client): Promise<Report> {
   };
 }
 
-export async function eggStock(db: Client): Promise<Report> {
+export async function eggStock(db: Client, input: Filters): Promise<Report> {
+  const range = optionalRange(input);
   const [stock, locations, grades, movements, settings] = await Promise.all([
     allRows((start, end) =>
       db
@@ -246,17 +264,18 @@ export async function eggStock(db: Client): Promise<Report> {
         .order('id')
         .range(start, end),
     ),
-    allRows((start, end) =>
-      db
+    allRows((start, end) => {
+      const q = db
         .from('egg_storage_movements')
         .select(
           'id,location_id,grade_id,direction,moved_on,egg_count,farm_count,dirty_count',
           { count: 'exact' },
         )
         .order('moved_on', { ascending: false })
-        .order('id')
-        .range(start, end),
-    ),
+        .order('id');
+      if (range) q.gte('moved_on', range.from).lte('moved_on', range.to);
+      return q.range(start, end);
+    }),
     db.from('egg_stock_settings').select('include_dirty').single(),
   ]);
   const facilities = new Map(
@@ -286,6 +305,7 @@ export async function eggStock(db: Client): Promise<Report> {
     ];
   });
   return {
+    subtitle: 'Storage movements  ·  ' + periodLabel(range),
     metrics: [
       ['Farm eggs', farm],
       ['Sellable', available],
@@ -299,7 +319,7 @@ export async function eggStock(db: Client): Promise<Report> {
       ' counted stock. They cannot be sold. Recover cold eggs before sale.',
     sections: [
       {
-        title: 'Current balances',
+        title: 'Current balances (all dates)',
         headers: [
           'Location',
           'Grade',

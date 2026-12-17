@@ -48,6 +48,10 @@ Hosted Chrome verified the hub, inclusive dates, category filters, exact totals,
 
 Open a report from **Reports**, apply the desired filters and select **Download PDF**. Lay percentage requires a flock and shed. The flock list, individual flock counts and the single-day hen-day result each have their own download. The latter is a preview and does not save a count.
 
+**Date range** beside **Download PDF** sets an inclusive From and Through period for the PDF only. Other filters stay applied. The quick choices use the farm date in India. The filename includes both dates. Print on A4 at actual size, with automatic orientation for wide tables. Each continuation page repeats the date range and table headings.
+
+Ranges use activity dates. Flock lists use arrival dates, individual flock histories use mortality dates, and the hen-day range uses saved lay observations when permitted. The one-day preview remains separate. Ingredient stock includes purchases for the period, and egg stock filters cold storage movements. Receivables filters open sales by sale date and payments by receipt date. Current stock, bird counts and all-date customer balances remain current. A link to a specific feed record exports that record.
+
 The web server checks the signed-in user's administrative and report permissions again, then reads all matching pages. A report includes its applied filters and available totals. Current balances retain their full-history meaning. Feed stock and costing includes every permitted activity section. Empty results remain downloadable. The PDF uses **Demo Poultry App** in the document, metadata and filename. Matching farm branding in displayed values is replaced only in the PDF. Source records and website branding are unchanged.
 
 ## Web egg production and flock mortality by period
