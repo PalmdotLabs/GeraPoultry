@@ -275,7 +275,15 @@ export default async function SpendingReportPage({
                                 {entry.description}
                               </Link>
                             </TableCell>
-                            <TableCell>{entry.supplier ?? '—'}</TableCell>
+                            <TableCell>
+                              {entry.supplier ?? '—'}
+                              {entry.record_type === 'ingredient' &&
+                                entry.remarks && (
+                                  <p className="text-muted-foreground">
+                                    {entry.remarks}
+                                  </p>
+                                )}
+                            </TableCell>
                             <TableCell>₹{entry.amount}</TableCell>
                           </TableRow>
                         ))}

@@ -1,3 +1,4 @@
+import { trayEquivalent } from '../farm/egg-history';
 import { MetricTile } from '../components/MetricTile';
 import { useEffect, useState } from 'react';
 import {
@@ -31,6 +32,7 @@ export function EggCollectionRecords({
   canReadSetup,
   onVerify,
 }: Props) {
+  const [detail, setDetail] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<RecordsResult | null>(null);
@@ -93,11 +95,13 @@ export function EggCollectionRecords({
   }, [apiClient, canReadSetup, attempt]);
 
   function changePage(next: number) {
+    setDetail(null);
     setResult(null);
     setPage(next);
   }
 
   function retry() {
+    setDetail(null);
     setResult(null);
     setAttempt((previous) => previous + 1);
   }
@@ -155,11 +159,13 @@ export function EggCollectionRecords({
               : undefined;
             return (
               <View key={record.id} style={styles.card}>
+                <Text accessibilityRole="header" style={styles.label}>
+                  {record.totalEggCount === 0
+                    ? 'Zero eggs recorded'
+                    : formatCount.format(record.totalEggCount) + ' eggs'}
+                </Text>
                 <Text style={styles.body}>
                   {record.collectionDate} · {record.shift}
-                </Text>
-                <Text style={styles.label}>
-                  {formatCount.format(record.totalEggCount)} eggs
                 </Text>
                 <Text style={styles.body}>
                   {shed ?? `Shed ref ${record.shedId.slice(0, 8)}`} ·{' '}
@@ -183,12 +189,50 @@ export function EggCollectionRecords({
                 </View>
                 <Text style={styles.body}>
                   {record.flockId
-                    ? 'Flock-linked collection'
+                    ? 'Flock ref ' + record.flockId.slice(0, 8)
                     : 'Shed-only collection'}
                 </Text>
-                <Text selectable style={styles.reference}>
-                  Reference {record.id}
-                </Text>
+                <AppButton
+                  label={detail === record.id ? 'Hide details' : 'View details'}
+                  accessibilityLabel={
+                    (detail === record.id ? 'Hide' : 'View') +
+                    ' details for ' +
+                    record.shift +
+                    ', ' +
+                    record.collectionDate +
+                    ', ' +
+                    (grade ?? record.gradeId.slice(0, 8)) +
+                    ', ' +
+                    (shed ?? record.shedId.slice(0, 8))
+                  }
+                  expanded={detail === record.id}
+                  variant="secondary"
+                  onPress={() =>
+                    setDetail(detail === record.id ? null : record.id)
+                  }
+                />
+                {detail === record.id && (
+                  <>
+                    <Text style={styles.body}>Tray equivalents by quality</Text>
+                    <Text style={styles.body}>
+                      Good · {trayEquivalent(record.goodEggCount)}
+                    </Text>
+                    <Text style={styles.body}>
+                      Cracked · {trayEquivalent(record.crackedEggCount)}
+                    </Text>
+                    <Text style={styles.body}>
+                      Dirty · {trayEquivalent(record.dirtyEggCount)}
+                    </Text>
+                    {record.flockId && (
+                      <Text selectable style={styles.reference}>
+                        Flock {record.flockId}
+                      </Text>
+                    )}
+                    <Text selectable style={styles.reference}>
+                      Reference {record.id}
+                    </Text>
+                  </>
+                )}
               </View>
             );
           })}

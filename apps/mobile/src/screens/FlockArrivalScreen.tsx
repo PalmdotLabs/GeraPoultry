@@ -1,15 +1,12 @@
+import type { DraftExit } from './FarmDraftGate';
+import { CheckpointError } from '../farm/operation-recovery';
+import { ChoiceField } from '../components/ChoiceField';
+import { TaskScreen } from '../components/TaskScreen';
+import { isDefiniteRejection, withSubmissionTimeout } from '../farm/submission';
 import { MetricTile } from '../components/MetricTile';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  BackHandler,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ApiClientError, type ApiClient } from '@poultry/api-client';
 import type { CreateFlockRequest, FarmSetupRecord } from '@poultry/validation';
 import { AppButton } from '../components/AppButton';
@@ -18,20 +15,32 @@ import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import {
   flockAllocation,
+  loadPurchaseSuppliers,
+  remainingForPlacement,
+  stageChoices,
   newFlockArrivalDraft,
   parseFlockArrival,
   type FlockArrivalDraft,
   type PlacementDraft,
 } from '../farm/flock-arrival';
-import { colors, panel, screenTitle } from '../theme';
+import { colors, panel } from '../theme';
 
-type Picker = { kind: 'breed' } | { kind: 'shed'; rowId: string };
+const stages = [
+  { id: '', name: 'Leave unset' },
+  ...stageChoices.map((name) => ({ id: name, name })),
+  { id: 'Custom', name: 'Custom stage' },
+];
 type Setup =
   | { status: 'ready'; breeds: FarmSetupRecord[]; sheds: FarmSetupRecord[] }
   | { status: 'error'; verify: boolean };
 
 const labels: Record<string, string> = {
   batchCode: 'Enter the batch code.',
+  initialStage: 'Enter the initial stage name.',
+  'purchase.supplierId': 'Choose a chick supplier.',
+  'purchase.purchasedOn': 'Choose the purchase date.',
+  'purchase.purchaseCost':
+    'Enter the total purchase cost as a non-negative amount.',
   breedId: 'Choose a breed.',
   arrivalDate: 'Choose a valid date.',
   ageAtArrival: 'Enter the age as a whole number, including zero.',
@@ -40,6 +49,11 @@ const labels: Record<string, string> = {
 const counts = new Intl.NumberFormat('en-IN');
 
 interface Props {
+  initialDraft?: FlockArrivalDraft;
+  onDraftExit: DraftExit;
+  initialShedId: string;
+  canSetInitialStage: boolean;
+  canIncludeChicks: boolean;
   apiClient: ApiClient;
   refreshing: boolean;
   refreshError: string | null;
@@ -49,16 +63,28 @@ interface Props {
 }
 
 export function FlockArrivalScreen({
+  initialShedId,
+  canSetInitialStage,
+  canIncludeChicks,
   apiClient,
   refreshing,
   refreshError,
+  initialDraft,
+  onDraftExit,
   onClose,
   onVerify,
   onViewFlocks,
 }: Props) {
-  const [draft, setDraft] = useState(() => newFlockArrivalDraft(randomUUID()));
-  const [edited, setEdited] = useState(false);
-  const [picker, setPicker] = useState<Picker | null>(null);
+  const [draft, setDraft] = useState(
+    () => initialDraft ?? newFlockArrivalDraft(randomUUID(), initialShedId),
+  );
+  const [edited, setEdited] = useState(!!initialDraft);
+  const [suppliers, setSuppliers] = useState<
+    FarmSetupRecord[] | 'error' | null
+  >(null);
+  const [supplierAttempt, setSupplierAttempt] = useState(0);
+  const purchase = draft.purchase;
+  const includePurchase = !!purchase && canIncludeChicks;
   const [setup, setSetup] = useState<Setup | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [issues, setIssues] = useState<Record<string, string>>({});
@@ -67,11 +93,9 @@ export function FlockArrivalScreen({
   const [unconfirmed, setUnconfirmed] = useState<CreateFlockRequest | null>(
     null,
   );
-  const [receipt, setReceipt] = useState<{
-    id: string;
-    batchCode: string;
-    birdsHoused: number;
-  } | null>(null);
+  const [receipt, setReceipt] = useState<
+    (CreateFlockRequest & { id: string }) | null
+  >(null);
   const posting = useRef(false);
   const blocked = !!refreshError;
 
@@ -99,39 +123,37 @@ export function FlockArrivalScreen({
     return () => controller.abort();
   }, [apiClient, attempt, blocked]);
 
+  useEffect(() => {
+    if (blocked || !includePurchase || unconfirmed || receipt) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void loadPurchaseSuppliers(apiClient, signal).then(
+      (records) => {
+        if (!signal.aborted) setSuppliers(records);
+      },
+      () => {
+        if (!signal.aborted) setSuppliers('error');
+      },
+    );
+    return () => controller.abort();
+  }, [
+    apiClient,
+    blocked,
+    includePurchase,
+    supplierAttempt,
+    receipt,
+    unconfirmed,
+  ]);
+
   function back() {
     if (posting.current) return;
-    if (picker) {
-      setPicker(null);
-      return;
-    }
     if (!edited || receipt) {
       onClose();
       return;
     }
-    Alert.alert(
-      unconfirmed ? 'Leave an unconfirmed arrival?' : 'Discard this draft?',
-      unconfirmed
-        ? 'The flock may already be registered. Check with your administrator before entering it again.'
-        : 'The details you entered will be lost.',
-      [
-        { text: 'Keep working', style: 'cancel' },
-        {
-          text: unconfirmed ? 'Leave' : 'Discard draft',
-          style: 'destructive',
-          onPress: onClose,
-        },
-      ],
-    );
+    if (unconfirmed) onClose();
+    else onDraftExit(draft);
   }
-
-  useEffect(() => {
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      back();
-      return true;
-    });
-    return () => listener.remove();
-  });
 
   function edit(fields: Partial<FlockArrivalDraft>) {
     setDraft((previous) => ({ ...previous, ...fields }));
@@ -156,17 +178,38 @@ export function FlockArrivalScreen({
     setAttempt((previous) => previous + 1);
   }
 
+  const accessChanged =
+    (!canSetInitialStage && !!draft.stage) || (!canIncludeChicks && !!purchase);
+  const supplierOptions = Array.isArray(suppliers) ? suppliers : [];
   async function save() {
-    if (posting.current || blocked || refreshing) return;
+    if (posting.current || blocked || refreshing || accessChanged) return;
 
     let request = unconfirmed;
     if (!request) {
       if (setup?.status !== 'ready') return;
+      const errors: Record<string, string> = {};
+      if (!setup.breeds.some((row) => row.id === draft.breedId))
+        errors.breedId = labels.breedId;
+      draft.placements.forEach((placement, index) => {
+        if (!setup.sheds.some((row) => row.id === placement.shedId))
+          errors['placements.' + index + '.shedId'] =
+            'Choose an available shed.';
+      });
+      if (
+        purchase &&
+        !supplierOptions.some((row) => row.id === purchase.supplierId)
+      )
+        errors['purchase.supplierId'] = labels['purchase.supplierId'];
+      if (Object.keys(errors).length) {
+        setIssues(errors);
+        return;
+      }
       const result = parseFlockArrival(draft, randomUUID());
       if (!result.success) {
         const errors: Record<string, string> = {};
         for (const { path, message } of result.error.issues) {
-          const field = String(path[0]);
+          const field =
+            path[0] === 'purchase' ? path.join('.') : String(path[0]);
           if (field === 'placements' && path.length > 1) {
             errors[path.join('.')] =
               path[2] === 'shedId'
@@ -187,28 +230,25 @@ export function FlockArrivalScreen({
     setPending(true);
     setSaveError(null);
     try {
-      const saved = await apiClient.createFlock(request);
+      const saved = await withSubmissionTimeout((signal) =>
+        apiClient.createFlock(request, { signal }),
+      );
       setUnconfirmed(null);
       setReceipt({
         id: saved.id,
-        batchCode: request.batchCode,
-        birdsHoused: request.birdsHoused,
+        ...request,
       });
     } catch (error) {
       const batchIssue =
         error instanceof ApiClientError
           ? error.issues.find(({ path }) => path[0] === 'batchCode')
           : undefined;
-      if (batchIssue) {
+      if (batchIssue && !unconfirmed && isDefiniteRejection(error)) {
         setUnconfirmed(null);
         setIssues({ batchCode: batchIssue.message });
-      } else if (
-        !(error instanceof ApiClientError) ||
-        error.status === null ||
-        error.status === 408 ||
-        error.status >= 500 ||
-        error.code === 'INVALID_RESPONSE'
-      ) {
+      } else if (error instanceof CheckpointError) {
+        setSaveError(error.message);
+      } else if (!isDefiniteRejection(error)) {
         setUnconfirmed(request);
         setSaveError(
           'Could not confirm the save. Retry the same submission when connected.',
@@ -233,40 +273,53 @@ export function FlockArrivalScreen({
 
   const sheds = setup?.status === 'ready' ? setup.sheds : [];
   const breeds = setup?.status === 'ready' ? setup.breeds : [];
-  const selectedBreed = breeds.find(({ id }) => id === draft.breedId)?.name;
-  const pickerRow = picker?.kind === 'shed' ? picker.rowId : null;
-  const selected =
-    picker?.kind === 'breed'
-      ? draft.breedId
-      : draft.placements.find(({ rowId }) => rowId === pickerRow)?.shedId;
-  const choices =
-    picker?.kind === 'breed'
-      ? breeds
-      : sheds.filter(
-          ({ id }) =>
-            !draft.placements.some(
-              (row) => row.rowId !== pickerRow && row.shedId === id,
-            ),
-        );
   const allocation = flockAllocation(draft);
   const locked = pending || refreshing;
-  const pickTitle = picker?.kind === 'breed' ? 'Choose breed' : 'Choose shed';
+  const saved = receipt ?? unconfirmed;
+  const summary = saved && (
+    <View style={styles.card}>
+      <Text style={styles.label}>
+        {saved.batchCode} · {counts.format(saved.birdsHoused)} birds
+      </Text>
+      <Text style={styles.body}>
+        {breeds.find((row) => row.id === saved.breedId)?.name ?? 'Breed'} ·{' '}
+        {saved.arrivalDate}
+      </Text>
+      {canSetInitialStage && saved.initialStage && (
+        <Text style={styles.body}>Initial stage · {saved.initialStage}</Text>
+      )}
+      {saved.placements.map((placement) => (
+        <Text key={placement.shedId} style={styles.body}>
+          {sheds.find((row) => row.id === placement.shedId)?.name ??
+            placement.shedId}{' '}
+          · {counts.format(placement.birdCount)} birds
+        </Text>
+      ))}
+      {canIncludeChicks && saved.purchase && (
+        <Text style={styles.body}>
+          Chick purchase ·{' '}
+          {supplierOptions.find((row) => row.id === saved.purchase?.supplierId)
+            ?.name ?? saved.purchase.supplierId}{' '}
+          · {saved.purchase.purchasedOn} · ₹{saved.purchase.purchaseCost}
+        </Text>
+      )}
+      {unconfirmed && (
+        <Text selectable style={styles.body}>
+          Submission {unconfirmed.submissionId}
+        </Text>
+      )}
+    </View>
+  );
 
   return (
-    <ScrollView
-      key={picker?.kind ?? (receipt ? 'receipt' : 'form')}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
+    <TaskScreen
+      key={receipt ? 'receipt' : unconfirmed ? 'retry' : 'form'}
+      title="Register flock arrival"
+      onBack={back}
+      backLabel="Back to Work"
+      disabled={pending}
+      errors={!blocked && !saved ? issues : undefined}
     >
-      <AppButton
-        label={picker ? 'Back to arrival' : 'Back to Work'}
-        onPress={back}
-        disabled={pending}
-        variant="secondary"
-      />
-      <Text accessibilityRole="header" style={styles.title}>
-        {picker && !blocked ? pickTitle : 'Register flock arrival'}
-      </Text>
       {refreshError ? (
         <>
           <Message tone="error">{refreshError}</Message>
@@ -279,6 +332,7 @@ export function FlockArrivalScreen({
       ) : receipt ? (
         <>
           <Message tone="success">{`${receipt.batchCode} registered with ${counts.format(receipt.birdsHoused)} birds.`}</Message>
+          {summary}
           <Text selectable style={styles.body}>
             Reference {receipt.id}
           </Text>
@@ -286,8 +340,11 @@ export function FlockArrivalScreen({
             label="Register another flock"
             disabled={refreshing}
             onPress={() => {
-              setDraft(newFlockArrivalDraft(randomUUID()));
+              setDraft(newFlockArrivalDraft(randomUUID(), initialShedId));
               setEdited(false);
+              setSuppliers(null);
+              setIssues({});
+              setSaveError(null);
               setReceipt(null);
             }}
           />
@@ -305,14 +362,17 @@ export function FlockArrivalScreen({
           <Message tone="error">
             {saveError ?? 'The save is awaiting confirmation.'}
           </Message>
-          <Text style={styles.body}>
-            {unconfirmed.batchCode} · {counts.format(unconfirmed.birdsHoused)}{' '}
-            birds
-          </Text>
+          {summary}
+          {accessChanged && (
+            <Message tone="error">
+              Access changed. Ask an administrator to reconcile this submission
+              before starting another arrival.
+            </Message>
+          )}
           <AppButton
             label="Retry submission"
             pending={pending}
-            disabled={refreshing}
+            disabled={refreshing || accessChanged}
             onPress={() => void save()}
           />
         </>
@@ -346,20 +406,24 @@ export function FlockArrivalScreen({
             variant="secondary"
           />
         </>
-      ) : picker ? (
-        choices.map(({ id, name }) => (
+      ) : accessChanged ? (
+        <>
+          <Message tone="error">
+            Your permissions changed. Remove the restricted details to continue
+            this arrival.
+          </Message>
           <AppButton
-            key={id}
-            label={name}
-            disabled={locked}
-            variant={selected === id ? 'primary' : 'secondary'}
+            label="Remove restricted details"
+            disabled={refreshing}
             onPress={() => {
-              if (picker.kind === 'breed') edit({ breedId: id });
-              else editPlacement(picker.rowId, { shedId: id });
-              setPicker(null);
+              if (!canIncludeChicks) setSuppliers(null);
+              edit({
+                ...(!canSetInitialStage ? { stage: '', customStage: '' } : {}),
+                ...(!canIncludeChicks ? { purchase: undefined } : {}),
+              });
             }}
           />
-        ))
+        </>
       ) : (
         <>
           <FormField
@@ -371,17 +435,39 @@ export function FlockArrivalScreen({
             error={issues.batchCode}
             onChangeText={(batchCode) => edit({ batchCode })}
           />
-          <View style={styles.field}>
-            <Text style={styles.label}>Breed</Text>
-            <AppButton
-              label={selectedBreed ?? 'Choose breed'}
-              accessibilityLabel={`Breed, ${selectedBreed ?? 'choose'}`}
-              disabled={locked}
-              onPress={() => setPicker({ kind: 'breed' })}
-              variant="secondary"
-            />
-            {issues.breedId && <Message tone="error">{issues.breedId}</Message>}
-          </View>
+          <ChoiceField
+            label="Breed"
+            value={draft.breedId}
+            options={breeds}
+            placeholder="Choose breed"
+            disabled={locked}
+            onChange={(breedId) => edit({ breedId })}
+            error={issues.breedId}
+          />
+          {canSetInitialStage && (
+            <>
+              <ChoiceField
+                label="Initial stage"
+                value={draft.stage}
+                options={stages}
+                placeholder="Leave unset"
+                disabled={locked}
+                onChange={(stage) =>
+                  edit({ stage: stage as FlockArrivalDraft['stage'] })
+                }
+              />
+              {draft.stage === 'Custom' && (
+                <FormField
+                  label="Custom stage name"
+                  maxLength={120}
+                  editable={!locked}
+                  value={draft.customStage}
+                  error={issues.initialStage}
+                  onChangeText={(customStage) => edit({ customStage })}
+                />
+              )}
+            </>
+          )}
           <DateField
             label="Arrival date"
             value={draft.arrivalDate}
@@ -405,7 +491,7 @@ export function FlockArrivalScreen({
                 <AppButton
                   key={ageUnit}
                   label={ageUnit === 'days' ? 'Days' : 'Weeks'}
-                  accessibilityLabel={`${ageUnit}, ${draft.ageUnit === ageUnit ? 'selected' : 'select'}`}
+                  selected={draft.ageUnit === ageUnit}
                   disabled={locked}
                   onPress={() => edit({ ageUnit })}
                   variant={draft.ageUnit === ageUnit ? 'primary' : 'secondary'}
@@ -437,17 +523,25 @@ export function FlockArrivalScreen({
           />
           {draft.placements.map((row, index) => {
             const name = sheds.find(({ id }) => id === row.shedId)?.name;
-            const shedError = issues[`placements.${index}.shedId`];
+            const remaining = remainingForPlacement(draft, row);
+            const options = sheds.filter(
+              (shed) =>
+                !draft.placements.some(
+                  (other) =>
+                    other.rowId !== row.rowId && other.shedId === shed.id,
+                ),
+            );
             return (
               <View key={row.rowId} style={styles.card}>
-                <AppButton
-                  label={name ?? 'Choose shed'}
-                  accessibilityLabel={`Placement ${index + 1} shed, ${name ?? 'choose'}`}
+                <ChoiceField
+                  label={'Placement ' + (index + 1) + ' shed'}
+                  value={row.shedId}
+                  options={options}
+                  placeholder="Choose shed"
                   disabled={locked}
-                  onPress={() => setPicker({ kind: 'shed', rowId: row.rowId })}
-                  variant="secondary"
+                  onChange={(shedId) => editPlacement(row.rowId, { shedId })}
+                  error={issues['placements.' + index + '.shedId']}
                 />
-                {shedError && <Message tone="error">{shedError}</Message>}
                 <FormField
                   label="Birds placed"
                   testID={`placement-count-${row.rowId}`}
@@ -461,6 +555,18 @@ export function FlockArrivalScreen({
                     editPlacement(row.rowId, { birdCount })
                   }
                 />
+                {remaining !== null && (
+                  <AppButton
+                    label={
+                      'Place remaining ' + counts.format(remaining) + ' birds'
+                    }
+                    disabled={locked}
+                    variant="secondary"
+                    onPress={() =>
+                      editPlacement(row.rowId, { birdCount: String(remaining) })
+                    }
+                  />
+                )}
                 {draft.placements.length > 1 && (
                   <AppButton
                     label="Remove placement"
@@ -497,22 +603,113 @@ export function FlockArrivalScreen({
           {issues.placements && (
             <Message tone="error">{issues.placements}</Message>
           )}
+          {canIncludeChicks && (
+            <View style={styles.card}>
+              <Text accessibilityRole="header" style={styles.label}>
+                Chick purchase
+              </Text>
+              {!purchase ? (
+                <AppButton
+                  label="Include chick purchase"
+                  variant="secondary"
+                  disabled={locked}
+                  onPress={() => {
+                    setSuppliers(null);
+                    edit({
+                      purchase: {
+                        supplierId: '',
+                        purchasedOn: draft.arrivalDate,
+                        purchaseCost: '',
+                      },
+                    });
+                  }}
+                />
+              ) : (
+                <>
+                  <Text style={styles.body}>
+                    This purchase and the placements will be saved together.
+                  </Text>
+                  {!suppliers ? (
+                    <Text accessibilityLiveRegion="polite" style={styles.body}>
+                      Loading suppliers…
+                    </Text>
+                  ) : !supplierOptions.length ? (
+                    <>
+                      <Message tone="error">
+                        {suppliers === 'error'
+                          ? 'Could not load suppliers. Check your connection and purchase access.'
+                          : 'No suppliers available. Ask an administrator to add one.'}
+                      </Message>
+                      <AppButton
+                        label="Reload suppliers"
+                        variant="secondary"
+                        disabled={locked}
+                        onPress={() => {
+                          setSuppliers(null);
+                          setSupplierAttempt((n) => n + 1);
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <ChoiceField
+                      label="Chick supplier"
+                      value={purchase.supplierId}
+                      options={supplierOptions}
+                      placeholder="Choose supplier"
+                      onChange={(supplierId) =>
+                        edit({ purchase: { ...purchase, supplierId } })
+                      }
+                      disabled={locked}
+                      error={issues['purchase.supplierId']}
+                    />
+                  )}
+                  <DateField
+                    label="Purchase date"
+                    value={purchase.purchasedOn}
+                    onChange={(purchasedOn) =>
+                      edit({ purchase: { ...purchase, purchasedOn } })
+                    }
+                    disabled={locked}
+                    error={issues['purchase.purchasedOn']}
+                  />
+                  <FormField
+                    label="Total purchase cost (₹)"
+                    keyboardType="decimal-pad"
+                    maxLength={40}
+                    value={purchase.purchaseCost}
+                    onChangeText={(purchaseCost) =>
+                      edit({ purchase: { ...purchase, purchaseCost } })
+                    }
+                    editable={!locked}
+                    error={issues['purchase.purchaseCost']}
+                  />
+                  <AppButton
+                    label="Remove purchase from draft"
+                    variant="secondary"
+                    disabled={locked}
+                    onPress={() => {
+                      setSuppliers(null);
+                      edit({ purchase: undefined });
+                    }}
+                  />
+                </>
+              )}
+            </View>
+          )}
           {saveError && <Message tone="error">{saveError}</Message>}
           <AppButton
-            label="Register flock"
+            label={purchase ? 'Register flock with purchase' : 'Register flock'}
             pending={pending}
-            disabled={refreshing}
+            disabled={refreshing || (!!purchase && !supplierOptions.length)}
             onPress={() => void save()}
           />
         </>
       )}
-    </ScrollView>
+    </TaskScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, padding: 20, paddingBottom: 32 },
-  title: screenTitle,
   label: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   field: { gap: 7 },

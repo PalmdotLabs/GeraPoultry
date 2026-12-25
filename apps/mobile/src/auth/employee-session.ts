@@ -288,3 +288,27 @@ export const signOutWithLogoutCleanupBarrier = async (
     };
   }
 };
+
+interface TokenSource {
+  auth: {
+    getSession: () => Promise<{
+      data: { session: { access_token: string; user: { id: string } } | null };
+      error: unknown;
+    }>;
+  };
+}
+
+export const createBearerTokenProvider =
+  (supabase: TokenSource, employeeId?: string) => async (): Promise<string> => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      throw new Error('The current access token is unavailable.');
+    }
+    if (
+      !data.session?.access_token ||
+      (employeeId && data.session.user.id !== employeeId)
+    ) {
+      throw new Error('An authenticated access token is required.');
+    }
+    return data.session.access_token;
+  };

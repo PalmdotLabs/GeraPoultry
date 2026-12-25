@@ -129,7 +129,14 @@ export default async function Ledger({
                 <tr key={row.id}>
                   <td>{row.day}</td>
                   <td>{row.customer}</td>
-                  <td className="capitalize">{row.kind}</td>
+                  <td>
+                    {row.kind}
+                    {'remarks' in row && row.remarks && (
+                      <p className="text-muted-foreground wrap-anywhere">
+                        {row.remarks}
+                      </p>
+                    )}
+                  </td>
                   {'amount' in row ? (
                     <>
                       <td>

@@ -32,32 +32,47 @@ function record(
         p_name: input.name,
         p_request_id,
       });
-    case 'sale':
-      return supabase.rpc('record_egg_sale_with_trays', {
+    case 'sale': {
+      const plastic =
+        'plasticTrayCount' in input
+          ? input.plasticTrayCount
+          : input.trayType === 'plastic'
+            ? input.trayCount
+            : 0;
+      const paper =
+        'paperTrayCount' in input
+          ? input.paperTrayCount
+          : input.trayType === 'paper'
+            ? input.trayCount
+            : 0;
+      if (plastic + paper !== Math.floor(input.eggCount / 30))
+        throw new AdministrativeHttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Plastic and paper counts must match the full trays.',
+        );
+      const args = {
         p_customer_id: input.customerId,
         p_grade_id: input.gradeId,
         p_sold_on: input.soldOn,
         p_due_on: input.dueOn,
         p_terms: input.terms,
         p_egg_count: input.eggCount,
-        p_unit_price: input.unitPrice,
-        p_plastic_tray_count:
-          'plasticTrayCount' in input
-            ? input.plasticTrayCount
-            : input.trayType === 'plastic'
-              ? input.trayCount
-              : 0,
-        p_paper_tray_count:
-          'paperTrayCount' in input
-            ? input.paperTrayCount
-            : input.trayType === 'paper'
-              ? input.trayCount
-              : 0,
+        p_plastic_tray_count: plastic,
+        p_paper_tray_count: paper,
         p_submission_id: input.submissionId,
         p_request_id,
-      });
+      };
+      return 'rates' in input
+        ? supabase.rpc('record_egg_dispatch', { ...args, p_rates: input.rates })
+        : supabase.rpc('record_egg_sale_with_trays', {
+            ...args,
+            p_unit_price: input.unitPrice,
+          });
+    }
     case 'payment':
-      return supabase.rpc('record_customer_payment', {
+      return supabase.rpc('save_receipt', {
+        p_remarks: (input.remarks || null) as string,
         p_sale_id: input.saleId,
         p_paid_on: input.paidOn,
         p_amount: input.amount,

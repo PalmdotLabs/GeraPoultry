@@ -64,10 +64,24 @@ export function parseEggCollectionDraft(
   const { quantities, flockId, ...details } = draft;
   return recordEggCollectionRequestSchema.safeParse({
     ...details,
-    flockId: flockId || null,
+    flockId: flockId === 'shed' ? null : flockId || null,
     good: readQuantity(quantities.good),
     cracked: readQuantity(quantities.cracked),
     dirty: readQuantity(quantities.dirty),
     submissionId,
   });
+}
+
+export function nextGradeDraft(
+  previous: EggCollectionDraft,
+): EggCollectionDraft {
+  const { collectionDate, shift, shedId, flockId } = previous;
+  return { ...newCollectionDraft(), collectionDate, shift, shedId, flockId };
+}
+
+export function chooseCollectionShed(
+  draft: EggCollectionDraft,
+  shedId: string,
+) {
+  return draft.shedId === shedId ? draft : { ...draft, shedId, flockId: '' };
 }

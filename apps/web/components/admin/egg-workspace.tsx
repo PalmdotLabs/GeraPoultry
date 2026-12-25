@@ -468,7 +468,7 @@ async function receivablesPanel(
     filter === 'all' && due === 'all'
       ? db
           .from('customer_payment_history')
-          .select('id,customer_name,sale_id,paid_on,amount')
+          .select('id,customer_name,sale_id,paid_on,amount,remarks')
           .order('paid_on', { ascending: false })
           .order('id')
           .limit(50)
@@ -605,6 +605,11 @@ async function receivablesPanel(
               <li key={row.id}>
                 {row.customer_name} · #{reference(row.sale_id)} · {row.paid_on}{' '}
                 · ₹{row.amount}
+                {row.remarks && (
+                  <p className="text-muted-foreground whitespace-pre-wrap">
+                    {row.remarks}
+                  </p>
+                )}
               </li>
             ))}
           </ul>

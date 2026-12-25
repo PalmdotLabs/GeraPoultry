@@ -216,6 +216,11 @@ function WorkspaceNavigation({
           label: 'Expenses',
           icon: <Wallet />,
         },
+        can('brokers.read', 'brokers.manage') && {
+          href: '/brokers',
+          label: 'Brokers',
+          icon: <Wallet />,
+        },
         finances && {
           href: '/receivables',
           label: 'Receivables',

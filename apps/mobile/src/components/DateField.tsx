@@ -1,3 +1,4 @@
+import { usePickerFocus } from './usePickerFocus';
 import { useState } from 'react';
 import DateTimePicker, {
   DateTimePickerAndroid,
@@ -12,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../theme';
+import { colors, control } from '../theme';
 import { AppButton } from './AppButton';
 import { Message } from './Message';
 
@@ -31,6 +32,7 @@ interface Props {
 
 export function DateField({ label, value, onChange, disabled, error }: Props) {
   const [selection, setSelection] = useState<Date | null>(null);
+  const { trigger, heading, onShow, onDismiss } = usePickerFocus(!!selection);
   // Treat a calendar date as the same day regardless of the phone's time zone.
   const date = new Date(`${value}T00:00:00.000Z`);
   const formatted = dateLabel.format(date);
@@ -58,6 +60,7 @@ export function DateField({ label, value, onChange, disabled, error }: Props) {
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <AppButton
+        ref={trigger}
         label={formatted}
         accessibilityLabel={`${label}, ${formatted}`}
         disabled={disabled}
@@ -65,48 +68,59 @@ export function DateField({ label, value, onChange, disabled, error }: Props) {
         onPress={open}
       />
       {error && <Message tone="error">{error}</Message>}
-      {selection && !disabled && (
-        <Modal
-          presentationStyle="pageSheet"
-          animationType="slide"
-          onRequestClose={() => setSelection(null)}
+      <Modal
+        visible={!!selection && !disabled}
+        onShow={onShow}
+        onDismiss={onDismiss}
+        presentationStyle="pageSheet"
+        allowSwipeDismissal
+        animationType="slide"
+        onRequestClose={() => setSelection(null)}
+      >
+        <SafeAreaView
+          style={styles.sheet}
+          accessibilityViewIsModal
+          onAccessibilityEscape={() => setSelection(null)}
         >
-          <SafeAreaView style={styles.sheet}>
-            <ScrollView contentContainerStyle={styles.content}>
-              <Text accessibilityRole="header" style={styles.heading}>
-                {label}
-              </Text>
-              <DateTimePicker
-                value={selection}
-                mode="date"
-                display="inline"
-                accentColor={colors.greenDark}
-                timeZoneName="UTC"
-                onValueChange={(_event, next) => setSelection(next)}
-              />
-              <AppButton
-                label="Use selected date"
-                onPress={() => {
-                  setSelection(null);
-                  commit(selection);
-                }}
-              />
-              <AppButton
-                label="Cancel"
-                variant="secondary"
-                onPress={() => setSelection(null)}
-              />
-            </ScrollView>
-          </SafeAreaView>
-        </Modal>
-      )}
+          <ScrollView contentContainerStyle={styles.content}>
+            <Text
+              ref={heading}
+              accessibilityRole="header"
+              style={styles.heading}
+            >
+              {label}
+            </Text>
+            <DateTimePicker
+              value={selection ?? date}
+              mode="date"
+              display="inline"
+              themeVariant="light"
+              accentColor={colors.greenDark}
+              timeZoneName="UTC"
+              onValueChange={(_event, next) => setSelection(next)}
+            />
+            <AppButton
+              label="Use selected date"
+              onPress={() => {
+                setSelection(null);
+                if (selection) commit(selection);
+              }}
+            />
+            <AppButton
+              label="Cancel"
+              variant="secondary"
+              onPress={() => setSelection(null)}
+            />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   field: { gap: 7 },
-  label: { color: colors.ink, fontSize: 16, fontWeight: '600' },
+  label: { color: colors.ink, fontSize: control.labelSize, fontWeight: '600' },
   sheet: { backgroundColor: colors.canvas, flex: 1 },
   content: { gap: 12, padding: 20 },
   heading: { color: colors.ink, fontSize: 22, fontWeight: '700' },

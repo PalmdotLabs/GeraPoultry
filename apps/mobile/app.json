@@ -3,6 +3,7 @@
     "name": "Poultry Farm",
     "slug": "poultry-farm",
     "version": "0.1.0",
+    "platforms": ["android", "ios"],
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "ios": {

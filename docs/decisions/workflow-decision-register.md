@@ -21,6 +21,14 @@ Owner answers recorded 24 November 2026 and reconciled on 26 November against [t
 - **C-09 · Linked reversals.** A system administrator reviews the affected entries before reversing the selected record and its linked entries together. Keep the originals and audit the reason. A posting reversal does not send a refund. The [web verification notes](../audits/2026-12-16-web-workflows.md) explain how the implementation treats pooled stock and unallocated tray returns.
 - **C-10 · Dated laying counts.** Use explicitly recorded observations per date, flock and shed. Flag missing dates without estimating from current live birds. Report shed-only collections separately. The hen-day definition below remains provisional for client review.
 
+## Owner decision · 24 December 2026
+
+- **C-11 · Egg collection attribution.** A flock must currently be in the Layers stage and have at least one live bird in the selected shed. Both checks use current records even for backdated collections. If no flock qualifies, warn staff and allow **Shed only**. The existing production totals, stock rules and dated laying counts under C-10 stay unchanged.
+
+## Owner decision · 25 December 2026
+
+- **C-12 · [Ingredient pricing, broker finance and payment remarks](../flows/broker-finance.md).** The owner approved the written extension on web, Android and iOS. Accept a material rate per kg or a total. Include one brokerage charge per brokered purchase in stock cost. Allow fixed, per kg, per quintal and percentage fees. Track payments against the overall broker balance. Warn before advances, carry excess forward after payments or corrections, and retain customer and broker payment notes in history, reports and PDFs.
+
 ## Lay percentage definition
 
 The selected metric is **hen-day egg production**. For one flock on one date:

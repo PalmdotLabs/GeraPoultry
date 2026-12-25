@@ -1,14 +1,9 @@
+import { CheckpointError } from '../farm/operation-recovery';
+import { TaskScreen } from '../components/TaskScreen';
+import { isDefiniteRejection, withSubmissionTimeout } from '../farm/submission';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  BackHandler,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { ApiClientError, type ApiClient } from '@poultry/api-client';
 import {
   flockHealthRequestSchema,
@@ -21,7 +16,7 @@ import { DateField } from '../components/DateField';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { farmDate } from '../farm/date';
-import { colors, panel, screenTitle, tones } from '../theme';
+import { colors, panel, tones } from '../theme';
 
 type Dose = FlockVaccinationSchedule['doses'][number];
 type Vaccination = Extract<FlockHealthRequest, { action: 'vaccination' }>;
@@ -31,6 +26,9 @@ type Setup =
   | { kind: 'error'; verify: boolean };
 
 interface Props {
+  initialShedId?: string;
+  focusScheduleId?: string;
+  returnTo?: string;
   apiClient: ApiClient;
   flock?: { id: string; batchCode: string };
   canRecord: boolean;
@@ -41,6 +39,9 @@ interface Props {
 }
 
 export function VaccinationScreen({
+  initialShedId = '',
+  focusScheduleId,
+  returnTo,
   apiClient,
   flock,
   canRecord,
@@ -81,7 +82,15 @@ export function VaccinationScreen({
         );
     void request.then(
       (result) => {
-        if (!signal.aborted) setData(result);
+        if (signal.aborted) return;
+        setData(result);
+        if (result.kind === 'shed')
+          setShed(
+            (current) =>
+              result.sheds.find(
+                (row) => row.id === (current?.id ?? initialShedId),
+              ) ?? null,
+          );
       },
       (caught: unknown) => {
         if (!signal.aborted) {
@@ -95,7 +104,7 @@ export function VaccinationScreen({
       },
     );
     return () => controller.abort();
-  }, [apiClient, flockId, attempt, blocked]);
+  }, [apiClient, flockId, attempt, blocked, initialShedId]);
 
   function reload() {
     setData(null);
@@ -121,14 +130,20 @@ export function VaccinationScreen({
     }
 
     const finish = dose ? reset : onClose;
-    if (!unconfirmed && !shed && !vaccine && !remarks && date === farmDate()) {
+    if (
+      !unconfirmed &&
+      (!shed || shed.id === initialShedId) &&
+      !vaccine &&
+      !remarks &&
+      date === farmDate()
+    ) {
       finish();
       return;
     }
     Alert.alert(
       unconfirmed ? 'Leave an unconfirmed vaccination?' : 'Discard this draft?',
       unconfirmed
-        ? 'The vaccination may already be recorded. Check with your administrator before entering it again.'
+        ? 'The vaccination may already be recorded. Review the original submission from the home screen before entering it again.'
         : 'The details you entered will be lost.',
       [
         { text: 'Keep working', style: 'cancel' },
@@ -140,14 +155,6 @@ export function VaccinationScreen({
       ],
     );
   }
-
-  useEffect(() => {
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      back();
-      return true;
-    });
-    return () => listener.remove();
-  });
 
   const schedule = data?.kind === 'flock' ? data.schedule : null;
   const activeDose = schedule?.doses.find(({ id }) => id === dose?.id);
@@ -183,18 +190,16 @@ export function VaccinationScreen({
     setPending(true);
     setError(null);
     try {
-      const saved = await apiClient.recordFlockHealth(request);
+      const saved = await withSubmissionTimeout((signal) =>
+        apiClient.recordFlockHealth(request, { signal }),
+      );
       reset();
       setReceipt(saved.id);
       if (flockId) reload();
     } catch (caught) {
-      if (
-        !(caught instanceof ApiClientError) ||
-        caught.status === null ||
-        caught.status === 408 ||
-        caught.status >= 500 ||
-        caught.code === 'INVALID_RESPONSE'
-      ) {
+      if (caught instanceof CheckpointError) {
+        setError(caught.message);
+      } else if (!isDefiniteRejection(caught)) {
         setUnconfirmed(request);
         setError(
           'Could not confirm the save. Retry the same submission when connected.',
@@ -230,34 +235,31 @@ export function VaccinationScreen({
   const choosing = !blocked && canRecord ? picker : null;
 
   return (
-    <ScrollView
-      key={choosing || dose?.id || 'vaccinations'}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <AppButton
-        label={
-          choosing
-            ? 'Back to vaccination'
-            : dose
-              ? 'Back to schedule'
-              : flock
-                ? 'Back to flock counts'
-                : 'Back to Work'
-        }
-        disabled={pending}
-        onPress={back}
-        variant="secondary"
-      />
-      <Text accessibilityRole="header" style={styles.title}>
-        {choosing
+    <TaskScreen
+      key={choosing || dose?.id || receipt || 'vaccinations'}
+      title={
+        choosing
           ? picker === 'shed'
             ? 'Choose shed'
             : 'Choose vaccine'
           : flock
             ? 'Flock vaccinations'
-            : 'Shed vaccination'}
-      </Text>
+            : 'Shed vaccination'
+      }
+      onBack={back}
+      backLabel={
+        choosing
+          ? 'Back to vaccination'
+          : dose
+            ? 'Back to schedule'
+            : flock
+              ? returnTo
+                ? 'Back to ' + returnTo
+                : 'Back to flock counts'
+              : 'Back to Work'
+      }
+      disabled={pending}
+    >
       {flock && <Text style={styles.label}>{flock.batchCode}</Text>}
       {refreshError ? (
         <>
@@ -273,6 +275,7 @@ export function VaccinationScreen({
           <AppButton
             key={option.id}
             label={option.name}
+            selected={(picker === 'shed' ? shed : vaccine)?.id === option.id}
             disabled={locked}
             onPress={() => {
               if (picker === 'shed') setShed(option);
@@ -280,7 +283,11 @@ export function VaccinationScreen({
               setError(null);
               setPicker(null);
             }}
-            variant="secondary"
+            variant={
+              (picker === 'shed' ? shed : vaccine)?.id === option.id
+                ? 'primary'
+                : 'secondary'
+            }
           />
         ))
       ) : (
@@ -321,53 +328,70 @@ export function VaccinationScreen({
               {!schedule.doses.length && (
                 <Message>No vaccine doses have been configured.</Message>
               )}
-              {schedule.doses.map((row) => {
-                const statusTone = row.vaccinationDate
-                  ? tones.green
-                  : row.dueDate && row.dueDate < schedule.asOf
-                    ? tones.gold
-                    : tones.blue;
-                return (
-                  <View key={row.id} style={styles.card}>
-                    <Text style={styles.label}>
-                      {row.vaccineName} · {row.doseLabel}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.doseStatus,
-                        {
-                          backgroundColor: statusTone.wash,
-                          color: statusTone.ink,
-                        },
-                      ]}
-                    >
-                      {row.vaccinationDate
-                        ? `Recorded ${row.vaccinationDate}`
-                        : row.dueDate
-                          ? `${row.dueDate < schedule.asOf ? 'Overdue since' : 'Due'} ${row.dueDate}`
-                          : 'Due date unavailable'}
-                    </Text>
-                    {row.reminderVisible &&
-                      row.dueDate &&
-                      !row.vaccinationDate && (
-                        <Text style={styles.body}>Assigned to you</Text>
+              {focusScheduleId &&
+                !schedule.doses.some((row) => row.id === focusScheduleId) && (
+                  <Message>
+                    The selected dose is no longer on this schedule.
+                  </Message>
+                )}
+              {[...schedule.doses]
+                .sort(
+                  (a, b) =>
+                    Number(b.id === focusScheduleId) -
+                    Number(a.id === focusScheduleId),
+                )
+                .map((row) => {
+                  const statusTone = row.vaccinationDate
+                    ? tones.green
+                    : row.dueDate && row.dueDate < schedule.asOf
+                      ? tones.gold
+                      : tones.blue;
+                  return (
+                    <View key={row.id} style={styles.card}>
+                      {row.id === focusScheduleId && (
+                        <Text style={styles.body}>
+                          Selected dose · Whole flock
+                        </Text>
                       )}
-                    {canRecord && !row.vaccinationDate && (
-                      <AppButton
-                        label="Record dose"
-                        accessibilityLabel={`Record dose for ${row.vaccineName}, ${row.doseLabel}`}
-                        disabled={refreshing}
-                        onPress={() => {
-                          setReceipt(null);
-                          setDose(row);
-                          setDate(farmDate());
-                        }}
-                        variant="secondary"
-                      />
-                    )}
-                  </View>
-                );
-              })}
+                      <Text style={styles.label}>
+                        {row.vaccineName} · {row.doseLabel}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.doseStatus,
+                          {
+                            backgroundColor: statusTone.wash,
+                            color: statusTone.ink,
+                          },
+                        ]}
+                      >
+                        {row.vaccinationDate
+                          ? `Recorded ${row.vaccinationDate}`
+                          : row.dueDate
+                            ? `${row.dueDate < schedule.asOf ? 'Overdue since' : 'Due'} ${row.dueDate}`
+                            : 'Due date unavailable'}
+                      </Text>
+                      {row.reminderVisible &&
+                        row.dueDate &&
+                        !row.vaccinationDate && (
+                          <Text style={styles.body}>Assigned to you</Text>
+                        )}
+                      {canRecord && !row.vaccinationDate && (
+                        <AppButton
+                          label="Record dose"
+                          accessibilityLabel={`Record dose for ${row.vaccineName}, ${row.doseLabel}`}
+                          disabled={refreshing}
+                          onPress={() => {
+                            setReceipt(null);
+                            setDose(row);
+                            setDate(farmDate());
+                          }}
+                          variant="secondary"
+                        />
+                      )}
+                    </View>
+                  );
+                })}
               <AppButton
                 label="Refresh schedule"
                 onPress={reload}
@@ -474,13 +498,11 @@ export function VaccinationScreen({
           )}
         </>
       )}
-    </ScrollView>
+    </TaskScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, padding: 20, paddingBottom: 32 },
-  title: screenTitle,
   label: { color: colors.ink, fontSize: 18, fontWeight: '600' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   doseStatus: {

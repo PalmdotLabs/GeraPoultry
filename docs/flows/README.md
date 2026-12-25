@@ -2,6 +2,8 @@
 
 The [v1.0 proposal and workflow specification](../README.md#source-of-truth) establish the baseline. The [decision register](../decisions/workflow-decision-register.md) records later answers to the specification's open questions.
 
+See [the approved broker and payment extension](broker-finance.md) for the additional finance workflows and permissions on web, Android and iOS.
+
 ## Deliverables and acceptance
 
 | Proposal                   | Specification | Build plan       | Workflow and acceptance                                                                                                                                                                                                                        |

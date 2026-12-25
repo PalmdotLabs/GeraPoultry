@@ -4,6 +4,7 @@ import {
   recordEggCollectionRequestSchema,
 } from '@poultry/validation';
 import {
+  AdministrativeHttpError,
   adminResponseHeaders,
   handleApiError,
   mapRpcError,
@@ -59,6 +60,16 @@ export async function POST(request: Request) {
       p_request_id: requestId,
       ...(input.flockId ? { p_flock_id: input.flockId } : {}),
     });
+    if (
+      error?.code === '22023' &&
+      error.message === 'Ineligible egg collection flock.'
+    ) {
+      const message =
+        'This flock no longer qualifies. Choose a Layers flock with live birds in this shed or select Shed only.';
+      throw new AdministrativeHttpError(400, 'VALIDATION_ERROR', message, [
+        { path: ['flockId'], message },
+      ]);
+    }
     if (error) throw mapRpcError(error);
     if (!id) throw new Error('Egg collection did not return an ID.');
     return NextResponse.json(

@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./quantities": "./src/quantities.ts",
+    "./flock-batch-code": "./src/flock-batch-code.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

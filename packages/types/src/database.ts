@@ -33,6 +33,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"brokers": {
+                  Row: {
+                    "id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"name": string
+                  }
+                  Update: {
+                    "id"?: string,"name"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"chick_purchases": {
                   Row: {
                     "created_by": string,"flock_id": string,"id": string,"purchase_cost": number,"purchased_on": string,"submission_id": string,"supplier_id": string
@@ -81,14 +95,14 @@ isOneToOne: false
                   ]
                 },"customer_payments": {
                   Row: {
-                    "amount": number,"created_by": string,"id": string,"paid_on": string,"sale_id": string,"submission_id": string
+                    "amount": number,"created_by": string,"id": string,"paid_on": string,"remarks": string | null,"sale_id": string,"submission_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"created_by": string,"id"?: string,"paid_on": string,"sale_id": string,"submission_id": string
+                    "amount": number,"created_by": string,"id"?: string,"paid_on": string,"remarks"?: string | null,"sale_id": string,"submission_id": string
                   }
                   Update: {
-                    "amount"?: number,"created_by"?: string,"id"?: string,"paid_on"?: string,"sale_id"?: string,"submission_id"?: string
+                    "amount"?: number,"created_by"?: string,"id"?: string,"paid_on"?: string,"remarks"?: string | null,"sale_id"?: string,"submission_id"?: string
                   }
                   Relationships: [
                     {
@@ -237,14 +251,14 @@ isOneToOne: false
                   ]
                 },"egg_sales": {
                   Row: {
-                    "egg_count": number,"grade_id": string,"paper_tray_count": number,"plastic_tray_count": number,"sale_id": string,"unit_price": number
+                    "dispatch_rates": Json | null,"egg_count": number,"grade_id": string,"paper_tray_count": number,"plastic_tray_count": number,"sale_id": string,"unit_price": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "egg_count": number,"grade_id": string,"paper_tray_count"?: number,"plastic_tray_count"?: number,"sale_id": string,"unit_price": number
+                    "dispatch_rates"?: Json | null,"egg_count": number,"grade_id": string,"paper_tray_count"?: number,"plastic_tray_count"?: number,"sale_id": string,"unit_price"?: number | null
                   }
                   Update: {
-                    "egg_count"?: number,"grade_id"?: string,"paper_tray_count"?: number,"plastic_tray_count"?: number,"sale_id"?: string,"unit_price"?: number
+                    "dispatch_rates"?: Json | null,"egg_count"?: number,"grade_id"?: string,"paper_tray_count"?: number,"plastic_tray_count"?: number,"sale_id"?: string,"unit_price"?: number | null
                   }
                   Relationships: [
                     {
@@ -659,17 +673,23 @@ isOneToOne: false
                   ]
                 },"ingredient_purchases": {
                   Row: {
-                    "created_by": string,"id": string,"ingredient_id": string,"purchase_cost": number,"purchased_on": string,"quantity_kg": number,"submission_id": string,"supplier_id": string
+                    "broker_id": string | null,"brokerage": number,"brokerage_method": string | null,"brokerage_value": number | null,"created_by": string,"id": string,"ingredient_id": string,"material_rate": number | null,"purchase_cost": number,"purchased_on": string,"quantity_kg": number,"submission_id": string,"supplier_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_by": string,"id"?: string,"ingredient_id": string,"purchase_cost": number,"purchased_on": string,"quantity_kg": number,"submission_id": string,"supplier_id": string
+                    "broker_id"?: string | null,"brokerage"?: number,"brokerage_method"?: string | null,"brokerage_value"?: number | null,"created_by": string,"id"?: string,"ingredient_id": string,"material_rate"?: number | null,"purchase_cost": number,"purchased_on": string,"quantity_kg": number,"submission_id": string,"supplier_id": string
                   }
                   Update: {
-                    "created_by"?: string,"id"?: string,"ingredient_id"?: string,"purchase_cost"?: number,"purchased_on"?: string,"quantity_kg"?: number,"submission_id"?: string,"supplier_id"?: string
+                    "broker_id"?: string | null,"brokerage"?: number,"brokerage_method"?: string | null,"brokerage_value"?: number | null,"created_by"?: string,"id"?: string,"ingredient_id"?: string,"material_rate"?: number | null,"purchase_cost"?: number,"purchased_on"?: string,"quantity_kg"?: number,"submission_id"?: string,"supplier_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "ingredient_purchases_broker_id_fkey"
+      columns: ["broker_id"]
+isOneToOne: false
+      referencedRelation: "brokers"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "ingredient_purchases_created_by_fkey"
       columns: ["created_by"]
 isOneToOne: false
@@ -1036,7 +1056,7 @@ isOneToOne: false
           Views: {
             "customer_payment_history": {
                   Row: {
-                    "amount": string | null,"customer_name": string,"id": string,"paid_on": string,"sale_id": string
+                    "amount": string | null,"customer_name": string,"id": string,"paid_on": string,"remarks": string | null,"sale_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1082,7 +1102,7 @@ isOneToOne: false
                   ]
                 },"egg_sale_history": {
                   Row: {
-                    "customer_name": string,"due_on": string,"egg_count": number,"grade_name": string,"id": string,"paper_tray_count": number,"payment_terms": string,"plastic_tray_count": number,"sold_on": string,"total_amount": string | null,"tray_count": number | null,"tray_type": string | null,"unit_price": string | null
+                    "customer_name": string,"dispatch_rates": Json | null,"due_on": string,"egg_count": number,"grade_name": string,"id": string,"paper_tray_count": number,"payment_terms": string,"plastic_tray_count": number,"sold_on": string,"total_amount": string | null,"tray_count": number | null,"tray_type": string | null,"unit_price": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1154,7 +1174,7 @@ isOneToOne: false
                   ]
                 },"ingredient_purchase_history": {
                   Row: {
-                    "id": string,"ingredient": string,"purchase_cost": string | null,"purchased_on": string,"quantity_kg": string | null,"supplier": string
+                    "broker": string | null,"brokerage": string | null,"brokerage_method": string | null,"brokerage_value": string | null,"id": string,"ingredient": string,"material_cost": string | null,"material_rate": string | null,"purchase_cost": string | null,"purchased_on": string,"quantity_kg": string | null,"supplier": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1222,6 +1242,9 @@ isOneToOne: false
 "assert_active_admin_remains":
 { Args: { "error_message": string }; Returns: undefined
                            },
+"broker_statement":
+{ Args: { "p_broker": string,"p_from": string,"p_offset": number,"p_to": string }; Returns: Json
+                           },
 "change_posting":
 { Args: { "p_fields": Json,"p_id": string,"p_kind": string,"p_reason": string,"p_request": string,"p_token": string }; Returns: string
                            },
@@ -1249,6 +1272,11 @@ isOneToOne: false
 "create_vaccine_schedule":
 { Args: { "p_age_days": number,"p_dose_label": string,"p_request_id": string,"p_vaccine_id": string }; Returns: string
                            },
+"estimate_feed_cost":
+{ Args: { "p_kg": string,"p_version": string }; Returns: {
+              "cost_per_kg": string,"total_cost": string
+            }[]
+                           },
 "get_assigned_role_summaries":
 { Args: { "p_user_ids": (string)[] }; Returns: {
               "role_code": string,"role_id": string,"role_name": string,"user_id": string
@@ -1259,8 +1287,6 @@ isOneToOne: false
               "batch_code": string,"birds_housed": number,"flock_id": string,"id": string,"purchase_cost": string,"purchased_on": string,"supplier_name": string
             }[]
                            },
-"estimate_feed_cost":
-{ Args: { "p_version": string; "p_kg": string }; Returns: { "total_cost": string; "cost_per_kg": string }[] },
 "get_customer_open_sales":
 { Args: { "p_today": string }; Returns: {
               "customer_name": string,"due_on": string,"id": string,"outstanding": string,"overdue": boolean,"paid_amount": string,"payment_terms": string,"sold_on": string,"total_amount": string
@@ -1370,6 +1396,12 @@ isOneToOne: false
 "list_postings":
 { Args: { "p_from": string,"p_history": boolean,"p_kind": string,"p_offset": number,"p_to": string }; Returns: Json
                            },
+"pay_broker":
+{ Args: { "p_amount": string,"p_broker": string,"p_confirmed_balance": string,"p_day": string,"p_remarks": string,"p_request": string,"p_submission": string }; Returns: string
+                           },
+"receive_material":
+{ Args: { "p_broker": string,"p_ingredient_id": string,"p_method": string,"p_purchase_cost": string,"p_purchased_on": string,"p_quantity_kg": string,"p_rate": string,"p_request_id": string,"p_submission_id": string,"p_supplier_id": string,"p_value": string }; Returns: string
+                           },
 "record_chick_purchase":
 { Args: { "p_flock_id": string,"p_purchase_cost": string,"p_purchased_on": string,"p_request_id": string,"p_submission_id": string,"p_supplier_id": string }; Returns: string
                            },
@@ -1378,6 +1410,9 @@ isOneToOne: false
                            },
 "record_egg_collection":
 { Args: { "p_collection_date": string,"p_cracked_egg_count": number,"p_dirty_egg_count": number,"p_flock_id"?: string,"p_good_egg_count": number,"p_grade_id": string,"p_request_id": string,"p_shed_id": string,"p_shift": string,"p_submission_id": string }; Returns: string
+                           },
+"record_egg_dispatch":
+{ Args: { "p_customer_id": string,"p_due_on": string,"p_egg_count": number,"p_grade_id": string,"p_paper_tray_count": number,"p_plastic_tray_count": number,"p_rates": Json,"p_request_id": string,"p_sold_on": string,"p_submission_id": string,"p_terms": string }; Returns: string
                            },
 "record_egg_purchase":
 { Args: { "p_egg_count": number,"p_grade_id": string,"p_purchase_cost": string,"p_purchased_on": string,"p_request_id": string,"p_source_name": string,"p_submission_id": string }; Returns: string
@@ -1439,11 +1474,17 @@ isOneToOne: false
 "review_posting":
 { Args: { "p_id": string,"p_kind": string }; Returns: Json
                            },
+"save_broker":
+{ Args: { "p_id": string,"p_name": string,"p_request": string }; Returns: string
+                           },
 "save_ingredient_purchase_setup":
 { Args: { "p_kind": string,"p_low_stock_kg"?: string,"p_name": string,"p_request_id": string }; Returns: string
                            },
 "save_laying_count":
 { Args: { "p_date": string,"p_flock": string,"p_hens": number,"p_reason": string,"p_request": string,"p_revision": number,"p_shed": string }; Returns: number
+                           },
+"save_receipt":
+{ Args: { "p_amount": string,"p_paid_on": string,"p_remarks": string,"p_request_id": string,"p_sale_id": string,"p_submission_id": string }; Returns: string
                            },
 "set_egg_stock_inclusion":
 { Args: { "p_include_dirty": boolean,"p_request_id": string }; Returns: boolean

@@ -32,6 +32,13 @@ export const spacing = {
   xl: 32,
 } as const;
 
+export const control = {
+  minHeight: 48,
+  radius: 12,
+  labelSize: 16,
+  inputSize: 17,
+} as const;
+
 export const tones = {
   green: { ink: colors.greenDark, wash: colors.greenWash },
   gold: { ink: colors.goldInk, wash: colors.warningWash },

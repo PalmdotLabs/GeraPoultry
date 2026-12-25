@@ -11,6 +11,7 @@ import {
   allowsAutomaticSessionValidation,
   AuthOperationCoordinator,
   classifyAuthSessionError,
+  createBearerTokenProvider,
   restoreSessionWithCleanupBarrier,
   signOutLocally,
   signOutWithLogoutCleanupBarrier,
@@ -578,4 +579,35 @@ test('real Supabase local logout reads through scoped authority and reaches the 
   );
   assert.equal(await storage.getLogoutCleanupRequired(storageKey), false);
   assert.equal(await storage.getItem(storageKey), null);
+});
+
+test('an operational client cannot post using another employee’s refreshed session', async () => {
+  let user = 'first';
+  const getAccessToken = createBearerTokenProvider(
+    {
+      auth: {
+        async getSession() {
+          return {
+            error: null,
+            data: {
+              session: { user: { id: user }, access_token: 'fixture-token' },
+            },
+          };
+        },
+      },
+    },
+    user,
+  );
+  assert.equal(await getAccessToken(), 'fixture-token');
+  user = 'second';
+  let sent = false;
+  const client = createApiClient({
+    getAccessToken,
+    fetch: async () => {
+      sent = true;
+      return Response.json(sessionEnvelope);
+    },
+  });
+  await assert.rejects(client.getSession(), ApiClientError);
+  assert.equal(sent, false);
 });

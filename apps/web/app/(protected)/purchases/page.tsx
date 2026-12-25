@@ -47,7 +47,13 @@ export default async function PurchaseRegister({
       )
     : null;
   const matching = rows?.filter((row) =>
-    [row.category_name, row.supplier, row.description, row.record_id]
+    [
+      row.category_name,
+      row.supplier,
+      row.remarks,
+      row.description,
+      row.record_id,
+    ]
       .join(' ')
       .toLowerCase()
       .includes(q.toLowerCase()),
@@ -169,6 +175,7 @@ export default async function PurchaseRegister({
                       per unit
                     </span>
                   )}
+                  {row.remarks && <span>{row.remarks}</span>}
                   <strong>₹{row.amount}</strong>
                 </li>
               ))}

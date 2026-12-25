@@ -1,2 +1,2 @@
 export { calculateHenDayProductionRate } from './lay-percentage';
-export { flockBatchCodeFromUuid } from './flock-batch-code';
+export { flockBatchCodeFromUuid } from '@poultry/validation/flock-batch-code';

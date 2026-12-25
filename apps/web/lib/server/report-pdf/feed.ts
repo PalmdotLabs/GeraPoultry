@@ -108,9 +108,12 @@ async function purchases(
   const rows = await allRows((start, end) =>
     db
       .from('ingredient_purchase_history')
-      .select('id,purchased_on,ingredient,supplier,quantity_kg', {
-        count: 'exact',
-      })
+      .select(
+        'id,purchased_on,ingredient,supplier,quantity_kg,broker,material_cost,brokerage,purchase_cost',
+        {
+          count: 'exact',
+        },
+      )
       .gte('purchased_on', range.from)
       .lte('purchased_on', range.to)
       .order('purchased_on', { ascending: false })
@@ -119,13 +122,25 @@ async function purchases(
   );
   return {
     title: 'Ingredient purchases',
-    headers: ['Date', 'Ingredient', 'Supplier', 'Received (kg)', 'Reference'],
+    headers: [
+      'Date',
+      'Ingredient',
+      'Supplier',
+      'Received (kg)',
+      'Material ₹',
+      'Broker / fee ₹',
+      'Stock cost ₹',
+      'Reference',
+    ],
     numeric: [3],
     rows: rows.map((r) => [
       r.purchased_on,
       r.ingredient,
       r.supplier,
       r.quantity_kg,
+      r.material_cost,
+      r.broker ? r.broker + ' / ' + r.brokerage : '—',
+      r.purchase_cost,
       reference(required(r.id)),
     ]),
   };

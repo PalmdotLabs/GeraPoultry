@@ -1,3 +1,4 @@
+import { allRows } from '@/lib/server/report-pdf/types';
 import { calculate } from '@/lib/operations';
 import { EmptyRecords } from '@/components/admin/empty-records';
 import { FarmListRetry } from '@/components/admin/farm-list-controls';
@@ -64,7 +65,7 @@ export default async function IngredientPurchasesPage({
       </>
     );
 
-  const [ingredients, suppliers, history] = await Promise.all([
+  const [ingredients, suppliers, history, brokers] = await Promise.all([
     entry
       ? supabase.from('feed_ingredients').select('id,name').order('name')
       : null,
@@ -77,8 +78,26 @@ export default async function IngredientPurchasesPage({
           .order('id')
           .limit(50)
       : null,
+    entry
+      ? allRows((start, end) =>
+          supabase
+            .from('brokers')
+            .select('id,name', { count: 'exact' })
+            .order('name')
+            .order('id')
+            .range(start, end),
+        ).then(
+          (data) => ({ data, error: false }),
+          () => ({ data: [], error: true }),
+        )
+      : null,
   ]);
-  if (ingredients?.error || suppliers?.error || history?.error) {
+  if (
+    brokers?.error ||
+    ingredients?.error ||
+    suppliers?.error ||
+    history?.error
+  ) {
     return (
       <>
         {header}
@@ -121,6 +140,7 @@ export default async function IngredientPurchasesPage({
               </SetupRequired>
             ) : (
               <IngredientPurchaseForm
+                brokers={brokers?.data ?? []}
                 ingredients={ingredients.data}
                 suppliers={suppliers.data}
                 selectedIngredient={
@@ -149,10 +169,20 @@ export default async function IngredientPurchasesPage({
                     supplier,
                     quantity_kg,
                     purchase_cost,
+                    broker,
+                    brokerage,
+                    material_cost,
                   }) => (
                     <li key={id}>
                       {purchased_on} · {ingredient} · {supplier} · {quantity_kg}{' '}
-                      kg · ₹{purchase_cost}{' '}
+                      kg ·{' '}
+                      {broker && (
+                        <>
+                          Material ₹{material_cost} · {broker} brokerage ₹
+                          {brokerage} · Stock cost{' '}
+                        </>
+                      )}
+                      ₹{purchase_cost}{' '}
                       {purchase_cost &&
                         quantity_kg &&
                         ' · ₹' +

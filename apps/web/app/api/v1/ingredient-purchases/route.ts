@@ -20,12 +20,17 @@ export async function POST(request: Request) {
     );
     const { data: id, error } =
       input.action === 'purchase'
-        ? await supabase.rpc('record_ingredient_purchase', {
+        ? await supabase.rpc('receive_material', {
             p_ingredient_id: input.ingredientId,
             p_supplier_id: input.supplierId,
             p_purchased_on: input.purchasedOn,
             p_quantity_kg: input.quantityKg,
-            p_purchase_cost: input.purchaseCost,
+            // Generated RPC types omit nullable arguments.
+            p_purchase_cost: (input.purchaseCost ?? null) as string,
+            p_rate: (input.materialRate ?? null) as string,
+            p_broker: (input.brokerage?.brokerId ?? null) as string,
+            p_method: (input.brokerage?.method ?? null) as string,
+            p_value: (input.brokerage?.value ?? null) as string,
             p_submission_id: input.submissionId,
             p_request_id: requestId,
           })

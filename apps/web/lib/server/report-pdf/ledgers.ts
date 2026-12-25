@@ -1,3 +1,4 @@
+import { eggRateLabel } from '@/lib/operations';
 import { stockCounts, trays } from '../../operations';
 import {
   ageing,
@@ -91,7 +92,9 @@ export async function receivables(
       allRows((start, end) => {
         const q = db
           .from('customer_payment_history')
-          .select('id,customer_name,sale_id,paid_on,amount', { count: 'exact' })
+          .select('id,customer_name,sale_id,paid_on,amount,remarks', {
+            count: 'exact',
+          })
           .order('paid_on', { ascending: false })
           .order('id');
         if (range) q.gte('paid_on', range.from).lte('paid_on', range.to);
@@ -110,7 +113,7 @@ export async function receivables(
     });
     sections.push({
       title: 'Payments',
-      headers: ['Date', 'Customer', 'Sale', 'Amount', 'Receipt'],
+      headers: ['Date', 'Customer', 'Sale', 'Amount', 'Receipt', 'Remarks'],
       numeric: [3],
       rows: payments.map((r) => [
         r.paid_on,
@@ -118,6 +121,7 @@ export async function receivables(
         reference(r.sale_id),
         '₹' + r.amount,
         reference(r.id),
+        r.remarks ?? '',
       ]),
     });
   }
@@ -198,7 +202,7 @@ export async function eggSales(db: Client, input: Filters): Promise<Report> {
     const q = db
       .from('egg_sale_history')
       .select(
-        'id,customer_name,sold_on,grade_name,egg_count,unit_price,total_amount,plastic_tray_count,paper_tray_count,payment_terms,due_on',
+        'id,customer_name,sold_on,grade_name,egg_count,unit_price,dispatch_rates,total_amount,plastic_tray_count,paper_tray_count,payment_terms,due_on',
         { count: 'exact' },
       )
       .order('sold_on', { ascending: false })
@@ -228,7 +232,7 @@ export async function eggSales(db: Client, input: Filters): Promise<Report> {
           r.customer_name,
           r.grade_name,
           r.egg_count,
-          '₹' + r.unit_price,
+          eggRateLabel(r),
           '₹' + r.total_amount,
           r.plastic_tray_count + ' plastic\n' + r.paper_tray_count + ' paper',
           r.payment_terms + '\n' + r.due_on,

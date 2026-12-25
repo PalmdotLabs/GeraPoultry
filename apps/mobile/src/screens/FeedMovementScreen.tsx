@@ -1,13 +1,13 @@
+import type { DraftExit } from './FarmDraftGate';
+import { CheckpointError } from '../farm/operation-recovery';
+import { TaskScreen } from '../components/TaskScreen';
+import { calculate } from '@poultry/validation/quantities';
+import { isDefiniteRejection, withSubmissionTimeout } from '../farm/submission';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  BackHandler,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -23,7 +23,7 @@ import { DateField } from '../components/DateField';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { farmDate } from '../farm/date';
-import { colors, panel, workTitle } from '../theme';
+import { colors, panel } from '../theme';
 
 type Movement = Extract<FeedDistributionRequest, { action: 'movement' }>;
 type Picker = 'formulas' | 'sheds';
@@ -33,6 +33,9 @@ type Draft = Pick<
 >;
 
 interface Props {
+  initialDraft?: Draft;
+  onDraftExit: DraftExit;
+  initialShedId?: string;
   apiClient: ApiClient;
   direction: Movement['direction'];
   onClose: () => void;
@@ -63,25 +66,35 @@ async function loadSetup(apiClient: ApiClient, signal: AbortSignal) {
 }
 
 export function FeedMovementScreen({
+  initialShedId = '',
   apiClient,
   direction,
+  initialDraft,
+  onDraftExit,
   onClose,
   onVerify,
   refreshError,
   refreshing,
 }: Props) {
-  const [draft, setDraft] = useState<Draft>(() => ({
-    direction,
-    formulaId: '',
-    shedId: '',
-    movedOn: farmDate(),
-    quantityKg: '',
-  }));
-  const [edited, setEdited] = useState(false);
+  const [draft, setDraft] = useState<Draft>(
+    () =>
+      initialDraft ?? {
+        direction,
+        formulaId: '',
+        shedId: initialShedId,
+        movedOn: farmDate(),
+        quantityKg: '',
+      },
+  );
+  const [edited, setEdited] = useState(!!initialDraft);
   const [setup, setSetup] = useState<FeedMovementSetup | null>(null);
   const [setupError, setSetupError] = useState(false);
+  const [search, setSearch] = useState('');
   const [setupRetry, setSetupRetry] = useState(0);
   const [picker, setPicker] = useState<Picker | null>(null);
+  const [issues, setIssues] = useState<Partial<Record<keyof Draft, string>>>(
+    {},
+  );
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState<Movement | null>(null);
@@ -114,10 +127,21 @@ export function FeedMovementScreen({
   const formulaId = formula?.id;
   const shedId = shed?.id;
   const availabilityKey = `${formulaId}:${shedId}:${availabilityAttempt}`;
-  const checkingAvailability =
-    isReturn && showingForm && !!formulaId && !!shedId;
+  const checkingAvailability = showingForm && !!formulaId && !!shedId;
   const currentAvailability =
     availability?.key === availabilityKey ? availability : null;
+  const millAfter = calculate(
+    stock?.quantityKg ?? '0',
+    quantity,
+    isReturn ? 'add' : 'subtract',
+  );
+  const netAfter = currentAvailability?.quantityKg
+    ? calculate(
+        currentAvailability.quantityKg,
+        quantity,
+        isReturn ? 'subtract' : 'add',
+      )
+    : undefined;
 
   const movementSummary = (
     <View style={styles.summary}>
@@ -180,32 +204,9 @@ export function FeedMovementScreen({
       onClose();
       return;
     }
-    Alert.alert(
-      unconfirmed ? 'Leave an unconfirmed submission?' : 'Discard this draft?',
-      unconfirmed
-        ? 'The movement may already be recorded. Check with your administrator before entering it again.'
-        : 'The details you entered will be lost.',
-      [
-        { text: 'Keep working', style: 'cancel' },
-        {
-          text: unconfirmed ? 'Leave' : 'Discard draft',
-          style: 'destructive',
-          onPress: onClose,
-        },
-      ],
-    );
+    if (unconfirmed) onClose();
+    else onDraftExit(draft);
   }
-
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => {
-        back();
-        return true;
-      },
-    );
-    return () => subscription.remove();
-  });
 
   function edit(field: Exclude<keyof Draft, 'direction'>, value: string) {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -213,6 +214,7 @@ export function FeedMovementScreen({
       setAvailabilityAttempt((attempt) => attempt + 1);
     }
     setEdited(true);
+    setIssues({});
     setError(null);
   }
 
@@ -231,8 +233,28 @@ export function FeedMovementScreen({
       parsed.data.action !== 'movement' ||
       (!unconfirmed && (!formula || !shed))
     ) {
+      if (unconfirmed) {
+        setError(
+          'Could not verify this pending movement. Review the original submission from the home screen before entering it again.',
+        );
+        return;
+      }
+      const fields: Partial<Record<keyof Draft, string>> = {};
+      if (!formula) fields.formulaId = 'Choose a feed formula.';
+      if (!shed) fields.shedId = 'Choose a shed.';
+      if (!parsed.success)
+        for (const issue of parsed.error.issues) {
+          if (issue.path[0] === 'movedOn')
+            fields.movedOn = 'Choose a movement date.';
+          if (issue.path[0] === 'quantityKg')
+            fields.quantityKg =
+              'Enter a positive weight in kg, using a decimal point if needed.';
+        }
+      setIssues(fields);
       setError(
-        'Choose a formula, shed and movement date, and enter a positive weight in kg.',
+        Object.keys(fields).length
+          ? null
+          : 'Check the movement details before saving.',
       );
       return;
     }
@@ -241,21 +263,16 @@ export function FeedMovementScreen({
     posting.current = true;
     setPending(true);
     setError(null);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30_000);
     try {
-      const { id } = await apiClient.recordFeedDistribution(request, {
-        signal: controller.signal,
-      });
+      const { id } = await withSubmissionTimeout((signal) =>
+        apiClient.recordFeedDistribution(request, { signal }),
+      );
       setUnconfirmed(null);
       setReceipt(id);
     } catch (caught) {
-      if (
-        !(caught instanceof ApiClientError) ||
-        caught.status === null ||
-        caught.status >= 500 ||
-        caught.code === 'INVALID_RESPONSE'
-      ) {
+      if (caught instanceof CheckpointError) {
+        setError(caught.message);
+      } else if (!isDefiniteRejection(caught)) {
         setUnconfirmed(request);
         setError(
           'Could not confirm the save. Retry this submission when connected.',
@@ -268,8 +285,12 @@ export function FeedMovementScreen({
         caught.code === 'VALIDATION_ERROR'
       ) {
         setError(caught.message);
-        if (isReturn && caught.code === 'CONFLICT') {
-          setAvailabilityAttempt((attempt) => attempt + 1);
+        if (caught.code === 'CONFLICT') {
+          if (isReturn) setAvailabilityAttempt((attempt) => attempt + 1);
+          else {
+            setSetup(null);
+            setSetupRetry((attempt) => attempt + 1);
+          }
         }
       } else {
         setError(
@@ -277,7 +298,6 @@ export function FeedMovementScreen({
         );
       }
     } finally {
-      clearTimeout(timeout);
       posting.current = false;
       setPending(false);
     }
@@ -286,212 +306,235 @@ export function FeedMovementScreen({
   if (picker && setup && !setupError && !needsVerification) {
     const field = picker === 'formulas' ? 'formulaId' : 'shedId';
     return (
-      <FlatList
-        contentContainerStyle={styles.content}
-        data={setup[picker]}
-        keyExtractor={({ id }) => id}
-        ListHeaderComponent={
-          <>
-            <AppButton
-              label="Back to movement"
-              onPress={back}
-              variant="secondary"
-            />
-            <Text accessibilityRole="header" style={styles.title}>
-              {picker === 'formulas'
-                ? 'Choose a feed formula'
-                : 'Choose a shed'}
-            </Text>
-          </>
+      <TaskScreen
+        title={
+          picker === 'formulas' ? 'Choose a feed formula' : 'Choose a shed'
         }
-        renderItem={({ item }) => (
-          <AppButton
-            label={item.name}
-            accessibilityLabel={
-              item.id === draft[field] ? `${item.name}, selected` : item.name
+        backLabel="Back to movement"
+        onBack={back}
+      >
+        {(header) => (
+          <FlatList
+            keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={
+              <>
+                {header}
+                <FormField
+                  label="Search"
+                  value={search}
+                  onChangeText={setSearch}
+                  autoCorrect={false}
+                />
+              </>
             }
-            variant={item.id === draft[field] ? 'primary' : 'secondary'}
-            disabled={refreshing}
-            onPress={() => {
-              edit(field, item.id);
-              setPicker(null);
-            }}
+            ListEmptyComponent={<Text>No matches found.</Text>}
+            contentContainerStyle={styles.content}
+            data={setup[picker].filter((v) =>
+              v.name.toLowerCase().includes(search.trim().toLowerCase()),
+            )}
+            keyExtractor={({ id }) => id}
+            renderItem={({ item }) => (
+              <AppButton
+                label={item.name}
+                selected={item.id === draft[field]}
+                variant={item.id === draft[field] ? 'primary' : 'secondary'}
+                disabled={refreshing}
+                onPress={() => {
+                  edit(field, item.id);
+                  setPicker(null);
+                }}
+              />
+            )}
           />
         )}
-      />
+      </TaskScreen>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        <AppButton
-          label="Back to Work"
-          onPress={back}
-          disabled={pending}
-          variant="secondary"
-        />
-        <Text accessibilityRole="header" style={styles.title}>
-          {title}
-        </Text>
-        {receipt ? (
+    <TaskScreen
+      key={receipt ? 'receipt' : unconfirmed ? 'retry' : 'form'}
+      title={title}
+      onBack={back}
+      backLabel="Back to Work"
+      disabled={pending}
+      errors={showingForm ? issues : undefined}
+      footer={
+        showingForm && (
           <>
-            <Message tone="success">
-              {isReturn ? 'Feed return saved.' : 'Feed transfer saved.'}
-            </Message>
+            {error && <Message tone="error">{error}</Message>}
             {movementSummary}
-            <Text style={styles.body}>
-              {formula?.name} · {draft.movedOn}
-            </Text>
-            <Text selectable style={styles.body}>
-              Movement reference {receipt}
-            </Text>
-          </>
-        ) : needsVerification ? (
-          <>
-            <Message tone="error">{refreshError}</Message>
+            {isReturn &&
+              checkingAvailability &&
+              (currentAvailability?.quantityKg === null ? (
+                <AppButton
+                  label="Retry loading returnable weight"
+                  variant="secondary"
+                  disabled={pending || refreshing}
+                  onPress={() =>
+                    setAvailabilityAttempt((attempt) => attempt + 1)
+                  }
+                />
+              ) : (
+                <Text accessibilityLiveRegion="polite" style={styles.route}>
+                  {currentAvailability
+                    ? `${currentAvailability.quantityKg} kg available to return`
+                    : 'Checking returnable weight…'}
+                </Text>
+              ))}
             <AppButton
-              label="Retry account verification"
-              onPress={onVerify}
-              pending={refreshing}
-            />
-          </>
-        ) : unconfirmed ? (
-          <>
-            <Message tone="error">
-              {error ?? 'The save is awaiting confirmation.'}
-            </Message>
-            {movementSummary}
-            <Text style={styles.body}>
-              {formula?.name} · {unconfirmed.movedOn}
-            </Text>
-            <AppButton
-              label="Retry submission"
+              label={isReturn ? 'Save return' : 'Save transfer'}
               onPress={() => void submit()}
               pending={pending}
               disabled={refreshing}
             />
           </>
-        ) : setupError ||
-          (setup && (!setup.formulas.length || !setup.sheds.length)) ? (
-          <>
-            <Message tone={setupError ? 'error' : undefined}>
-              {setupError
-                ? 'Could not load feed formulas and sheds.'
-                : 'Ask an administrator to set up a feed formula and shed in the web dashboard.'}
-            </Message>
-            <AppButton
-              label="Reload formulas and sheds"
-              variant="secondary"
-              disabled={refreshing}
-              onPress={() => {
-                setSetup(null);
-                setSetupError(false);
-                setSetupRetry((current) => current + 1);
-              }}
-            />
-          </>
-        ) : !setup ? (
-          <>
-            <ActivityIndicator color={colors.greenDark} />
-            <Text accessibilityLiveRegion="polite" style={styles.body}>
-              Loading formulas and sheds…
-            </Text>
-          </>
-        ) : (
-          <>
-            <AppButton
-              label={
-                formula
-                  ? `Feed formula: ${formula.name}`
-                  : 'Choose a feed formula'
-              }
-              onPress={() => setPicker('formulas')}
-              disabled={pending || refreshing}
-              variant="secondary"
-            />
-            <AppButton
-              label={shed ? `Shed: ${shed.name}` : 'Choose a shed'}
-              onPress={() => setPicker('sheds')}
-              disabled={pending || refreshing}
-              variant="secondary"
-            />
-            {!isReturn && formula && (
-              <Text style={styles.body}>
-                {stock?.quantityKg ?? '0'} kg available at the mill
-              </Text>
-            )}
-            {isReturn && (
-              <Text style={styles.body}>
-                Enter only the unused feed being returned from the shed.
-              </Text>
-            )}
-            <DateField
-              label="Movement date"
-              value={draft.movedOn}
-              disabled={pending || refreshing}
-              onChange={(value) => edit('movedOn', value)}
-            />
-            <FormField
-              label="Weight (kg)"
-              value={draft.quantityKg}
-              keyboardType="decimal-pad"
-              maxLength={40}
-              editable={!pending && !refreshing}
-              onChangeText={(value) => edit('quantityKg', value)}
-            />
-          </>
-        )}
-      </ScrollView>
-      {showingForm && (
-        <View style={styles.footer}>
-          {error && <Message tone="error">{error}</Message>}
+        )
+      }
+    >
+      {receipt ? (
+        <>
+          <Message tone="success">
+            {isReturn ? 'Feed return saved.' : 'Feed transfer saved.'}
+          </Message>
           {movementSummary}
-          {checkingAvailability &&
-            (currentAvailability?.quantityKg === null ? (
-              <AppButton
-                label="Retry loading returnable weight"
-                variant="secondary"
-                disabled={pending || refreshing}
-                onPress={() => setAvailabilityAttempt((attempt) => attempt + 1)}
-              />
-            ) : (
-              <Text accessibilityLiveRegion="polite" style={styles.route}>
-                {currentAvailability
-                  ? `${currentAvailability.quantityKg} kg available to return`
-                  : 'Checking returnable weight…'}
-              </Text>
-            ))}
+          <Text style={styles.body}>
+            {formula?.name} · {draft.movedOn}
+          </Text>
+          <Text selectable style={styles.body}>
+            Movement reference {receipt}
+          </Text>
+        </>
+      ) : needsVerification ? (
+        <>
+          <Message tone="error">{refreshError}</Message>
           <AppButton
-            label={isReturn ? 'Save return' : 'Save transfer'}
+            label="Retry account verification"
+            onPress={onVerify}
+            pending={refreshing}
+          />
+        </>
+      ) : unconfirmed ? (
+        <>
+          <Message tone="error">
+            {error ?? 'The save is awaiting confirmation.'}
+          </Message>
+          {movementSummary}
+          <Text style={styles.body}>
+            {formula?.name} · {unconfirmed.movedOn}
+          </Text>
+          <AppButton
+            label="Retry submission"
             onPress={() => void submit()}
             pending={pending}
             disabled={refreshing}
           />
-        </View>
+        </>
+      ) : setupError ||
+        (setup && (!setup.formulas.length || !setup.sheds.length)) ? (
+        <>
+          <Message tone={setupError ? 'error' : undefined}>
+            {setupError
+              ? 'Could not load feed formulas and sheds.'
+              : 'Ask an administrator to set up a feed formula and shed in the web dashboard.'}
+          </Message>
+          <AppButton
+            label="Reload formulas and sheds"
+            variant="secondary"
+            disabled={refreshing}
+            onPress={() => {
+              setSetup(null);
+              setSetupError(false);
+              setSetupRetry((current) => current + 1);
+            }}
+          />
+        </>
+      ) : !setup ? (
+        <>
+          <ActivityIndicator color={colors.greenDark} />
+          <Text accessibilityLiveRegion="polite" style={styles.body}>
+            Loading formulas and sheds…
+          </Text>
+        </>
+      ) : (
+        <>
+          <AppButton
+            label={
+              formula
+                ? `Feed formula: ${formula.name}`
+                : 'Choose a feed formula'
+            }
+            onPress={() => {
+              setSearch('');
+              setPicker('formulas');
+            }}
+            disabled={pending || refreshing}
+            variant="secondary"
+          />
+          {issues.formulaId && (
+            <Message tone="error">{issues.formulaId}</Message>
+          )}
+          <AppButton
+            label={shed ? `Shed: ${shed.name}` : 'Choose a shed'}
+            onPress={() => {
+              setSearch('');
+              setPicker('sheds');
+            }}
+            disabled={pending || refreshing}
+            variant="secondary"
+          />
+          {issues.shedId && <Message tone="error">{issues.shedId}</Message>}
+          {!isReturn && formula && (
+            <Text style={styles.body}>
+              {stock?.quantityKg ?? '0'} kg available at the mill
+            </Text>
+          )}
+          {isReturn && (
+            <Text style={styles.body}>
+              Enter only the unused feed being returned from the shed.
+            </Text>
+          )}
+          <DateField
+            label="Movement date"
+            error={issues.movedOn}
+            value={draft.movedOn}
+            disabled={pending || refreshing}
+            onChange={(value) => edit('movedOn', value)}
+          />
+          <FormField
+            label="Weight (kg)"
+            error={issues.quantityKg}
+            value={draft.quantityKg}
+            keyboardType="decimal-pad"
+            maxLength={40}
+            editable={!pending && !refreshing}
+            onChangeText={(value) => edit('quantityKg', value)}
+          />
+          {formula && shed && millAfter && (
+            <View style={styles.summary}>
+              <Text style={styles.route}>
+                Mill · {stock?.quantityKg ?? '0'} → {millAfter} kg
+              </Text>
+              {netAfter && (
+                <Text style={styles.route}>
+                  Net issued · {currentAvailability?.quantityKg} → {netAfter} kg
+                </Text>
+              )}
+              {(millAfter.startsWith('-') || netAfter?.startsWith('-')) && (
+                <Message tone="error">
+                  This exceeds the available balance.
+                </Message>
+              )}
+            </View>
+          )}
+        </>
       )}
-    </KeyboardAvoidingView>
+    </TaskScreen>
   );
 }
 
 const styles = StyleSheet.create({
   content: { gap: 16, padding: 20, paddingBottom: 32 },
-  title: workTitle,
-  screen: { flex: 1 },
-  footer: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderTopWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    gap: 8,
-  },
   summary: { ...panel, backgroundColor: colors.greenWash, padding: 10, gap: 3 },
   route: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   amount: { color: colors.greenDark, fontSize: 17, fontWeight: '700' },

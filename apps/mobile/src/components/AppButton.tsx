@@ -1,29 +1,43 @@
+import type { ComponentRef, Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { colors } from '../theme';
+import { colors, control } from '../theme';
 
 interface AppButtonProps {
+  ref?: Ref<ComponentRef<typeof Pressable>>;
   label: string;
   accessibilityLabel?: string;
   onPress: () => void;
   pending?: boolean;
+  selected?: boolean;
+  expanded?: boolean;
   disabled?: boolean;
   variant?: 'primary' | 'secondary' | 'danger';
 }
 
 export function AppButton({
+  ref,
   label,
   accessibilityLabel = label,
   onPress,
   pending = false,
+  selected,
+  expanded,
   disabled = false,
   variant = 'primary',
 }: AppButtonProps) {
   const unavailable = pending || disabled;
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ busy: pending, disabled: unavailable }}
+      accessibilityLiveRegion={pending ? 'polite' : undefined}
+      accessibilityState={{
+        busy: pending,
+        disabled: unavailable,
+        selected,
+        expanded,
+      }}
       disabled={unavailable}
       onPress={onPress}
       style={({ pressed }) => [
@@ -51,10 +65,10 @@ export function AppButton({
 const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: control.radius,
     borderWidth: 1,
     justifyContent: 'center',
-    minHeight: 48,
+    minHeight: control.minHeight,
     paddingHorizontal: 18,
     paddingVertical: 12,
   },
@@ -78,7 +92,7 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.greenDark,
-    fontSize: 16,
+    fontSize: control.labelSize,
     fontWeight: '700',
     textAlign: 'center',
   },

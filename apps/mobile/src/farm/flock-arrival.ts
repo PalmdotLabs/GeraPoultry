@@ -1,4 +1,5 @@
-import { flockBatchCodeFromUuid } from '@poultry/domain';
+import type { ApiClient } from '@poultry/api-client';
+import { flockBatchCodeFromUuid } from '@poultry/validation/flock-batch-code';
 import {
   createFlockRequestSchema,
   type CreateFlockRequest,
@@ -11,7 +12,11 @@ export interface PlacementDraft {
   birdCount: string;
 }
 
+export const stageChoices = ['Chicks', 'Growers', 'Layers'] as const;
 export interface FlockArrivalDraft {
+  stage: (typeof stageChoices)[number] | 'Custom' | '';
+  customStage: string;
+  purchase?: CreateFlockRequest['purchase'];
   batchCode: string;
   breedId: string;
   arrivalDate: string;
@@ -21,15 +26,20 @@ export interface FlockArrivalDraft {
   placements: PlacementDraft[];
 }
 
-export function newFlockArrivalDraft(rowId: string): FlockArrivalDraft {
+export function newFlockArrivalDraft(
+  rowId: string,
+  shedId = '',
+): FlockArrivalDraft {
   return {
+    stage: '',
+    customStage: '',
     batchCode: flockBatchCodeFromUuid(rowId),
     breedId: '',
     arrivalDate: farmDate(),
     ageAtArrival: '',
     ageUnit: 'days',
     birdsHoused: '',
-    placements: [{ rowId, shedId: '', birdCount: '' }],
+    placements: [{ rowId, shedId, birdCount: '' }],
   };
 }
 
@@ -53,9 +63,19 @@ export function parseFlockArrival(
   draft: FlockArrivalDraft,
   submissionId: string,
 ) {
-  const { birdsHoused, ageAtArrival, placements, ...details } = draft;
+  const {
+    birdsHoused,
+    ageAtArrival,
+    placements,
+    stage,
+    customStage,
+    ...details
+  } = draft;
   return createFlockRequestSchema.safeParse({
     ...details,
+    ...(stage
+      ? { initialStage: stage === 'Custom' ? customStage : stage }
+      : {}),
     birdsHoused: wholeCount(birdsHoused),
     ageAtArrival: wholeCount(ageAtArrival),
     placements: placements.map(({ shedId, birdCount }) => ({
@@ -64,4 +84,30 @@ export function parseFlockArrival(
     })),
     submissionId,
   });
+}
+
+// Offer an explicit shortcut only for an empty, selected placement.
+export function remainingForPlacement(
+  draft: FlockArrivalDraft,
+  row: PlacementDraft,
+) {
+  if (!row.shedId || row.birdCount.trim()) return null;
+  const remaining = flockAllocation(draft)?.remaining;
+  return remaining && remaining > 0 && remaining <= 2147483647
+    ? remaining
+    : null;
+}
+
+export async function loadPurchaseSuppliers(
+  api: Pick<ApiClient, 'listPurchaseSuppliers'>,
+  signal: AbortSignal,
+) {
+  const records = new Map<string, string>();
+  const perPage = 100;
+  for (let page = 1; !signal.aborted; page++) {
+    const rows = await api.listPurchaseSuppliers({ page, perPage, signal });
+    for (const { id, name } of rows) records.set(id, name);
+    if (rows.length < perPage) break;
+  }
+  return Array.from(records, ([id, name]) => ({ id, name }));
 }

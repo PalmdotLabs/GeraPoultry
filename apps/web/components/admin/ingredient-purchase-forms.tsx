@@ -1,5 +1,8 @@
 'use client';
-import { calculate } from '@/lib/operations';
+import {
+  materialPreview,
+  brokerageMethods,
+} from '@poultry/validation/quantities';
 import { currentFarmDate } from '@/lib/server/report-date';
 import { useState } from 'react';
 import { EmptyRecords } from '@/components/admin/empty-records';
@@ -90,14 +93,29 @@ export function IngredientPurchaseForm({
   ingredients,
   suppliers,
   selectedIngredient,
+  brokers = [],
 }: {
+  brokers?: NamedRecord[];
   ingredients: NamedRecord[];
   suppliers: NamedRecord[];
   selectedIngredient?: string;
 }) {
   const [qty, setQty] = useState('');
   const [cost, setCost] = useState('');
-  const rate = calculate(cost, qty, 'rate');
+  const [mode, setMode] = useState('total');
+  const [source, setSource] = useState('total');
+  const [broker, setBroker] = useState('');
+  const [method, setMethod] = useState('fixed');
+  const [value, setValue] = useState('');
+  const price =
+    source === 'total' ? { purchaseCost: cost } : { materialRate: cost };
+  const brokerage = broker ? { brokerId: broker, method, value } : undefined;
+  const base = materialPreview(qty, price);
+  const preview = materialPreview(qty, price, brokerage);
+  const display =
+    mode === source
+      ? cost
+      : ((mode === 'total' ? base?.material : base?.rate) ?? '');
 
   if (ingredients.length === 0 || suppliers.length === 0)
     return (
@@ -112,6 +130,11 @@ export function IngredientPurchaseForm({
       onSaved={() => {
         setQty('');
         setCost('');
+        setBroker('');
+        setMode('total');
+        setSource('total');
+        setValue('');
+        setMethod('fixed');
       }}
       schema={schema}
       submit={submit}
@@ -122,7 +145,11 @@ export function IngredientPurchaseForm({
         supplierId: String(fields.get('supplierId')),
         purchasedOn: String(fields.get('purchasedOn')),
         quantityKg: String(fields.get('quantityKg')),
-        purchaseCost: String(fields.get('purchaseCost')),
+        ...price,
+        brokerage: brokerage as Extract<
+          IngredientPurchaseRequest,
+          { action: 'purchase' }
+        >['brokerage'],
       })}
     >
       <FormField>
@@ -165,6 +192,8 @@ export function IngredientPurchaseForm({
           required
         />
       </FormField>
+      <input type="hidden" name="priceSource" value={source} />
+      <input type="hidden" name="enteredPrice" value={cost} />
       <FormFieldLabel>
         Quantity (kg)
         <Input
@@ -177,17 +206,87 @@ export function IngredientPurchaseForm({
         />
       </FormFieldLabel>
       <FormFieldLabel>
-        Total purchase cost (₹)
+        Enter price as
+        <FormSelect name="pricingMode" value={mode} onValueChange={setMode}>
+          <option value="total">Total material cost</option>
+          <option value="rate">Rate per kg</option>
+        </FormSelect>
+      </FormFieldLabel>
+      <FormFieldLabel>
+        {mode === 'total' ? 'Total purchase cost (₹)' : 'Rate per kg (₹)'}
         <Input
-          name="purchaseCost"
-          onChange={(e) => setCost(e.target.value)}
+          value={display}
+          name={mode === 'total' ? 'purchaseCost' : 'materialRate'}
+          onChange={(e) => {
+            setSource(mode);
+            setCost(e.target.value);
+          }}
           inputMode="decimal"
           pattern="[0-9]+(\.[0-9]+)?"
           required
           maxLength={40}
         />
       </FormFieldLabel>
-      {rate && <output>Purchase rate · ₹{rate} per kg</output>}{' '}
+      <FormFieldLabel>
+        Broker (optional)
+        <FormSelect
+          name="brokerId"
+          value={broker}
+          allowEmpty
+          onValueChange={setBroker}
+          placeholder="Direct purchase"
+        >
+          {brokers.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </FormSelect>
+      </FormFieldLabel>
+      {broker && (
+        <>
+          <FormFieldLabel>
+            Brokerage method
+            <FormSelect
+              name="brokerageMethod"
+              value={method}
+              onValueChange={setMethod}
+            >
+              {brokerageMethods.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </FormSelect>
+          </FormFieldLabel>
+          <FormFieldLabel>
+            Brokerage {method === 'percent' ? '(%)' : '(₹)'}
+            <Input
+              inputMode="decimal"
+              required
+              maxLength={40}
+              name="brokerageValue"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          </FormFieldLabel>
+        </>
+      )}
+      {base && (
+        <output className="col-span-full rounded-md bg-muted p-3 text-sm">
+          Material ₹{base.material} · ₹{base.rate} per kg{' '}
+          {broker && preview && (
+            <>
+              {' '}
+              · Brokerage ₹{preview.fee}{' '}
+              <strong>
+                {' '}
+                · Stock cost ₹{preview.total} (₹{preview.unit}/kg)
+              </strong>
+            </>
+          )}
+        </output>
+      )}
     </OperationForm>
   );
 }

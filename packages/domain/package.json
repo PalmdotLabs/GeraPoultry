@@ -6,6 +6,9 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "dependencies": {
+    "@poultry/validation": "workspace:*"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit"
   }

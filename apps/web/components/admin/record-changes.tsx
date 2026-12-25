@@ -1,4 +1,9 @@
 'use client';
+import {
+  correctionPreview,
+  brokerageMethods,
+} from '@poultry/validation/quantities';
+import { FormSelect } from '@/components/ui/form-select';
 import { useState, useRef, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { type PostingReview } from '@poultry/validation';
@@ -114,6 +119,7 @@ export function ChangeEditor({
   const [confirmed, setConfirmed] = useState(false);
   const submission = useRef('');
   const root = review.entries[0];
+  const [edited, setEdited] = useState(review.fields);
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (replace === null || !confirmed || pending) return;
@@ -209,7 +215,10 @@ export function ChangeEditor({
               type="radio"
               name="mode"
               checked={replace === true}
-              onChange={() => setReplace(true)}
+              onChange={() => {
+                setEdited(review.fields);
+                setReplace(true);
+              }}
             />{' '}
             Reverse all listed entries and replace the selected entry with
             corrected details
@@ -217,11 +226,25 @@ export function ChangeEditor({
         )}
         {replace && (
           <>
-            <p className="text-sm">
-              Only the first entry will be replaced. Linked records, including
-              payments, will stay reversed. Re-enter any valid ones separately.
-              Stock allocation and batch costs use current balances.
-            </p>
+            {root.kind === 'ingredient_purchases' ? (
+              <p className="text-sm">
+                The replacement updates ingredient stock and any brokerage
+                charge. Existing broker payments and posted batch costs stay
+                unchanged.
+              </p>
+            ) : root.kind === 'broker_payments' ? (
+              <p className="text-sm">
+                The corrected payment changes the broker balance. No money is
+                transferred.
+              </p>
+            ) : (
+              <p className="text-sm">
+                Only the first entry will be replaced. Linked records, including
+                payments, will stay reversed. Re-enter any valid ones
+                separately. Stock allocation and batch costs use current
+                balances.
+              </p>
+            )}
             {root.kind === 'flocks' && (
               <p className="text-sm text-destructive">
                 The replacement keeps the original breed and arrival placements.
@@ -233,8 +256,24 @@ export function ChangeEditor({
               {Object.entries(review.fields).map(([key, value]) => (
                 <FormFieldLabel key={key} className="capitalize">
                   {key.replaceAll('_', ' ')}
-                  {key === 'kind' || key === 'age_unit' ? (
-                    <select
+                  {key === 'brokerage_method' ? (
+                    <FormSelect
+                      name={key}
+                      value={edited[key]}
+                      onValueChange={(method) => {
+                        setConfirmed(false);
+                        submission.current = '';
+                        setEdited({ ...edited, [key]: method });
+                      }}
+                    >
+                      {brokerageMethods.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </FormSelect>
+                  ) : key === 'kind' || key === 'age_unit' ? (
+                    <FormSelect
                       className="h-9 rounded-md border bg-background px-2"
                       name={key}
                       defaultValue={value}
@@ -245,13 +284,21 @@ export function ChangeEditor({
                       ).map((v) => (
                         <option key={v}>{v}</option>
                       ))}
-                    </select>
+                    </FormSelect>
                   ) : (
                     <Input
                       type={/(_date|_on)$/.test(key) ? 'date' : 'text'}
                       name={key}
                       defaultValue={value}
+                      onChange={(e) =>
+                        setEdited({ ...edited, [key]: e.target.value })
+                      }
                       required={
+                        ![
+                          'plastic_price',
+                          'paper_price',
+                          'loose_price',
+                        ].includes(key) &&
                         key !== 'remarks' &&
                         !(
                           key === 'quantity' &&
@@ -273,6 +320,11 @@ export function ChangeEditor({
           <Input required name="reason" maxLength={500} />
         </FormFieldLabel>
       </fieldset>
+      {replace !== null && review.brokerEffect?.name && (
+        <p role="status" className="rounded-md bg-muted p-3 font-medium">
+          {correctionPreview(review.brokerEffect, replace ? edited : null)}
+        </p>
+      )}
       <label className="text-sm">
         <input
           type="checkbox"

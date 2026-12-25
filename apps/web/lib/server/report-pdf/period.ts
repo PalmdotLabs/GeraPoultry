@@ -249,7 +249,7 @@ export async function periodReport(
             rows: rows.map((r) => [
               r.day,
               r.customer,
-              r.kind,
+              r.kind + ('remarks' in r && r.remarks ? '\n' + r.remarks : ''),
               ...('amount' in r
                 ? [
                     '₹' + r.amount,
@@ -318,7 +318,9 @@ export async function periodReport(
               r.entry_date,
               spendingCategoryName(r.category_key, r.category_name),
               r.description + '\n' + reference(r.record_id),
-              r.supplier,
+              r.record_type === 'ingredient' && r.remarks
+                ? r.supplier + '\n' + r.remarks
+                : r.supplier,
               '₹' + r.amount,
             ]),
           },

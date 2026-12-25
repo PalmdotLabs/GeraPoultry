@@ -1,5 +1,9 @@
 # Payments, receivables, expenses and reports
 
+**25 December 2026 · Web, Android and iOS.** [Ingredient pricing and broker finance](broker-finance.md) adds dual price entry, brokerage in stock cost, broker statements and advances, payment remarks, PDF exports and reviewed corrections. It supersedes earlier coverage notes for these workflows.
+
+**17 December 2026 · Android and iOS.** Mobile entry covers sale-linked payments, expenses and tray returns. Permitted staff can review ageing, due items and recent operational records. Administrative reporting and corrections remain on the website. See [mobile progress](../mobile-progress.md) for implementation and verification boundaries.
+
 See [the workflow specification](../README.md#source-of-truth) §§2, 7, 9–11 and C-05 in the [decision register](../decisions/workflow-decision-register.md).
 
 | Workflow                 | Source-backed behavior                                                                                                                                                                                                                                                                                                                                  | Acceptance                                                                                                                                                                            |

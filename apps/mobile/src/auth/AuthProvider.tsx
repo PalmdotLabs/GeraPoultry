@@ -14,12 +14,18 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { AppState } from 'react-native';
-import type { ApiClient, Session } from '@poultry/api-client';
+import {
+  createApiClient,
+  type ApiClient,
+  type Session,
+} from '@poultry/api-client';
+import { withReadTimeout, observeConnectivity } from '../farm/read-timeout';
 import { createAuthServices, type AuthServices } from './auth-services';
 import {
   allowsAutomaticSessionValidation,
   AuthOperationCoordinator,
   classifyAuthSessionError,
+  createBearerTokenProvider,
   isLogoutCleanupRequired,
   restoreSessionWithCleanupBarrier,
   signOutWithLogoutCleanupBarrier,
@@ -51,6 +57,7 @@ interface StoredSessionResult {
 }
 
 interface AuthContextValue {
+  connectionFailed: boolean;
   state: AuthState;
   apiClient: ApiClient | null;
   signIn: (email: string, password: string) => Promise<string | null>;
@@ -87,6 +94,7 @@ const loadServices = (): {
 };
 
 export function AuthProvider({ children }: PropsWithChildren) {
+  const [unreachableFor, setUnreachableFor] = useState<string | null>(null);
   const [{ services, message: configurationMessage }] = useState(loadServices);
   const [state, setState] = useState<AuthState>(
     services
@@ -261,6 +269,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (!operations.isCurrent(operation)) return;
 
       if (result.kind === 'verified') {
+        setUnreachableFor(null);
         commitState({
           status: 'authenticated',
           account: result.account,
@@ -424,15 +433,39 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const refresh = useCallback(() => validate('manual'), [validate]);
 
+  // Bind operational calls to the verified identity even if the active
+  // Supabase session changes while a protected draft is being written.
+  const employeeId =
+    state.status === 'authenticated' ? state.account.user.id : null;
+  const connectionFailed = !!employeeId && unreachableFor === employeeId;
+  const apiClient = useMemo(
+    () =>
+      services && employeeId
+        ? createApiClient({
+            baseUrl: services.environment.apiUrl,
+            fetch: observeConnectivity(
+              withReadTimeout(globalThis.fetch),
+              (available) => setUnreachableFor(available ? null : employeeId),
+            ),
+            getAccessToken: createBearerTokenProvider(
+              services.supabase,
+              employeeId,
+            ),
+          })
+        : null,
+    [services, employeeId],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       state,
-      apiClient: services?.apiClient ?? null,
+      connectionFailed,
+      apiClient,
       signIn,
       signOut,
       refresh,
     }),
-    [refresh, services, signIn, signOut, state],
+    [refresh, apiClient, signIn, signOut, state, connectionFailed],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

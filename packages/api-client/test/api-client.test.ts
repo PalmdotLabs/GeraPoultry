@@ -788,3 +788,84 @@ test('vaccination reads preserve optional dates and writes distinguish scheduled
   assert.equal(after.doses[0]?.vaccinationDate, scheduled.date);
   assert.equal(after.doses[0]?.reminderVisible, false);
 });
+
+test('purchase supplier lookup uses scoped bearer access, pagination and only ID/name records', async () => {
+  const controller = new AbortController();
+  const client = createApiClient({
+    baseUrl: 'https://example.test',
+    getAccessToken: async () => 'qa-token',
+    async fetch(input, options) {
+      assert.equal(
+        String(input),
+        'https://example.test/api/v1/other-purchases/suppliers?page=2&perPage=100',
+      );
+      assert.equal(options?.method, 'GET');
+      assert.equal(options?.signal, controller.signal);
+      assert.equal(
+        new Headers(options?.headers).get('Authorization'),
+        'Bearer qa-token',
+      );
+      return Response.json({
+        data: { records: [{ id: userId, name: 'Farm supplies' }] },
+      });
+    },
+  });
+  assert.deepEqual(
+    await client.listPurchaseSuppliers({
+      page: 2,
+      perPage: 100,
+      signal: controller.signal,
+    }),
+    [{ id: userId, name: 'Farm supplies' }],
+  );
+  const invalid = createApiClient({
+    fetch: async () =>
+      Response.json({
+        data: {
+          records: [{ id: userId, name: 'Farm supplies', purchaseCost: '10' }],
+        },
+      }),
+  });
+  await assert.rejects(
+    invalid.listPurchaseSuppliers(),
+    (error: unknown) =>
+      error instanceof ApiClientError && error.code === 'INVALID_RESPONSE',
+  );
+});
+
+test('egg inventory rejects mismatched access responses and reads dated flock stages', async () => {
+  const calls: string[] = [];
+  const client = createApiClient({
+    fetch: async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith('/stages'))
+        return Response.json({
+          data: {
+            stages: [
+              {
+                id: userId,
+                stage: 'Growers',
+                recordedAt: '2026-12-17T00:20:03+05:30',
+              },
+            ],
+          },
+        });
+      return Response.json({
+        data: { grades: [], locations: [], includeDirty: true, stock: null },
+      });
+    },
+  });
+  assert.equal((await client.getEggInventory('setup')).stock, null);
+  await assert.rejects(
+    client.getEggInventory('stock'),
+    (error: unknown) =>
+      error instanceof ApiClientError && error.code === 'INVALID_RESPONSE',
+  );
+  assert.equal((await client.listFlockStages(userId))[0].stage, 'Growers');
+  assert.deepEqual(calls, [
+    '/api/v1/egg-stock?view=setup',
+    '/api/v1/egg-stock?view=stock',
+    '/api/v1/flocks/' + userId + '/stages',
+  ]);
+});

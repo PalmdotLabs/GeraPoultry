@@ -1,3 +1,4 @@
+import { createBearerTokenProvider } from './employee-session';
 import { createApiClient, type ApiClient } from '@poultry/api-client';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -20,18 +21,6 @@ export interface AuthServices {
     operation: () => Promise<Result>,
   ) => Promise<Result>;
 }
-
-export const createBearerTokenProvider =
-  (supabase: SupabaseClient) => async (): Promise<string> => {
-    const { data, error } = await supabase.auth.getSession();
-    if (error) {
-      throw new Error('The current access token is unavailable.');
-    }
-    if (!data.session?.access_token) {
-      throw new Error('An authenticated access token is required.');
-    }
-    return data.session.access_token;
-  };
 
 export const createAuthServices = (): AuthServices => {
   const environment = getMobileEnvironment();

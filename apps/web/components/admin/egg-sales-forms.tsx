@@ -258,6 +258,7 @@ export function SalePaymentForm({
         submissionId,
         saleId: String(f.get('sale')),
         paidOn: String(f.get('paidOn')),
+        remarks: String(f.get('remarks') ?? '').trim() || undefined,
         amount: String(f.get('amount')),
       })}
     >
@@ -288,6 +289,16 @@ export function SalePaymentForm({
         cents
         onAmount={setAmount}
       />
+      <label className="col-span-full grid gap-1 text-sm font-medium">
+        Remarks (optional)
+        <textarea
+          className="rounded-md border bg-background p-2"
+          rows={2}
+          name="remarks"
+          maxLength={500}
+          placeholder="Payment reference or note"
+        />
+      </label>
       {sale && amount && (
         <StockChange
           label="Balance after receipt"

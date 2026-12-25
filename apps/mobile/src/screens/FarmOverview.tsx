@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '@poultry/api-client';
 import type { FarmSetupRecord } from '@poultry/validation';
+import { ShedSelector } from './ShedSelector';
+import { TaskCard } from '../components/TaskCard';
 import { AppButton } from '../components/AppButton';
 import { Message } from '../components/Message';
 import { farmDate } from '../farm/date';
@@ -9,6 +11,9 @@ import { colors, panel } from '../theme';
 
 import {
   loadBirdCounts,
+  loadDoseReminders,
+  scopedRows,
+  type DoseReminder,
   loadCollections,
   type BirdCount,
   type Collection,
@@ -26,6 +31,11 @@ interface Props {
   onSelectShed: (shedId: string) => void;
   onOpenHistory: () => void;
   onOpenFlocks: () => void;
+  onOpenSchedule: (row: DoseReminder) => void;
+  onOpenOverview: () => void;
+  work: boolean;
+  pendingCollection?: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 export function FarmOverview({
@@ -37,13 +47,19 @@ export function FarmOverview({
   onSelectShed,
   onOpenHistory,
   onOpenFlocks,
+  onOpenSchedule,
+  onOpenOverview,
+  work,
+  pendingCollection,
+  children,
 }: Props) {
   const [date, setDate] = useState(farmDate);
   const [attempt, setAttempt] = useState(0);
   const [eggs, setEggs] = useState<Load<Collection[]>>(null);
   const [birds, setBirds] = useState<Load<BirdCount[]>>(null);
   const [sheds, setSheds] = useState<Load<FarmSetupRecord[]>>(null);
-  const [choosingShed, setChoosingShed] = useState(false);
+  const [reminders, setReminders] = useState<Load<DoseReminder[]>>(null);
+  const [expanded, setExpanded] = useState(false);
   const [detail, setDetail] = useState<'eggs' | 'birds' | null>(null);
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [grades, setGrades] = useState<FarmSetupRecord[]>([]);
@@ -63,7 +79,14 @@ export function FarmOverview({
     }
     if (canReadCollections)
       load(loadCollections(apiClient, date, signal), setEggs);
-    if (canReadFlocks) load(loadBirdCounts(apiClient, signal), setBirds);
+    if (canReadFlocks) {
+      const counts = loadBirdCounts(apiClient, signal);
+      load(counts, setBirds);
+      load(
+        counts.then((rows) => loadDoseReminders(apiClient, rows, signal)),
+        setReminders,
+      );
+    }
     if (canReadSetup) {
       load(apiClient.listFarmSetup('sheds', { signal }), setSheds);
       if (canReadCollections) {
@@ -90,6 +113,8 @@ export function FarmOverview({
   function reload() {
     setEggs(null);
     setBirds(null);
+    setReminders(null);
+    setExpanded(false);
     setSheds(null);
     setDate(farmDate());
     setAttempt((value) => value + 1);
@@ -97,11 +122,24 @@ export function FarmOverview({
 
   const shedOptions =
     canReadSetup && sheds && sheds !== 'error' ? sheds.data : [];
-  const selectedShed = shedOptions.find(({ id }) => id === shedId);
-  const inScope = (row: { shedId: string }) =>
-    !selectedShed || row.shedId === selectedShed.id;
-  const eggRows = eggs && eggs !== 'error' ? eggs.data.filter(inScope) : [];
-  const birdRows = birds && birds !== 'error' ? birds.data.filter(inScope) : [];
+
+  // Never replace selected-shed totals with whole-farm figures during a lookup.
+  const scopeId = canReadSetup ? shedId : '';
+  const eggRows =
+    eggs && eggs !== 'error' ? scopedRows(eggs.data, scopeId) : [];
+  const birdRows =
+    birds && birds !== 'error' ? scopedRows(birds.data, scopeId) : [];
+  const flockIds = new Set(birdRows.map((row) => row.flockId));
+  const assigned =
+    reminders && reminders !== 'error'
+      ? reminders.data.filter((row) => flockIds.has(row.flockId))
+      : [];
+  const eggCount = number.format(
+    eggRows.reduce((sum, row) => sum + row.totalEggCount, 0),
+  );
+  const birdCount = number.format(
+    birdRows.reduce((sum, row) => sum + row.count, 0),
+  );
   function shedName(id: string) {
     return (
       shedOptions.find((shed) => shed.id === id)?.name ??
@@ -111,45 +149,135 @@ export function FarmOverview({
 
   return (
     <View style={styles.stack}>
-      <View style={styles.scope}>
-        <Text style={styles.body}>{date} · Farm time</Text>
-        <AppButton
-          label="Refresh overview"
-          variant="secondary"
-          onPress={reload}
-        />
+      <View style={styles.banner}>
+        <View style={styles.scope}>
+          <Text style={styles.date}>Farm day · {date}</Text>
+          {(canReadCollections || canReadFlocks || canReadSetup) && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={reload}
+              style={styles.recordButton}
+            >
+              <Text style={styles.refresh}>Refresh</Text>
+            </Pressable>
+          )}
+        </View>
+        {work && (canReadCollections || canReadFlocks) && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Open Overview"
+            onPress={onOpenOverview}
+            style={styles.summary}
+          >
+            <View style={styles.metrics}>
+              {canReadCollections && (
+                <View style={styles.metric}>
+                  <Text style={styles.figure}>
+                    {eggs === 'error'
+                      ? 'Unavailable'
+                      : !eggs
+                        ? '…'
+                        : eggRows.length
+                          ? eggCount
+                          : 'No entries'}
+                  </Text>
+                  <Text style={styles.caption}>Eggs today</Text>
+                </View>
+              )}
+              {canReadFlocks && (
+                <View style={styles.metric}>
+                  <Text style={styles.figure}>
+                    {birds === 'error'
+                      ? 'Unavailable'
+                      : !birds
+                        ? '…'
+                        : birdRows.length
+                          ? birdCount
+                          : 'No placements'}
+                  </Text>
+                  <Text style={styles.caption}>Live birds</Text>
+                </View>
+              )}
+            </View>
+            <Text
+              style={styles.refresh}
+              allowFontScaling={false}
+              accessible={false}
+            >
+              ›
+            </Text>
+          </Pressable>
+        )}
+        {canReadSetup && (
+          <ShedSelector
+            sheds={shedOptions}
+            selected={scopeId}
+            onSelect={(id) => {
+              onSelectShed(id);
+              setCollectionId(null);
+              setExpanded(false);
+              setDetail(null);
+            }}
+          />
+        )}
       </View>
       {canReadSetup && sheds === 'error' && (
         <Message tone="error">
-          Could not load sheds. Showing all visible records.
+          Could not load shed names. Refresh to try again.
         </Message>
       )}
-      {shedOptions.length > 0 && (
-        <AppButton
-          label={`Shed: ${selectedShed?.name ?? 'All sheds'}`}
-          variant="secondary"
-          onPress={() => setChoosingShed(!choosingShed)}
-        />
-      )}
-      {choosingShed && shedOptions.length > 0 && (
-        <View style={styles.stack}>
-          {[{ id: '', name: 'All sheds' }, ...shedOptions].map(
-            ({ id, name }) => (
-              <AppButton
-                key={id}
-                label={name}
-                variant={id === shedId ? 'primary' : 'secondary'}
-                onPress={() => {
-                  onSelectShed(id);
-                  setChoosingShed(false);
-                  setCollectionId(null);
-                }}
+      {pendingCollection}
+      {canReadFlocks &&
+        (reminders === 'error' ? (
+          <Message tone="error">
+            Could not check assigned vaccinations. Refresh to try again.
+          </Message>
+        ) : !reminders ? (
+          <Text style={styles.body}>Checking assigned vaccinations…</Text>
+        ) : assigned.length > 0 ? (
+          <View style={styles.stack}>
+            <Text accessibilityRole="header" style={styles.heading}>
+              Assigned vaccinations · {assigned.length}
+            </Text>
+            {(expanded ? assigned : assigned.slice(0, 2)).map((row) => (
+              <TaskCard
+                key={row.flockId + row.scheduleId}
+                tone={
+                  row.status === 'Overdue'
+                    ? 'clay'
+                    : row.status === 'Due today'
+                      ? 'gold'
+                      : 'blue'
+                }
+                title={row.status + ' · ' + row.batch}
+                description={
+                  row.vaccine +
+                  ' · ' +
+                  row.dose +
+                  ' · ' +
+                  row.dueDate +
+                  ' · Whole flock'
+                }
+                onPress={() => onOpenSchedule(row)}
               />
-            ),
-          )}
-        </View>
-      )}
-      {canReadCollections && (
+            ))}
+            {assigned.length > 2 && (
+              <AppButton
+                variant="secondary"
+                label={
+                  expanded ? 'Show fewer doses' : 'Show all assigned doses'
+                }
+                onPress={() => setExpanded(!expanded)}
+              />
+            )}
+          </View>
+        ) : !work ? (
+          <Text style={styles.body}>
+            No vaccination reminders for you in this view.
+          </Text>
+        ) : null)}
+      {children}
+      {!work && canReadCollections && (
         <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>
             Eggs recorded today
@@ -158,12 +286,9 @@ export function FarmOverview({
             <Message tone="error">Could not load today’s collections.</Message>
           ) : eggs ? (
             <>
-              <Text style={styles.total}>
-                {number.format(
-                  eggRows.reduce((total, row) => total + row.totalEggCount, 0),
-                )}{' '}
-                eggs
-              </Text>
+              {eggRows.length > 0 && (
+                <Text style={styles.total}>{eggCount} eggs</Text>
+              )}
               <Text style={styles.body}>
                 {eggRows.length
                   ? `${eggRows.length} ${eggRows.length === 1 ? 'collection' : 'collections'}`
@@ -229,7 +354,7 @@ export function FarmOverview({
           />
         </View>
       )}
-      {canReadFlocks && (
+      {!work && canReadFlocks && (
         <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>
             Live birds now
@@ -238,12 +363,9 @@ export function FarmOverview({
             <Message tone="error">Could not load live bird counts.</Message>
           ) : birds ? (
             <>
-              <Text style={styles.total}>
-                {number.format(
-                  birdRows.reduce((total, row) => total + row.count, 0),
-                )}{' '}
-                birds
-              </Text>
+              {birdRows.length > 0 && (
+                <Text style={styles.total}>{birdCount} birds</Text>
+              )}
               {!birdRows.length && (
                 <Text style={styles.body}>
                   No flock placements in this view.
@@ -288,6 +410,27 @@ export function FarmOverview({
 
 const styles = StyleSheet.create({
   stack: { gap: 12 },
+  banner: {
+    backgroundColor: colors.forest,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 14,
+    gap: 6,
+  },
+  date: { color: colors.gold, fontWeight: '600', fontSize: 15 },
+  refresh: { color: colors.white, fontWeight: '600', fontSize: 16 },
+  summary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingBottom: 8,
+    minHeight: 48,
+  },
+  metrics: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  metric: { flexGrow: 1, flexShrink: 1, gap: 2 },
+  figure: { fontWeight: '700', fontSize: 23, color: colors.white },
+  caption: { color: colors.forestMuted, fontSize: 15 },
   scope: {
     flexDirection: 'row',
     flexWrap: 'wrap',

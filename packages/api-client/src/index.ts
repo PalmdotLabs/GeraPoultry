@@ -1,10 +1,25 @@
 import {
   apiErrorResponseSchema,
+  financeResponseSchema,
+  financeWriteResponseSchema,
+  type FinanceQuery,
+  type FinanceData,
+  type BrokerWrite,
+  type PostingChange,
+  batchCheckResponseSchema,
+  operationResponseSchema,
+  type BatchCheck,
+  type OperationView,
+  type OperationData,
   createFarmSetupRecordResponseSchema,
   createFlockResponseSchema,
   createRoleResponseSchema,
   deleteRoleResponseSchema,
   eggStockResponseSchema,
+  eggInventoryResponseSchema,
+  flockStagesResponseSchema,
+  type EggInventory,
+  type FlockStages,
   eggSalesResponseSchema,
   expenseResponseSchema,
   feedFormulaResponseSchema,
@@ -21,6 +36,8 @@ import {
   ingredientPurchaseResponseSchema,
   listAuditEventsResponseSchema,
   listEggCollectionsResponseSchema,
+  collectionFlocksResponseSchema,
+  type CollectionFlock,
   listFeedProductionVersionsResponseSchema,
   listFarmSetupResponseSchema,
   listFlocksResponseSchema,
@@ -36,8 +53,6 @@ import {
   setUserRolesResponseSchema,
   updateRoleResponseSchema,
   vaccineCatalogResponseSchema,
-  type ApiErrorCode,
-  type ApiErrorIssue,
   type AuditEventList,
   type CreateFarmSetupRecordRequest,
   type CreateFlockRequest,
@@ -82,32 +97,12 @@ import {
 
 export type { Session } from '@poultry/validation';
 
-export type ApiClientErrorCode =
-  ApiErrorCode | 'NETWORK_ERROR' | 'INVALID_RESPONSE';
-
-export interface ApiClientErrorOptions {
-  status: number | null;
-  code: ApiClientErrorCode;
-  message: string;
-  requestId?: string | null;
-  issues?: ApiErrorIssue[];
-}
-
-export class ApiClientError extends Error {
-  readonly status: number | null;
-  readonly code: ApiClientErrorCode;
-  readonly requestId: string | null;
-  readonly issues: ApiErrorIssue[];
-
-  constructor(options: ApiClientErrorOptions) {
-    super(options.message);
-    this.name = 'ApiClientError';
-    this.status = options.status;
-    this.code = options.code;
-    this.requestId = options.requestId ?? null;
-    this.issues = options.issues ?? [];
-  }
-}
+import { ApiClientError } from './errors';
+export {
+  ApiClientError,
+  type ApiClientErrorCode,
+  type ApiClientErrorOptions,
+} from './errors';
 
 export interface CreateApiClientOptions {
   baseUrl?: string;
@@ -128,7 +123,25 @@ export interface ListOptions extends RequestOptions {
   perPage?: number;
 }
 
+export function financeUrl(query: FinanceQuery) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query))
+    if (value !== undefined) params.set(key, String(value));
+  return '/api/v1/finance?' + params.toString();
+}
 export interface ApiClient {
+  getFinance(
+    query: FinanceQuery,
+    options?: RequestOptions,
+  ): Promise<FinanceData>;
+  saveFinance(
+    input: BrokerWrite | PostingChange,
+    options?: RequestOptions,
+  ): Promise<string>;
+  financePdf(
+    query: FinanceQuery,
+    options?: RequestOptions,
+  ): Promise<Uint8Array>;
   getSession(options?: GetSessionOptions): Promise<Session>;
   listFeedMovementSetup(options?: ListOptions): Promise<FeedMovementSetup>;
   getFeedReturnAvailability(
@@ -140,6 +153,14 @@ export interface ApiClient {
     input: FeedDistributionRequest,
     options?: RequestOptions,
   ): Promise<{ id: string }>;
+  getOperation(
+    view: OperationView,
+    options?: RequestOptions,
+  ): Promise<OperationData>;
+  checkBatch(
+    input: Pick<FeedProductionRequest, 'formulaVersionId' | 'producedKg'>,
+    options?: RequestOptions,
+  ): Promise<BatchCheck>;
   recordFeedProduction(
     input: FeedProductionRequest,
     options?: RequestOptions,
@@ -195,11 +216,20 @@ export interface ApiClient {
     query: HenDayQuery,
     options?: RequestOptions,
   ): Promise<HenDayReport>;
+  listCollectionFlocks(options?: RequestOptions): Promise<CollectionFlock[]>;
   listEggCollections(options?: ListOptions): Promise<EggCollectionList>;
   recordEggSaleActivity(
     input: EggSalesRequest,
     options?: RequestOptions,
   ): Promise<{ id: string }>;
+  getEggInventory(
+    view: 'stock' | 'setup',
+    options?: RequestOptions,
+  ): Promise<EggInventory>;
+  listFlockStages(
+    flockId: string,
+    options?: RequestOptions,
+  ): Promise<FlockStages>;
   recordEggStock(
     input: EggStockRequest,
     options?: RequestOptions,
@@ -226,6 +256,7 @@ export interface ApiClient {
     input: CreateFlockRequest,
     options?: RequestOptions,
   ): Promise<{ id: string }>;
+  listPurchaseSuppliers(options?: ListOptions): Promise<FarmSetupRecord[]>;
   listFarmSetup(
     kind: FarmSetupKind,
     options?: RequestOptions,
@@ -368,6 +399,18 @@ export const createApiClient = ({
         return result.data.data;
       }),
 
+    listCollectionFlocks: ({ signal } = {}) =>
+      request(
+        '/api/v1/egg-collections/flocks',
+        'GET',
+        signal,
+        (payload, status) => {
+          const result = collectionFlocksResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+      ),
+
     listEggCollections: ({ signal, page = 1, perPage = 50 } = {}) =>
       request(
         listPath('/api/v1/egg-collections', page, perPage),
@@ -444,6 +487,71 @@ export const createApiClient = ({
         },
       ),
 
+    getFinance: (query, { signal } = {}) =>
+      request(financeUrl(query), 'GET', signal, (body, status) => {
+        const result = financeResponseSchema.safeParse(body);
+        if (!result.success || result.data.data.view !== query.view)
+          throw invalidResponse(status);
+        return result.data.data;
+      }),
+    saveFinance: (input, { signal } = {}) =>
+      request(
+        input.action === 'posting'
+          ? '/api/v1/admin-changes'
+          : '/api/v1/finance',
+        'POST',
+        signal,
+        (body, status) => {
+          const result = financeWriteResponseSchema.safeParse(body);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data;
+        },
+        input,
+      ),
+    financePdf: async (query, { signal } = {}) => {
+      const token = await getAccessToken?.();
+      const headers = new Headers({ Accept: 'application/pdf' });
+      if (token) headers.set('Authorization', 'Bearer ' + token);
+      const response = await (providedFetch ?? globalThis.fetch)(
+        baseUrl.replace(/\/+$/, '') + financeUrl({ ...query, pdf: 'yes' }),
+        { signal, headers, credentials },
+      );
+      if (
+        !response.ok ||
+        !response.headers.get('content-type')?.startsWith('application/pdf')
+      )
+        throw invalidResponse(response.status);
+      return new Uint8Array(await response.arrayBuffer());
+    },
+    getOperation: (view, { signal } = {}) =>
+      request(
+        '/api/v1/operations/' + encodeURIComponent(view),
+        'GET',
+        signal,
+        (payload, status) => {
+          const result = operationResponseSchema.safeParse(payload);
+          if (!result.success || result.data.data.view !== view)
+            throw invalidResponse(status);
+          return result.data.data;
+        },
+      ),
+    checkBatch: ({ formulaVersionId, producedKg }, { signal } = {}) =>
+      request(
+        '/api/v1/feed-production/preview?' +
+          new URLSearchParams({ formulaVersionId, producedKg }),
+        'GET',
+        signal,
+        (payload, status) => {
+          const result = batchCheckResponseSchema.safeParse(payload);
+          if (
+            !result.success ||
+            result.data.data.formulaVersionId !== formulaVersionId ||
+            result.data.data.producedKg !== producedKg
+          )
+            throw invalidResponse(status);
+          return result.data.data;
+        },
+      ),
     recordFeedProduction: (input, { signal } = {}) =>
       request(
         '/api/v1/feed-production',
@@ -509,6 +617,32 @@ export const createApiClient = ({
         input,
       ),
 
+    getEggInventory: (view, { signal } = {}) =>
+      request(
+        '/api/v1/egg-stock?view=' + view,
+        'GET',
+        signal,
+        (payload, status) => {
+          const result = eggInventoryResponseSchema.safeParse(payload);
+          if (
+            !result.success ||
+            !!result.data.data.stock !== (view === 'stock')
+          )
+            throw invalidResponse(status);
+          return result.data.data;
+        },
+      ),
+    listFlockStages: (flockId, { signal } = {}) =>
+      request(
+        '/api/v1/flocks/' + encodeURIComponent(flockId) + '/stages',
+        'GET',
+        signal,
+        (payload, status) => {
+          const result = flockStagesResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data.stages;
+        },
+      ),
     recordEggStock: (input, { signal } = {}) =>
       request(
         '/api/v1/egg-stock',
@@ -699,6 +833,18 @@ export const createApiClient = ({
           return result.data.data;
         },
         input,
+      ),
+
+    listPurchaseSuppliers: ({ page = 1, perPage = 50, signal } = {}) =>
+      request(
+        listPath('/api/v1/other-purchases/suppliers', page, perPage),
+        'GET',
+        signal,
+        (payload, status) => {
+          const result = listFarmSetupResponseSchema.safeParse(payload);
+          if (!result.success) throw invalidResponse(status);
+          return result.data.data.records;
+        },
       ),
 
     listFarmSetup: (kind, { signal } = {}) =>

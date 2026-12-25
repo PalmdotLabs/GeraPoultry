@@ -1,15 +1,11 @@
+import { CheckpointError } from '../farm/operation-recovery';
+import { TaskScreen } from '../components/TaskScreen';
+import { birdPreview } from '../farm/bird-preview';
+import { isDefiniteRejection, withSubmissionTimeout } from '../farm/submission';
 import { MetricTile } from '../components/MetricTile';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  BackHandler,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { ApiClientError, type ApiClient } from '@poultry/api-client';
 import {
   recordFlockMortalityRequestSchema,
@@ -24,8 +20,13 @@ import { DateField } from '../components/DateField';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { farmDate } from '../farm/date';
-import { colors, panel, screenTitle } from '../theme';
+import { colors, panel } from '../theme';
 import { VaccinationScreen } from './VaccinationScreen';
+import {
+  FlockStageScreen,
+  HenDayScreen,
+  ChickPurchaseScreen,
+} from './FlockRecords';
 
 type Flock = FlockList['flocks'][number];
 type EntryKind = 'mortality' | 'movement';
@@ -71,11 +72,16 @@ const fieldLabels = {
 };
 
 interface Props {
+  preferredShedId?: string;
+  returnTo?: string;
   apiClient: ApiClient;
   canReadSetup: boolean;
   entryKind?: EntryKind;
   canRecord: boolean;
   canMove: boolean;
+  canChangeStage: boolean;
+  canReadHenDay: boolean;
+  canLinkChicks: boolean;
   canRecordVaccinations: boolean;
   refreshing: boolean;
   refreshError: string | null;
@@ -84,11 +90,16 @@ interface Props {
 }
 
 export function FlockCountsScreen({
+  preferredShedId,
+  returnTo = 'Overview',
   apiClient,
   canReadSetup,
   entryKind,
   canRecord,
   canMove,
+  canChangeStage,
+  canReadHenDay,
+  canLinkChicks,
   canRecordVaccinations,
   refreshing,
   refreshError,
@@ -97,6 +108,14 @@ export function FlockCountsScreen({
 }: Props) {
   const [page, setPage] = useState(1);
   const [vaccinationsOpen, setVaccinationsOpen] = useState(false);
+  const [recordView, setRecordView] = useState<
+    'stages' | 'purchase' | { shedId: string } | null
+  >(null);
+  if (
+    (recordView === 'purchase' && !canLinkChicks) ||
+    (recordView && typeof recordView === 'object' && !canReadHenDay)
+  )
+    setRecordView(null);
   const [flock, setFlock] = useState<Flock | null>(null);
   const [result, setResult] = useState<ReadResult | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -192,6 +211,17 @@ export function FlockCountsScreen({
   const destinations = shedNames
     ? [...shedNames].filter(([id]) => id !== draft?.shedId)
     : [];
+  const destinationCount =
+    moving &&
+    draft?.destinationShedId &&
+    shedNames?.has(draft.destinationShedId)
+      ? (placements.find((p) => p.shedId === draft.destinationShedId)
+          ?.liveBirdCount ?? 0)
+      : undefined;
+  const preview =
+    count && draft && !unconfirmed
+      ? birdPreview(draft.count, count.liveBirdCount, destinationCount)
+      : null;
   const readyToPick = pickingDestination && canSubmit && !blocked;
 
   function shedLabel(id: string) {
@@ -242,7 +272,7 @@ export function FlockCountsScreen({
             ? 'Leave an unconfirmed submission?'
             : 'Discard this draft?',
           unconfirmed
-            ? 'The entry may already be saved. Check with your administrator before entering it again.'
+            ? 'The entry may already be saved. Review the original submission from the home screen before entering it again.'
             : 'The details you entered will be lost.',
           [
             { text: 'Keep working', style: 'cancel' },
@@ -269,18 +299,6 @@ export function FlockCountsScreen({
     }
     onClose();
   }
-
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => {
-        if (vaccinationsOpen) return false;
-        back();
-        return true;
-      },
-    );
-    return () => subscription.remove();
-  });
 
   function edit(
     fields: Partial<
@@ -354,10 +372,12 @@ export function FlockCountsScreen({
     setPending(true);
     setSaveError(null);
     try {
-      const saved =
-        'sourceShedId' in request
-          ? await apiClient.recordFlockMovement(flockId, request)
-          : await apiClient.recordFlockMortality(flockId, request);
+      const entry = request;
+      const saved = await withSubmissionTimeout((signal) =>
+        'sourceShedId' in entry
+          ? apiClient.recordFlockMovement(flockId, entry, { signal })
+          : apiClient.recordFlockMortality(flockId, entry, { signal }),
+      );
       closeDraft();
       setReceipt({
         id: saved.id,
@@ -375,13 +395,9 @@ export function FlockCountsScreen({
       });
       reload();
     } catch (error) {
-      if (
-        !(error instanceof ApiClientError) ||
-        error.status === null ||
-        error.status === 408 ||
-        error.status >= 500 ||
-        error.code === 'INVALID_RESPONSE'
-      ) {
+      if (error instanceof CheckpointError) {
+        setSaveError(error.message);
+      } else if (!isDefiniteRejection(error)) {
         setUnconfirmed(request);
         setSaveError(
           'Could not confirm the save. Retry the same submission when connected.',
@@ -408,6 +424,27 @@ export function FlockCountsScreen({
     }
   }
 
+  if (flock && recordView) {
+    const props = {
+      apiClient,
+      flock,
+      refreshing,
+      refreshError,
+      onVerify,
+      onClose: () => setRecordView(null),
+    };
+    if (recordView === 'stages')
+      return <FlockStageScreen {...props} canChange={canChangeStage} />;
+    if (recordView === 'purchase' && canLinkChicks)
+      return <ChickPurchaseScreen {...props} />;
+    if (typeof recordView === 'object' && canReadHenDay)
+      return (
+        <HenDayScreen
+          {...props}
+          shed={{ id: recordView.shedId, name: shedLabel(recordView.shedId) }}
+        />
+      );
+  }
   if (vaccinationsOpen && flock) {
     return (
       <VaccinationScreen
@@ -423,33 +460,12 @@ export function FlockCountsScreen({
   }
 
   return (
-    <ScrollView
+    <TaskScreen
       key={
         readyToPick ? 'choose-destination' : (draft?.shedId ?? flockId ?? page)
       }
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <AppButton
-        label={
-          readyToPick
-            ? 'Back to movement'
-            : draft
-              ? entryKind
-                ? 'Back to sheds'
-                : 'Back to flock counts'
-              : flock
-                ? 'Back to flocks'
-                : entryKind
-                  ? 'Back to Work'
-                  : 'Back'
-        }
-        disabled={pending}
-        onPress={back}
-        variant="secondary"
-      />
-      <Text accessibilityRole="header" style={styles.title}>
-        {readyToPick
+      title={
+        readyToPick
           ? 'Destination shed'
           : (action?.title ??
             (entryKind
@@ -458,8 +474,25 @@ export function FlockCountsScreen({
                   ? 'Choose source shed'
                   : 'Choose shed'
                 : 'Choose flock'
-              : (flock?.batchCode ?? 'Flocks')))}
-      </Text>
+              : (flock?.batchCode ?? 'Flocks')))
+      }
+      onBack={back}
+      backLabel={
+        readyToPick
+          ? 'Back to movement'
+          : draft
+            ? entryKind
+              ? 'Back to sheds'
+              : 'Back to flock counts'
+            : flock
+              ? 'Back to flocks'
+              : entryKind
+                ? 'Back to Work'
+                : 'Back to ' + returnTo
+      }
+      disabled={pending}
+      errors={draft && !readyToPick && !refreshError ? issues : undefined}
+    >
       {refreshError ? (
         <>
           <Message tone="error">{refreshError}</Message>
@@ -476,6 +509,7 @@ export function FlockCountsScreen({
               key={id}
               label={name}
               disabled={refreshing}
+              selected={draft?.destinationShedId === id}
               variant={
                 draft?.destinationShedId === id ? 'primary' : 'secondary'
               }
@@ -568,6 +602,30 @@ export function FlockCountsScreen({
                 error={issues.birdCount}
                 onChangeText={(value) => edit({ count: value })}
               />
+              {count &&
+                preview &&
+                (preview.kind === 'shortage' ? (
+                  <Message tone="error">{`Only ${formatCount.format(preview.available)} birds were available at the last check. The server checks again on save.`}</Message>
+                ) : (
+                  <View style={styles.field} accessibilityLiveRegion="polite">
+                    <Text style={styles.label}>
+                      Expected counts after saving
+                    </Text>
+                    <Text style={styles.body}>
+                      {shedLabel(draft.shedId)} ·{' '}
+                      {formatCount.format(count.liveBirdCount)} →{' '}
+                      {formatCount.format(preview.sourceAfter)}
+                    </Text>
+                    {destinationCount !== undefined &&
+                      preview.destinationAfter !== undefined && (
+                        <Text style={styles.body}>
+                          {shedLabel(draft.destinationShedId)} ·{' '}
+                          {formatCount.format(destinationCount)} →{' '}
+                          {formatCount.format(preview.destinationAfter)}
+                        </Text>
+                      )}
+                  </View>
+                ))}
               {!moving && (
                 <FormField
                   label="Remarks (optional)"
@@ -717,16 +775,24 @@ export function FlockCountsScreen({
               )}
               {placements
                 .filter(({ liveBirdCount }) => liveBirdCount > 0)
+                .sort(
+                  (a, b) =>
+                    Number(b.shedId === preferredShedId) -
+                    Number(a.shedId === preferredShedId),
+                )
                 .map(({ shedId, liveBirdCount }) => (
                   <AppButton
                     key={shedId}
                     label={
-                      entryKind === 'movement'
-                        ? `${shedLabel(shedId)} · ${formatCount.format(liveBirdCount)} live birds`
-                        : shedLabel(shedId)
+                      shedLabel(shedId) +
+                      ' · ' +
+                      formatCount.format(liveBirdCount) +
+                      ' live birds'
                     }
                     disabled={refreshing}
-                    variant="secondary"
+                    variant={
+                      shedId === preferredShedId ? 'primary' : 'secondary'
+                    }
                     onPress={() => startDraft(entryKind, shedId)}
                   />
                 ))}
@@ -757,6 +823,17 @@ export function FlockCountsScreen({
                       tone="blue"
                     />
                   </View>
+                  {canReadHenDay && (
+                    <AppButton
+                      label="Hen-day production"
+                      accessibilityLabel={
+                        'Hen-day production in ' + shedLabel(shedId)
+                      }
+                      disabled={refreshing}
+                      variant="secondary"
+                      onPress={() => setRecordView({ shedId })}
+                    />
+                  )}
                   {canRecord && liveBirdCount > 0 && (
                     <AppButton
                       label="Record loss"
@@ -778,6 +855,20 @@ export function FlockCountsScreen({
                 </View>
               ))}
               <AppButton
+                label="Flock stages"
+                disabled={refreshing}
+                variant="secondary"
+                onPress={() => setRecordView('stages')}
+              />
+              {canLinkChicks && (
+                <AppButton
+                  label="Link chick purchase"
+                  disabled={refreshing}
+                  variant="secondary"
+                  onPress={() => setRecordView('purchase')}
+                />
+              )}
+              <AppButton
                 label="Vaccinations"
                 onPress={() => setVaccinationsOpen(true)}
                 disabled={refreshing}
@@ -793,7 +884,7 @@ export function FlockCountsScreen({
           )}
         </>
       )}
-    </ScrollView>
+    </TaskScreen>
   );
 }
 
@@ -813,8 +904,6 @@ function BirdMovementSummary({ details }: { details: MovementDetails }) {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, padding: 20, paddingBottom: 32 },
-  title: screenTitle,
   label: { color: colors.ink, fontSize: 18, fontWeight: '600' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   field: { gap: 7 },

@@ -12,3 +12,7 @@ coverage/
 *.tsbuildinfo
 supabase/.branches/
 supabase/.temp/
+
+# Expo local prebuild output
+/apps/mobile/android/
+/apps/mobile/ios/

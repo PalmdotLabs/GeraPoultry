@@ -17,8 +17,7 @@ export function TaskCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityHint={description}
+      accessibilityLabel={title + ', ' + description}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -33,7 +32,12 @@ export function TaskCard({
         <Text style={styles.description}>{description}</Text>
       </View>
       <View style={[styles.arrow, { backgroundColor: tones[tone].wash }]}>
-        <Text style={[styles.arrowText, { color: tones[tone].ink }]}>›</Text>
+        <Text
+          allowFontScaling={false}
+          style={[styles.arrowText, { color: tones[tone].ink }]}
+        >
+          ›
+        </Text>
       </View>
     </Pressable>
   );

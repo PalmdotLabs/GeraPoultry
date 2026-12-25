@@ -34,7 +34,7 @@ export function StatusScreen({
             size="large"
           />
         ) : null}
-        <Text style={styles.eyebrow}>Gera-G Eggs</Text>
+        <Text style={styles.eyebrow}>Demo Farm</Text>
         <Text accessibilityRole="header" style={styles.title}>
           {title}
         </Text>

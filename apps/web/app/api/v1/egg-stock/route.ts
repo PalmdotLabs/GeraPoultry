@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
+import { stockCounts } from '@/lib/operations';
 import {
+  eggInventorySchema,
   eggStockRequestSchema,
   type EggStockRequest,
 } from '@poultry/validation';
@@ -11,6 +13,119 @@ import {
   parseJsonBody,
   requireAdministrativeAccess,
 } from '@/lib/server/admin-api';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(request: Request) {
+  const requestId = crypto.randomUUID();
+  try {
+    const view = new URL(request.url).searchParams.get('view') ?? 'stock';
+    if (view !== 'stock' && view !== 'setup')
+      throw new AdministrativeHttpError(
+        400,
+        'VALIDATION_ERROR',
+        'Choose stock or setup.',
+      );
+    const { supabase } = await requireAdministrativeAccess(
+      request,
+      view === 'stock' ? 'eggs.stock.read' : 'eggs.stock.move',
+      { requestId },
+    );
+    const [grades, locations, settings] = await Promise.all([
+      supabase
+        .from('egg_grades')
+        .select('id,name', { count: 'exact' })
+        .order('name')
+        .order('id'),
+      supabase
+        .from('cold_storage_locations')
+        .select('id,name,is_active', { count: 'exact' })
+        .order('name')
+        .order('id'),
+      supabase.from('egg_stock_settings').select('include_dirty').single(),
+    ]);
+    if (grades.error) throw mapRpcError(grades.error);
+    if (locations.error) throw mapRpcError(locations.error);
+    if (settings.error) throw mapRpcError(settings.error);
+    if (
+      grades.count !== grades.data.length ||
+      locations.count !== locations.data.length
+    )
+      throw new Error('Incomplete storage setup');
+    // Parse the database's text direction and counts at the response boundary.
+    let stock = null;
+    if (view === 'stock') {
+      const [balances, movements] = await Promise.all([
+        supabase.rpc('get_egg_stock_by_location', {}, { count: 'exact' }),
+        supabase
+          .from('egg_storage_movements')
+          .select(
+            'id,location_id,grade_id,direction,moved_on,egg_count,farm_count,dirty_count',
+          )
+          .order('moved_on', { ascending: false })
+          .order('id')
+          .limit(50),
+      ]);
+      if (balances.error) throw mapRpcError(balances.error);
+      if (movements.error) throw mapRpcError(movements.error);
+      // An omitted row would look like an empty facility to the operator.
+      if (balances.count !== balances.data.length)
+        throw new Error('Incomplete stock balance');
+      let farm = 0n,
+        cold = 0n,
+        available = 0n;
+      const rows = balances.data.map((row) => {
+        const { physical, sellable } = stockCounts(row);
+        if (row.location_id) cold += physical;
+        else {
+          farm += physical;
+          available += sellable;
+        }
+        return {
+          gradeId: row.grade_id,
+          locationId: row.location_id,
+          good: row.farm_good_count,
+          dirty: row.farm_dirty_count,
+          purchased: row.purchased_count,
+          physical: String(physical),
+          counted: row.stock_count,
+          sellable: row.location_id ? '0' : String(sellable),
+        };
+      });
+      stock = {
+        totals: {
+          farm: String(farm),
+          cold: String(cold),
+          sellable: String(available),
+        },
+        balances: rows,
+        recent: movements.data.map((row) => ({
+          id: row.id,
+          locationId: row.location_id,
+          gradeId: row.grade_id,
+          direction: row.direction,
+          movedOn: row.moved_on,
+          eggs: row.egg_count,
+          farm: row.farm_count,
+          dirty: row.dirty_count,
+        })),
+      };
+    }
+    const data = eggInventorySchema.parse({
+      grades: grades.data,
+      locations: locations.data.map(({ id, name, is_active }) => ({
+        id,
+        name,
+        active: is_active,
+      })),
+      includeDirty: settings.data.include_dirty,
+      stock,
+    });
+    return NextResponse.json({ data }, { headers: adminResponseHeaders });
+  } catch (error) {
+    return handleApiError(error, requestId);
+  }
+}
 
 const permissions = {
   'create-storage-location': 'farm.setup.read',

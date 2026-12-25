@@ -1,3 +1,4 @@
+import { useState, type ComponentRef, type Ref } from 'react';
 import {
   StyleSheet,
   Text,
@@ -5,27 +6,42 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
-import { colors } from '../theme';
+import { colors, control } from '../theme';
 
 interface FormFieldProps extends TextInputProps {
+  ref?: Ref<ComponentRef<typeof TextInput>>;
   label: string;
   error?: string | null;
 }
 
 export function FormField({ label, error, ...inputProps }: FormFieldProps) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
-      <Text
-        nativeID={`${inputProps.testID ?? label}-label`}
-        style={styles.label}
-      >
+      <Text accessible={false} style={styles.label}>
         {label}
       </Text>
       <TextInput
-        accessibilityLabel={label}
         placeholderTextColor={colors.muted}
-        style={[styles.input, error && styles.invalidInput]}
         {...inputProps}
+        accessibilityLabel={inputProps.accessibilityLabel ?? label}
+        accessibilityHint={error ?? inputProps.accessibilityHint}
+        accessibilityState={{ disabled: inputProps.editable === false }}
+        onFocus={(event) => {
+          setFocused(true);
+          inputProps.onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          setFocused(false);
+          inputProps.onBlur?.(event);
+        }}
+        style={[
+          styles.input,
+          inputProps.multiline && styles.multiline,
+          focused && styles.focused,
+          error && styles.invalidInput,
+          inputProps.style,
+        ]}
       />
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
@@ -42,20 +58,27 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.ink,
-    fontSize: 15,
+    fontSize: control.labelSize,
     fontWeight: '600',
   },
   input: {
     backgroundColor: colors.surface,
     borderColor: colors.fieldBorder,
-    borderRadius: 12,
+    borderRadius: control.radius,
     borderWidth: 1,
     color: colors.ink,
-    fontSize: 17,
-    minHeight: 50,
+    fontSize: control.inputSize,
+    minHeight: control.minHeight,
     paddingHorizontal: 14,
     paddingVertical: 11,
   },
+  focused: {
+    borderColor: colors.greenDark,
+    outlineColor: colors.green,
+    outlineWidth: 2,
+    outlineOffset: 1,
+  },
+  multiline: { minHeight: 94, textAlignVertical: 'top' },
   invalidInput: {
     borderColor: colors.danger,
   },

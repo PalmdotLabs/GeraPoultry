@@ -1,5 +1,9 @@
 # Purchases, feed mill and costing
 
+**25 December 2026 · Web, Android and iOS.** [Ingredient pricing and broker finance](broker-finance.md) adds dual price entry, brokerage in stock cost, broker statements and advances, payment remarks, PDF exports and reviewed corrections. It supersedes earlier coverage notes for these workflows.
+
+**17 December 2026 · Android and iOS.** Mobile entry covers the purchase families, feed recipe checks, batch recording, transfers, returns and external sales. Estimates follow the existing RPC grants. Formula management remains on the website. See [mobile progress](../mobile-progress.md) for implementation and verification boundaries.
+
 **16 December 2026 update.** See [web corrections and reversals](../audits/2026-12-16-web-workflows.md) for current coverage and constraints. It supersedes the earlier correction and reversal gaps below where implemented.
 
 See [the workflow specification](../README.md#source-of-truth) §§2–3, 6–7 and C-02/C-05/C-06 in the [decision register](../decisions/workflow-decision-register.md).

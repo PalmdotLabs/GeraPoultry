@@ -1,34 +1,29 @@
+import { ChoiceField } from '../components/ChoiceField';
+import { TaskScreen } from '../components/TaskScreen';
+import { eggRecovery } from './egg-store';
 import { randomUUID } from 'expo-crypto';
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-  BackHandler,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { ApiClientError, type ApiClient } from '@poultry/api-client';
 import {
   countCollectedEggs,
   eggsPerTray,
   type FarmSetupRecord,
-  type FlockList,
+  collectionFlocksForShed,
+  type CollectionFlock,
   type RecordEggCollectionRequest,
 } from '@poultry/validation';
 import { AppButton } from '../components/AppButton';
 import { DateField } from '../components/DateField';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
-import { colors, panel, workTitle } from '../theme';
+import { colors, panel } from '../theme';
 import {
   draftEggTotal,
+  chooseCollectionShed,
   eggQualities,
   newCollectionDraft,
+  nextGradeDraft,
   parseEggCollectionDraft,
   type EggQuality,
   type QuantityField,
@@ -40,7 +35,7 @@ type Picker = 'shedId' | 'gradeId' | 'flockId';
 const pickerLabels: Record<Picker, string> = {
   shedId: 'Shed',
   gradeId: 'Egg grade',
-  flockId: 'Flock (optional)',
+  flockId: 'Flock attribution',
 };
 const detailErrors: Record<string, string> = {
   collectionDate: 'Choose a valid collection date.',
@@ -55,6 +50,9 @@ const quantityFields = [
 ] as const;
 
 interface Props {
+  initialShedId?: string;
+  returnTo?: string;
+  owner: string;
   apiClient: ApiClient;
   canReadFlocks: boolean;
   onClose: () => void;
@@ -64,18 +62,10 @@ interface Props {
   refreshing: boolean;
 }
 
-async function loadFlocks(apiClient: ApiClient, signal: AbortSignal) {
-  const flocks: FlockList['flocks'] = [];
-  for (let page = 1; !signal.aborted; page++) {
-    const result = await apiClient.listFlocks({ page, perPage: 100, signal });
-    flocks.push(...result.flocks);
-    if (result.page * result.perPage >= result.total || !result.flocks.length)
-      break;
-  }
-  return flocks;
-}
-
 export function EggCollectionScreen({
+  initialShedId = '',
+  returnTo = 'Work',
+  owner,
   apiClient,
   canReadFlocks,
   onClose,
@@ -84,16 +74,30 @@ export function EggCollectionScreen({
   refreshError,
   refreshing,
 }: Props) {
-  const [draft, setDraft] = useState(newCollectionDraft);
-  const [edited, setEdited] = useState(false);
-  const [picker, setPicker] = useState<Picker | null>(null);
+  const [draft, setDraft] = useState(() => ({
+    ...newCollectionDraft(),
+    shedId: initialShedId,
+  }));
+  const [local, setLocal] = useState<
+    | 'Loading'
+    | 'Unreadable'
+    | 'Ready'
+    | 'Draft'
+    | 'Failed'
+    | 'Saving'
+    | 'Unsaved'
+  >('Loading');
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [cleanupFailed, setCleanupFailed] = useState(false);
+  const active = useRef(false);
+  const version = useRef(0);
   const [setup, setSetup] = useState<{
     sheds: FarmSetupRecord[];
     grades: FarmSetupRecord[];
   } | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
   const [setupRetry, setSetupRetry] = useState(0);
-  const [flocks, setFlocks] = useState<FlockList['flocks'] | null>(null);
+  const [flocks, setFlocks] = useState<CollectionFlock[] | null>(null);
   const [flockError, setFlockError] = useState(false);
   const [flockRetry, setFlockRetry] = useState(0);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -107,12 +111,37 @@ export function EggCollectionScreen({
     date: string;
     shift: string;
     shed: string;
+    submissionId: string;
+    shedId: string;
+    flock: string;
     grade: string;
   } | null>(null);
   const posting = useRef(false);
-  const formScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const needsVerification = !!refreshError;
 
+  useEffect(() => {
+    active.current = true;
+    let cancelled = false;
+    void eggRecovery.read(owner).then(
+      (entry) => {
+        if (cancelled) return;
+        if (entry?.status === 'Unconfirmed') {
+          setUnconfirmed(entry.request);
+          setLocal('Ready');
+        } else if (entry) {
+          setDraft(entry.draft);
+          setLocal(entry.status);
+        } else setLocal('Ready');
+      },
+      () => {
+        if (!cancelled) setLocal('Unreadable');
+      },
+    );
+    return () => {
+      cancelled = true;
+      active.current = false;
+    };
+  }, [owner, restoreAttempt]);
   useEffect(() => {
     if (needsVerification) return;
     const controller = new AbortController();
@@ -128,7 +157,11 @@ export function EggCollectionScreen({
       },
       (error: unknown) => {
         if (options.signal.aborted) return;
-        if (error instanceof ApiClientError && error.status === 401) onVerify();
+        if (
+          error instanceof ApiClientError &&
+          (error.status === 401 || error.status === 403)
+        )
+          onVerify();
         setSetupError('Could not load sheds and grades. Try again.');
       },
     );
@@ -140,7 +173,7 @@ export function EggCollectionScreen({
   useEffect(() => {
     if (!canReadFlocks || needsVerification || !hasShed) return;
     const controller = new AbortController();
-    void loadFlocks(apiClient, controller.signal).then(
+    void apiClient.listCollectionFlocks({ signal: controller.signal }).then(
       (records) => {
         if (controller.signal.aborted) return;
         setFlockError(false);
@@ -148,7 +181,12 @@ export function EggCollectionScreen({
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        if (error instanceof ApiClientError && error.status === 401) onVerify();
+        if (
+          error instanceof ApiClientError &&
+          (error.status === 401 || error.status === 403)
+        )
+          onVerify();
+        setFlocks(null);
         setFlockError(true);
       },
     );
@@ -164,40 +202,44 @@ export function EggCollectionScreen({
 
   function back() {
     if (posting.current) return;
-    if (picker) {
-      setPicker(null);
+    if (local === 'Saving') return;
+    if (local === 'Unsaved' && !receipt && !unconfirmed) {
+      Alert.alert(
+        'Leave unsaved changes?',
+        'Your latest edits could not be stored on this device.',
+        [
+          { text: 'Keep working', style: 'cancel' },
+          { text: 'Leave', style: 'destructive', onPress: onClose },
+        ],
+      );
       return;
     }
-    if (!edited || receipt) {
-      onClose();
-      return;
-    }
+    onClose();
+  }
+
+  function discard() {
     Alert.alert(
-      unconfirmed ? 'Leave an unconfirmed submission?' : 'Discard this draft?',
-      unconfirmed
-        ? 'The collection may already be recorded. Check with your administrator before entering it again.'
-        : 'The details you entered will be lost.',
+      'Discard this draft?',
+      'Only the unfinished collection on this device will be removed.',
       [
         { text: 'Keep working', style: 'cancel' },
         {
-          text: unconfirmed ? 'Leave' : 'Discard draft',
+          text: 'Discard draft',
           style: 'destructive',
-          onPress: onClose,
+          onPress: () => {
+            if (posting.current || !active.current) return;
+            posting.current = true;
+            setPending(true);
+            void eggRecovery.clear(owner).then(onClose, () => {
+              posting.current = false;
+              setPending(false);
+              setSaveError('Could not remove the draft. Try again.');
+            });
+          },
         },
       ],
     );
   }
-
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => {
-        back();
-        return true;
-      },
-    );
-    return () => subscription.remove();
-  });
 
   function retrySetup() {
     setSetup(null);
@@ -206,8 +248,18 @@ export function EggCollectionScreen({
   }
 
   function edit(next: typeof draft) {
+    if (posting.current || unconfirmed || !active.current) return;
     setDraft(next);
-    setEdited(true);
+    const change = ++version.current;
+    setLocal('Saving');
+    void eggRecovery.save(owner, next).then(
+      () => {
+        if (version.current === change) setLocal('Draft');
+      },
+      () => {
+        if (version.current === change) setLocal('Unsaved');
+      },
+    );
     setFieldErrors({});
     setSaveError(null);
   }
@@ -226,14 +278,30 @@ export function EggCollectionScreen({
     });
   }
 
-  async function submit() {
-    if (posting.current || refreshing || needsVerification) return;
+  async function submit(confirmZero = false) {
+    if (!active.current || posting.current || refreshing || needsVerification)
+      return;
     let request = unconfirmed;
     if (!request) {
-      const input = parseEggCollectionDraft(
-        canReadFlocks ? draft : { ...draft, flockId: '' },
-        randomUUID(),
-      );
+      if (canReadFlocks && shedId && !flocks && !flockError) {
+        setSaveError('Wait for the flock list before saving.');
+        return;
+      }
+      if (
+        (canReadFlocks &&
+          (choices.flockId.length > 1 || flockError) &&
+          !draft.flockId) ||
+        (!canReadFlocks && draft.flockId && draft.flockId !== 'shed')
+      ) {
+        setFieldErrors({ flockId: 'Choose a flock or select shed only.' });
+        setSaveError(
+          canReadFlocks
+            ? 'Choose a flock or select shed only.'
+            : 'Flock access changed. Review this draft before recording against the shed.',
+        );
+        return;
+      }
+      const input = parseEggCollectionDraft(draft, randomUUID());
       if (!input.success) {
         const errors: Record<string, string> = {};
         for (const issue of input.error.issues) {
@@ -244,10 +312,6 @@ export function EggCollectionScreen({
         }
         setFieldErrors(errors);
         setSaveError('Check the highlighted fields.');
-        if (Object.keys(errors).some((field) => field in detailErrors)) {
-          Keyboard.dismiss();
-          formScroll.current?.scrollTo({ y: 0 });
-        }
         return;
       }
       const unavailable = (['shedId', 'gradeId', 'flockId'] as const).find(
@@ -258,8 +322,17 @@ export function EggCollectionScreen({
       if (unavailable) {
         setFieldErrors({ [unavailable]: detailErrors[unavailable] });
         setSaveError('Check the highlighted fields.');
-        Keyboard.dismiss();
-        formScroll.current?.scrollTo({ y: 0 });
+        return;
+      }
+      if (total === 0 && !confirmZero) {
+        Alert.alert(
+          'Record zero eggs?',
+          'This marks a completed collection with no eggs. Leave it as a draft if you have not collected yet.',
+          [
+            { text: 'Keep editing', style: 'cancel' },
+            { text: 'Record zero', onPress: () => void submit(true) },
+          ],
+        );
         return;
       }
       request = input.data;
@@ -269,12 +342,61 @@ export function EggCollectionScreen({
     setPending(true);
     setSaveError(null);
     try {
-      const result = await apiClient.recordEggCollection(request);
+      const result = await eggRecovery.submit(
+        owner,
+        draft,
+        request,
+        !!unconfirmed,
+        apiClient,
+        () => active.current,
+      );
+      if (!active.current) return;
+      if (result.kind === 'storageError') {
+        setSaveError(
+          'Could not protect the submission. Nothing was sent. Reopen this collection and check device storage.',
+        );
+        return;
+      }
+      if (result.kind === 'unconfirmed') {
+        setUnconfirmed(request);
+        setSaveError(
+          'Unconfirmed. Review and retry the same submission when connected.',
+        );
+        return;
+      }
+      if (result.kind === 'rejected') {
+        if (!unconfirmed) setLocal('Failed');
+        if (
+          !unconfirmed &&
+          result.error.issues.some(({ path }) => path[0] === 'flockId')
+        ) {
+          setSaveError(result.error.message);
+          setFlocks(null);
+          setFlockRetry((previous) => previous + 1);
+          return;
+        }
+        const denied =
+          result.error.status === 401 || result.error.status === 403;
+        setSaveError(
+          denied
+            ? 'Check your account access before trying again.'
+            : unconfirmed
+              ? 'Still unconfirmed. Ask an administrator to check the reference.'
+              : 'Save failed. Review the collection details and try again.',
+        );
+        if (denied) onVerify();
+        return;
+      }
+      setLocal('Ready');
+      setCleanupFailed(result.cleanupFailed);
       setUnconfirmed(null);
       setReceipt({
         id: result.id,
         date: request.collectionDate,
         shift: request.shift,
+        submissionId: request.submissionId,
+        shedId: request.shedId,
+        flock: request.flockId ?? 'shed',
         shed:
           setup?.sheds.find(({ id }) => id === request.shedId)?.name ??
           request.shedId,
@@ -286,83 +408,46 @@ export function EggCollectionScreen({
           0,
         ),
       });
-    } catch (error) {
-      const uncertain =
-        !(error instanceof ApiClientError) ||
-        error.status === null ||
-        error.status >= 500 ||
-        error.code === 'INVALID_RESPONSE';
-      if (uncertain) {
-        setUnconfirmed(request);
-        setSaveError(
-          'Could not confirm the save. Retry this submission when connected.',
-        );
-      } else {
-        // A later rejection cannot confirm the result of an earlier interrupted request.
-        if (error.status === 401 || error.status === 403) {
-          setSaveError(
-            'Your account could not submit this collection. Check your access and try again.',
-          );
-          onVerify();
-        } else {
-          setSaveError(
-            'The server rejected the collection. Check the details or contact your administrator.',
-          );
-        }
-      }
     } finally {
       posting.current = false;
       setPending(false);
     }
   }
 
+  const {
+    choices: eligible,
+    unavailableFlock,
+    noLayers,
+  } = collectionFlocksForShed(
+    canReadFlocks ? flocks : null,
+    shedId,
+    draft.flockId,
+  );
   const choices: Record<Picker, Choice[]> = {
     shedId: setup?.sheds ?? [],
     gradeId: setup?.grades ?? [],
     flockId: [
-      { id: '', name: 'Record against shed' },
-      ...(flocks ?? [])
-        .filter(({ placements }) =>
-          placements.some((placement) => placement.shedId === shedId),
-        )
-        .map(({ id, batchCode }) => ({ id, name: batchCode })),
+      { id: 'shed', name: 'Shed only · exclude from flock lay rate' },
+      ...eligible.map(({ id, batchCode }) => ({ id, name: batchCode })),
     ],
   };
-  const activePicker = picker === 'flockId' && !canReadFlocks ? null : picker;
   const locked = pending || refreshing;
   const total = draftEggTotal(draft);
 
-  function pickerField(field: Picker) {
-    const name = choices[field].find(({ id }) => id === draft[field])?.name;
-    return (
-      <View style={styles.field}>
-        <Text style={styles.label}>{pickerLabels[field]}</Text>
-        <AppButton
-          label={
-            name ??
-            (
-              {
-                shedId: 'Choose a shed',
-                gradeId: 'Choose an egg grade',
-                flockId: 'Choose a flock',
-              } satisfies Record<Picker, string>
-            )[field]
-          }
-          accessibilityLabel={`${pickerLabels[field]}, ${name ?? 'choose'}`}
-          onPress={() => setPicker(field)}
-          disabled={locked}
-          variant="secondary"
-        />
-        {fieldErrors[field] && (
-          <Message tone="error">{fieldErrors[field]}</Message>
-        )}
-      </View>
-    );
+  function choiceProps(field: Picker) {
+    return {
+      label: pickerLabels[field],
+      value: draft[field],
+      options: choices[field],
+      disabled: locked,
+      error: fieldErrors[field],
+    };
   }
 
+  const restoring = local === 'Loading' || local === 'Unreadable';
   const showingForm =
+    !restoring &&
     !needsVerification &&
-    !activePicker &&
     !receipt &&
     !unconfirmed &&
     !setupError &&
@@ -370,255 +455,357 @@ export function EggCollectionScreen({
     !!setup.grades.length;
 
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        ref={formScroll}
-        key={activePicker ?? 'collection'}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        <AppButton
-          label={picker ? 'Back to collection' : 'Back to Work'}
-          onPress={back}
-          disabled={pending}
-          variant="secondary"
-        />
-        <Text accessibilityRole="header" style={styles.title}>
-          {activePicker && !needsVerification
-            ? pickerLabels[activePicker]
-            : 'Record egg collection'}
-        </Text>
-        {needsVerification ? (
+    <TaskScreen
+      key={receipt ? 'saved' : unconfirmed ? 'pending' : 'collection'}
+      title="Record egg collection"
+      onBack={back}
+      backLabel={'Back to ' + returnTo}
+      disabled={pending || local === 'Saving'}
+      errors={showingForm ? fieldErrors : undefined}
+      footer={
+        showingForm && (
           <>
-            <Message tone="error">
-              Verify your account to continue with this collection.
-            </Message>
-            <AppButton
-              label="Retry account verification"
-              onPress={onVerify}
-              pending={refreshing}
-            />
-          </>
-        ) : activePicker ? (
-          choices[activePicker].map(({ id, name }) => (
-            <AppButton
-              key={id}
-              label={name}
-              onPress={() => {
-                edit(
-                  activePicker === 'shedId' && id !== shedId
-                    ? { ...draft, shedId: id, flockId: '' }
-                    : { ...draft, [activePicker]: id },
-                );
-                setPicker(null);
-              }}
-              disabled={locked}
-              variant={draft[activePicker] === id ? 'primary' : 'secondary'}
-            />
-          ))
-        ) : receipt ? (
-          <>
-            <Message tone="success">{`Collection recorded. ${receipt.total.toLocaleString('en-IN')} eggs.`}</Message>
-            <Text selectable style={styles.body}>
-              {receipt.shed} · {receipt.shift}
-            </Text>
-            <Text style={styles.body}>
-              {receipt.date} · {receipt.grade}
-            </Text>
-            <Text selectable style={styles.body}>
-              Reference {receipt.id}
+            {saveError && <Message tone="error">{saveError}</Message>}
+            <Text accessibilityLiveRegion="polite" style={styles.total}>
+              {total === null
+                ? 'Check quantities'
+                : `Total eggs: ${total.toLocaleString('en-IN')}`}
             </Text>
             <AppButton
-              label="Record another collection"
-              disabled={refreshing}
-              onPress={() => {
-                const next = newCollectionDraft();
-                setDraft({
-                  ...next,
-                  shift:
-                    next.collectionDate === draft.collectionDate
-                      ? draft.shift
-                      : '',
-                });
-                setFieldErrors({});
-                setSaveError(null);
-                setEdited(false);
-                setReceipt(null);
-              }}
-            />
-            {onViewRecords && (
-              <AppButton
-                label="View egg collections"
-                onPress={onViewRecords}
-                disabled={refreshing}
-                variant="secondary"
-              />
-            )}
-          </>
-        ) : unconfirmed ? (
-          <>
-            <Message tone="error">
-              {saveError ?? 'The save is awaiting confirmation.'}
-            </Message>
-            <Text style={styles.body}>
-              {unconfirmed.collectionDate} · {unconfirmed.shift} ·{' '}
-              {total?.toLocaleString('en-IN')} eggs
-            </Text>
-            <AppButton
-              label="Retry submission"
+              label={pending ? 'Saving collection…' : 'Save collection'}
               pending={pending}
               disabled={refreshing}
               onPress={() => void submit()}
             />
           </>
-        ) : setupError ? (
-          <>
-            <Message tone="error">{setupError}</Message>
+        )
+      }
+    >
+      {needsVerification ? (
+        <>
+          <Message tone="error">
+            Verify your account to continue with this collection.
+          </Message>
+          <AppButton
+            label="Retry account verification"
+            onPress={onVerify}
+            pending={refreshing}
+          />
+        </>
+      ) : local === 'Loading' ? (
+        <Text style={styles.body}>Checking saved collections…</Text>
+      ) : local === 'Unreadable' ? (
+        <>
+          <Message tone="error">
+            Could not open the protected draft. Check storage before recording
+            another collection.
+          </Message>
+          <AppButton
+            label="Retry opening draft"
+            onPress={() => {
+              setLocal('Loading');
+              setRestoreAttempt((n) => n + 1);
+            }}
+          />
+        </>
+      ) : receipt ? (
+        <>
+          <Message tone="success">{`Saved · ${receipt.total.toLocaleString('en-IN')} eggs recorded.`}</Message>
+          <Text selectable style={styles.body}>
+            {receipt.shed} · {receipt.shift}
+          </Text>
+          <Text style={styles.body}>
+            {receipt.date} · {receipt.grade}
+          </Text>
+          <Text selectable style={styles.body}>
+            Reference {receipt.id}
+          </Text>
+          {cleanupFailed && (
+            <>
+              <Message tone="error">
+                Saved on the farm server. Clear the local retry before starting
+                another entry.
+              </Message>
+              <AppButton
+                label="Clear local retry"
+                onPress={() =>
+                  void eggRecovery.clear(owner, receipt.submissionId).then(
+                    () => setCleanupFailed(false),
+                    () => setCleanupFailed(true),
+                  )
+                }
+              />
+            </>
+          )}
+          <AppButton
+            label="Record another grade"
+            disabled={refreshing || cleanupFailed}
+            onPress={() => {
+              setReceipt(null);
+              edit(
+                nextGradeDraft({
+                  ...draft,
+                  collectionDate: receipt.date,
+                  shift: receipt.shift,
+                  shedId: receipt.shedId,
+                  flockId: receipt.flock,
+                }),
+              );
+            }}
+          />
+          <AppButton
+            label="Record another collection"
+            disabled={refreshing || cleanupFailed}
+            onPress={() => {
+              const next = newCollectionDraft();
+              setDraft({
+                ...next,
+                shift:
+                  next.collectionDate === receipt.date ? receipt.shift : '',
+              });
+              setFieldErrors({});
+              setSaveError(null);
+
+              setReceipt(null);
+            }}
+          />
+          {onViewRecords && (
             <AppButton
-              label="Retry loading setup"
-              onPress={retrySetup}
+              label="View egg collections"
+              onPress={onViewRecords}
+              disabled={refreshing}
               variant="secondary"
             />
-          </>
-        ) : !setup ? (
-          <>
-            <ActivityIndicator color={colors.greenDark} />
-            <Text accessibilityLiveRegion="polite" style={styles.body}>
-              Loading sheds and grades…
-            </Text>
-          </>
-        ) : !setup.sheds.length || !setup.grades.length ? (
-          <>
-            <Message>
-              {`Ask an administrator to add ${!setup.sheds.length && !setup.grades.length ? 'a shed and an egg grade' : !setup.sheds.length ? 'a shed' : 'an egg grade'} in Fieldbook settings.`}
-            </Message>
-            <AppButton
-              label="Reload setup"
-              onPress={retrySetup}
-              variant="secondary"
-            />
-          </>
-        ) : (
-          <>
-            <Text accessibilityRole="header" style={styles.label}>
-              Collection details
-            </Text>
-            {pickerField('shedId')}
-            <DateField
-              label="Collection date"
-              disabled={locked}
-              value={draft.collectionDate}
-              onChange={(value) => edit({ ...draft, collectionDate: value })}
-              error={fieldErrors.collectionDate}
-            />
-            <FormField
-              label="Shift"
-              autoCapitalize="sentences"
-              maxLength={80}
-              editable={!locked}
-              value={draft.shift}
-              onChangeText={(value) => edit({ ...draft, shift: value })}
-              error={fieldErrors.shift}
-            />
-            {pickerField('gradeId')}
-            {canReadFlocks && shedId && (
-              <>
-                {flockError && (
-                  <>
-                    <Message>
-                      Could not load flocks. You can still record against the
-                      shed.
-                    </Message>
-                    <AppButton
-                      label="Retry loading flocks"
-                      disabled={locked}
-                      onPress={() => {
-                        setFlockError(false);
-                        setFlockRetry((previous) => previous + 1);
-                      }}
-                      variant="secondary"
-                    />
-                  </>
-                )}
-                {!flocks && !flockError && (
-                  <Text style={styles.body}>Loading optional flocks…</Text>
-                )}
-                {(choices.flockId.length > 1 || draft.flockId) &&
-                  pickerField('flockId')}
-              </>
-            )}
-            <Text accessibilityRole="header" style={styles.label}>
-              Egg quantities
-            </Text>
-            <Text style={styles.body}>
-              One tray holds {eggsPerTray} eggs. Blank counts are zero.
-            </Text>
-            {eggQualities.map(({ key, label }) => (
-              <View key={key} style={styles.card}>
-                <Text accessibilityRole="header" style={styles.label}>
-                  {label}
-                </Text>
-                <View style={styles.quantityRow}>
-                  {quantityFields.map(({ key: field, label: fieldLabel }) => (
-                    <View key={field} style={styles.quantityField}>
-                      <FormField
-                        testID={`egg-${key}-${field}`}
-                        label={fieldLabel}
-                        accessibilityLabel={`${fieldLabel} for ${label.toLowerCase()}`}
-                        keyboardType="number-pad"
-                        maxLength={10}
-                        editable={!locked}
-                        value={draft.quantities[key][field]}
-                        onChangeText={(value) =>
-                          editQuantity(key, field, value)
-                        }
-                      />
-                    </View>
-                  ))}
-                </View>
-                {fieldErrors[key] && (
-                  <Message tone="error">{fieldErrors[key]}</Message>
-                )}
-              </View>
-            ))}
-          </>
-        )}
-      </ScrollView>
-      {showingForm && (
-        <View style={styles.footer}>
-          {saveError && <Message tone="error">{saveError}</Message>}
-          <Text accessibilityLiveRegion="polite" style={styles.total}>
-            {total === null
-              ? 'Check quantities'
-              : `Total eggs: ${total.toLocaleString('en-IN')}`}
+          )}
+        </>
+      ) : unconfirmed ? (
+        <>
+          <Message tone="error">
+            {saveError ?? 'Unconfirmed. Check these details before retrying.'}
+          </Message>
+          <Text style={styles.body}>
+            {unconfirmed.collectionDate} · {unconfirmed.shift} ·{' '}
+            {eggQualities
+              .reduce(
+                (sum, { key }) => sum + countCollectedEggs(unconfirmed[key]),
+                0,
+              )
+              .toLocaleString('en-IN')}{' '}
+            eggs
+          </Text>
+          <Text style={styles.body}>
+            {setup?.sheds.find((s) => s.id === unconfirmed.shedId)?.name ??
+              unconfirmed.shedId}{' '}
+            ·{' '}
+            {setup?.grades.find((g) => g.id === unconfirmed.gradeId)?.name ??
+              unconfirmed.gradeId}
+          </Text>
+          <Text style={styles.body}>
+            {eggQualities
+              .map(
+                ({ key, label }) =>
+                  label + ' ' + countCollectedEggs(unconfirmed[key]),
+              )
+              .join(' · ')}
+          </Text>
+          <Text style={styles.body}>
+            {unconfirmed.flockId
+              ? 'Flock ref ' + unconfirmed.flockId.slice(0, 8)
+              : 'Shed only'}
+          </Text>
+          <Text selectable style={styles.body}>
+            Submission {unconfirmed.submissionId}
           </Text>
           <AppButton
-            label="Save collection"
+            label="Retry submission"
             pending={pending}
             disabled={refreshing}
             onPress={() => void submit()}
           />
-        </View>
+        </>
+      ) : setupError ? (
+        <>
+          <Message tone="error">{setupError}</Message>
+          <AppButton
+            label="Retry loading setup"
+            onPress={retrySetup}
+            variant="secondary"
+          />
+        </>
+      ) : !setup ? (
+        <>
+          <ActivityIndicator color={colors.greenDark} />
+          <Text accessibilityLiveRegion="polite" style={styles.body}>
+            Loading sheds and grades…
+          </Text>
+        </>
+      ) : !setup.sheds.length || !setup.grades.length ? (
+        <>
+          <Message>
+            {`Ask an administrator to add ${!setup.sheds.length && !setup.grades.length ? 'a shed and an egg grade' : !setup.sheds.length ? 'a shed' : 'an egg grade'} in Fieldbook settings.`}
+          </Message>
+          <AppButton
+            label="Reload setup"
+            onPress={retrySetup}
+            variant="secondary"
+          />
+        </>
+      ) : (
+        <>
+          <Text accessibilityRole="header" style={styles.label}>
+            Collection details
+          </Text>
+          {local !== 'Ready' && (
+            <>
+              <Message
+                tone={
+                  local === 'Unsaved' || local === 'Failed' ? 'error' : 'info'
+                }
+              >
+                {local === 'Saving'
+                  ? 'Saving draft…'
+                  : local === 'Unsaved'
+                    ? 'Draft could not be saved on this device.'
+                    : local === 'Failed'
+                      ? 'Failed · review this draft before submitting again.'
+                      : 'Draft · saved on this device'}
+              </Message>
+              <AppButton
+                label="Discard draft"
+                variant="secondary"
+                disabled={locked || local === 'Saving'}
+                onPress={discard}
+              />
+            </>
+          )}
+          <ChoiceField
+            {...choiceProps('shedId')}
+            placeholder="Choose a shed"
+            onChange={(id) => edit(chooseCollectionShed(draft, id))}
+          />
+          <DateField
+            label="Collection date"
+            disabled={locked}
+            value={draft.collectionDate}
+            onChange={(value) => edit({ ...draft, collectionDate: value })}
+            error={fieldErrors.collectionDate}
+          />
+          <FormField
+            label="Shift"
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+            maxLength={80}
+            editable={!locked}
+            value={draft.shift}
+            onChangeText={(value) => edit({ ...draft, shift: value })}
+            error={fieldErrors.shift}
+          />
+          <ChoiceField
+            {...choiceProps('gradeId')}
+            placeholder="Choose an egg grade"
+            onChange={(gradeId) => edit({ ...draft, gradeId })}
+          />
+          {!canReadFlocks && (!draft.flockId || draft.flockId === 'shed') && (
+            <Text style={styles.body}>
+              Shed only · excluded from flock lay rate
+            </Text>
+          )}
+          {!canReadFlocks && draft.flockId && draft.flockId !== 'shed' && (
+            <AppButton
+              label="Remove flock and record against shed"
+              disabled={locked}
+              onPress={() => edit({ ...draft, flockId: 'shed' })}
+            />
+          )}
+          {canReadFlocks && shedId && (
+            <>
+              {flockError && (
+                <>
+                  <Message>
+                    Could not load flocks. You can still record against the
+                    shed.
+                  </Message>
+                  <AppButton
+                    label="Retry loading flocks"
+                    disabled={locked}
+                    onPress={() => {
+                      setFlockError(false);
+                      setFlockRetry((previous) => previous + 1);
+                    }}
+                    variant="secondary"
+                  />
+                </>
+              )}
+              {!flocks && !flockError && (
+                <Text style={styles.body}>Loading optional flocks…</Text>
+              )}
+              {choices.flockId.length > 2 && (
+                <Message>
+                  More than one Layers flock has live birds in this shed. Choose
+                  the flock for these eggs or select Shed only.
+                </Message>
+              )}
+              {noLayers && (
+                <Message tone="warning" announce>
+                  No Layers flocks have live birds in this shed. You can still
+                  save this collection as Shed only.
+                </Message>
+              )}
+              {flocks && unavailableFlock && !fieldErrors.flockId && (
+                <Message tone="error">
+                  The previous flock is unavailable. Choose another flock or
+                  select Shed only.
+                </Message>
+              )}
+              {(choices.flockId.length > 1 || draft.flockId || flockError) && (
+                <ChoiceField
+                  {...choiceProps('flockId')}
+                  placeholder="Choose a flock"
+                  onChange={(flockId) => edit({ ...draft, flockId })}
+                />
+              )}
+            </>
+          )}
+          <Text accessibilityRole="header" style={styles.label}>
+            Egg quantities
+          </Text>
+          <Text style={styles.body}>
+            One tray holds {eggsPerTray} eggs. Blank counts are zero.
+          </Text>
+          {eggQualities.map(({ key, label }) => (
+            <View key={key} style={styles.card}>
+              <Text accessibilityRole="header" style={styles.label}>
+                {label}
+              </Text>
+              <View style={styles.quantityRow}>
+                {quantityFields.map(({ key: field, label: fieldLabel }) => (
+                  <View key={field} style={styles.quantityField}>
+                    <FormField
+                      testID={`egg-${key}-${field}`}
+                      label={fieldLabel}
+                      accessibilityLabel={`${fieldLabel} for ${label.toLowerCase()}`}
+                      keyboardType="number-pad"
+                      maxLength={10}
+                      editable={!locked}
+                      value={draft.quantities[key][field]}
+                      onChangeText={(value) => editQuantity(key, field, value)}
+                    />
+                  </View>
+                ))}
+              </View>
+              {fieldErrors[key] && (
+                <Message tone="error">{fieldErrors[key]}</Message>
+              )}
+            </View>
+          ))}
+        </>
       )}
-    </KeyboardAvoidingView>
+    </TaskScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, padding: 20, paddingBottom: 32 },
-  title: workTitle,
-  screen: { flex: 1 },
-  footer: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderTopWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    gap: 6,
-  },
   total: {
     color: colors.greenDark,
     fontSize: 17,
@@ -627,7 +814,6 @@ const styles = StyleSheet.create({
   },
   label: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
-  field: { gap: 7 },
   quantityRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   quantityField: { flexGrow: 1, flexBasis: 104 },
   card: {

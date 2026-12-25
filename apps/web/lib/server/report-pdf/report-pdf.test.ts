@@ -79,6 +79,7 @@ test('ledger exports keep the customer, include later pages and preserve exact t
         customer: 'Sample',
         day,
         kind: 'Egg payment',
+        remarks: 'x'.repeat(500),
         amount: '0.01',
         due_on: null,
         outstanding: null,
@@ -103,6 +104,10 @@ test('ledger exports keep the customer, include later pages and preserve exact t
   assert.deepEqual(result.metrics, [['Payments received', '₹0.51']]);
   assert.match(result.subtitle ?? '', /Sample/);
   assert.equal(result.sections[0].rows.length, 51);
+  assert.equal(
+    result.sections[0].rows[50][2],
+    'Egg payment\n' + 'x'.repeat(500),
+  );
   assert.equal(result.sections[0].rows[50][6], '#00000050\nSale #14522743');
 });
 

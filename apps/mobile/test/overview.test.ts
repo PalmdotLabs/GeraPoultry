@@ -3,6 +3,8 @@ import test from 'node:test';
 import type { FlockList } from '@poultry/validation';
 import {
   loadBirdCounts,
+  loadDoseReminders,
+  scopedRows,
   loadCollections,
   type Collection,
 } from '../src/farm/overview';
@@ -90,4 +92,87 @@ test('bird overview uses current placements instead of original housing counts',
       ['destination', 25],
     ],
   );
+});
+
+const placements = [
+  { flockId: 'a', batch: 'Alpha', shedId: 'north', count: 30 },
+  { flockId: 'a', batch: 'Alpha', shedId: 'south', count: 10 },
+  { flockId: 'b', batch: 'Beta', shedId: 'south', count: 20 },
+];
+
+test('a selected shed never broadens to farm totals, even with no matching placement', () => {
+  assert.deepEqual(
+    scopedRows(placements, 'south').map((p) => p.count),
+    [10, 20],
+  );
+  assert.deepEqual(scopedRows(placements, 'retired'), []);
+  assert.deepEqual(scopedRows(placements, ''), placements);
+  assert.deepEqual(
+    scopedRows([{ shedId: 'north', totalEggCount: 0 }], 'north'),
+    [{ shedId: 'north', totalEggCount: 0 }],
+  );
+});
+
+test('one schedule per split flock, only assigned pending doses, ordered against the server date', async () => {
+  const calls: string[] = [];
+  const controller = new AbortController();
+  const due = {
+    id: 'dose1',
+    vaccineName: 'QA',
+    vaccineId: 'v',
+    doseLabel: 'First',
+    dueDate: '2026-12-16',
+    vaccinationDate: null,
+    reminderVisible: true,
+  };
+  const result = await loadDoseReminders(
+    {
+      async getFlockVaccinationSchedule(id, options) {
+        calls.push(id);
+        assert.equal(options?.signal, controller.signal);
+        return {
+          asOf: '2026-12-16',
+          doses:
+            id === 'a'
+              ? [
+                  due,
+                  { ...due, id: 'dose2', reminderVisible: false },
+                  { ...due, id: 'dose3', vaccinationDate: '2026-12-15' },
+                  { ...due, id: 'dose4', dueDate: null },
+                  { ...due, id: 'dose5', dueDate: '2026-12-17' },
+                ]
+              : [{ ...due, dueDate: '2026-12-13' }],
+        };
+      },
+    },
+    placements,
+    controller.signal,
+  );
+  assert.deepEqual(calls, ['a', 'b']);
+  assert.deepEqual(
+    result.map((r) => [r.flockId, r.scheduleId, r.status]),
+    [
+      ['b', 'dose1', 'Overdue'],
+      ['a', 'dose1', 'Due today'],
+      ['a', 'dose5', 'Upcoming'],
+    ],
+  );
+});
+
+test('a failed schedule cannot be mistaken for no reminders, cancellation stops new requests', async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  const api = {
+    async getFlockVaccinationSchedule() {
+      calls++;
+      throw new Error('Unavailable');
+    },
+  };
+  await assert.rejects(
+    loadDoseReminders(api, placements, controller.signal),
+    /Unavailable/,
+  );
+  controller.abort();
+  await loadDoseReminders(api, placements, controller.signal);
+  assert.equal(calls, 2);
 });

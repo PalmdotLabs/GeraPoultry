@@ -4,6 +4,10 @@ This folder keeps the current project brief, accepted architecture and known wor
 
 ## Start here
 
+- [Ingredient pricing, broker accounts and payment remarks](flows/broker-finance.md) covers web, Android and iOS workflows, permissions and release checks.
+
+- [Mobile release and handover](mobile-release.md) covers candidate checks, operator recovery and device acceptance.
+- [Mobile progress and next acceptance checks](mobile-progress.md) covers Android and iOS development, API gaps and the device evidence for each workflow.
 - [Website audit follow-up and demonstration](audits/2026-12-16-website-acceptance.md) maps phases 1–6 to the website, verification and remaining live checks.
 - [Web reports, corrections and workflow verification](audits/2026-12-16-web-workflows.md) covers the December implementation, test evidence and remaining acceptance.
 - [November progress audit](audits/2026-11-26-progress-audit.md): verified capabilities, corrections, limitations and Notion reconciliation.
